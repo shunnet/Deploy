@@ -3,22 +3,38 @@ using Snet.Windows.Core.handler;
 namespace Snet.Deploy;
 
 /// <summary>隔离编辑与原始配置，统一创建、修改和复制的保存逻辑。</summary>
-internal sealed class PackageEditorViewModel : BindNotify
+internal sealed class PackageEditorViewModel : EditorViewModel
 {
+    readonly Func<PackageProfile, Task> save;
+    readonly Guid? packageId;
+
     /// <summary>合并两组输入，避免直接修改列表绑定的目标。</summary>
     Target Draft => Publish.Apply(Connection.Apply(new Target { Approved = true, UnitDescription = description, RestartSeconds = delay }));
 
     int sourceRevision;
-    bool detecting;
+    bool retryDetection;
 
-    /// <summary>只有识别失败或主动选择手动设置时才展示入口和版本。</summary>
+    /// <summary>当前来源的最新识别请求是否仍待返回。</summary>
+    public bool IsDetecting
+    {
+        get => GetProperty(() => IsDetecting);
+        private set => SetProperty(() => IsDetecting, value);
+    }
+
+    /// <summary>识别失败或主动选择手动设置时开放入口和版本编辑。</summary>
     public bool ManualSource
     {
         get => GetProperty(() => ManualSource);
         set
         {
-            SetProperty(() => ManualSource, value);
+            if (!SetProperty(() => ManualSource, value))
+                return;
+            retryDetection = false;
             OnPropertyChanged(nameof(AutoSource));
+            if (value)
+                CancelDetection();
+            else if (Publish.Source.Trim() != "")
+                _ = DetectSourceAsync(Publish.Source.Trim(), ++sourceRevision);
         }
     }
 
@@ -28,18 +44,31 @@ internal sealed class PackageEditorViewModel : BindNotify
     /// <summary>避免新建时显示缺少服务名和入口的无效单元内容。</summary>
     public bool ShowUnit => EditingUnit || (Connection.Service.Trim() != "" && Connection.Folder.Trim() != "" && Publish.Entry.Trim() != "");
 
-    /// <summary>防抖读取元数据，丢弃过期识别结果。</summary>
+    /// <summary>切换到手动模式或关窗时废弃所有尚未完成的识别结果。</summary>
+    internal void CancelDetection()
+    {
+        sourceRevision++;
+        IsDetecting = false;
+    }
+
+    /// <summary>防抖读取元数据。仅自动模式下最新的请求可以回填表单。</summary>
+    /// <param name="file">本机项目或 ZIP 的绝对路径。</param>
+    /// <param name="revision">此次请求对应的编辑序号。</param>
+    /// <returns>包含后台读取和界面回填的异步任务。</returns>
     async Task DetectSourceAsync(string file, int revision)
     {
-        detecting = true;
+        IsDetecting = true;
         try
         {
             await Task.Delay(250);
-            if (revision != sourceRevision)
+            if (revision != sourceRevision || ManualSource)
                 return;
             var result = await Task.Run(() => SourceInfo.Detect(file));
-            if (revision != sourceRevision)
+            if (revision != sourceRevision || ManualSource)
                 return;
+            if (result.Net is < 6 or > 30)
+                throw new InvalidDataException(Translate("仅支持 .NET 6 至 30", "Select .NET 6 through 30"));
+            IsDetecting = false;
             Publish.Entry = result.Entry;
             Publish.Net = result.Net;
             Publish.ReleaseVersion = "";
@@ -53,18 +82,20 @@ internal sealed class PackageEditorViewModel : BindNotify
                 if (Connection.Folder == "")
                     Connection.Folder = "/opt/snet/" + slug;
             }
-            ManualSource = false;
             Error = "";
         }
-        catch (Exception ex) when (revision == sourceRevision)
+        catch (Exception ex)
         {
+            if (revision != sourceRevision)
+                return;
             Section = 0;
             ManualSource = true;
             Publish.Entry = "";
+            // 用户可能只是暂时清空了来源。尚未手动填值时，更换文件应继续自动识别。
+            retryDetection = true;
             Error = ex.Message + Translate("，请检查来源或手动设置入口和版本。", ". Check source or set entry and version manually.");
         }
-        catch (Exception) when (revision != sourceRevision) { }
-        finally { if (revision == sourceRevision) detecting = false; }
+        finally { if (revision == sourceRevision) IsDetecting = false; }
     }
 
     string description;
@@ -124,9 +155,13 @@ internal sealed class PackageEditorViewModel : BindNotify
     /// <summary>仅在整段解析成功后同步到各个启动字段。</summary>
     void ApplyUnit()
     {
-        var unit = ServiceUnit.Parse(UnitText, Draft);
+        // 整段粘贴可以修复无效环境变量，解析前不能要求旧的环境文本本身有效。
+        var unit = ServiceUnit.Parse(UnitText, Connection.Apply(new Target()));
         description = unit.UnitDescription;
         delay = unit.RestartSeconds;
+        Publish.UserService = unit.UserService;
+        if (Publish.Entry != unit.Entry)
+            ManualSource = true;
         Publish.Entry = unit.Entry;
         Publish.Arguments = unit.Arguments;
         Publish.EnvironmentText = ServiceUnit.EnvironmentText(unit);
@@ -141,8 +176,12 @@ internal sealed class PackageEditorViewModel : BindNotify
     public IRelayCommand AddEnvironmentCommand { get; }
 
     /// <summary>独立编辑可复用包，不操作服务器身份。</summary>
-    public PackageEditorViewModel(PackageProfile? original, Action<PackageProfile> save)
+    /// <param name="original">原始部署包。新建时为 null。</param>
+    /// <param name="save">保存已通过校验的部署包。</param>
+    public PackageEditorViewModel(PackageProfile? original, Func<PackageProfile, Task> save)
     {
+        this.save = save;
+        packageId = original?.Id;
         Section = 0;
         SectionCommand = new RelayCommand<string>(index => Section = int.Parse(index!));
         Title = original == null ? Translate("添加部署包", "Add package") : Translate("编辑部署包", "Edit package");
@@ -153,7 +192,7 @@ internal sealed class PackageEditorViewModel : BindNotify
         {
             try
             {
-                if (detecting)
+                if (IsDetecting)
                     throw new InvalidDataException(Translate("正在识别发布来源，请稍候", "Reading source, please wait"));
                 if (EditingUnit)
                     ApplyUnit();
@@ -176,8 +215,10 @@ internal sealed class PackageEditorViewModel : BindNotify
             try
             {
                 var text = InjectionWpf.GetService<IDesktopDialogs>().PasteText();
-                if (!string.IsNullOrWhiteSpace(text) && !detecting)
+                if (!string.IsNullOrWhiteSpace(text))
                 {
+                    if (IsDetecting)
+                        throw new InvalidDataException(Translate("正在识别发布来源，请稍候", "Reading source, please wait"));
                     EditingUnit = true;
                     UnitText = text;
                 }
@@ -187,6 +228,7 @@ internal sealed class PackageEditorViewModel : BindNotify
         DiscardUnitCommand = new RelayCommand(() => { EditingUnit = false; RefreshUnit(); Error = ""; });
         Publish = new PublishSettings(draft);
         Connection = new PackageSettings(draft, Publish);
+        ManualSource = draft.ReleaseVersion.Length > 0;
         AddEnvironmentCommand = new RelayCommand(() =>
         {
             try
@@ -197,9 +239,8 @@ internal sealed class PackageEditorViewModel : BindNotify
                     lines.Add(Publish.EnvironmentText.TrimEnd('\r', '\n'));
                 if (!current.EnvironmentLines.Split('\n').Any(line => line.StartsWith("NO_PROXY=", StringComparison.Ordinal)))
                     lines.Add("NO_PROXY=localhost,127.0.0.1");
-                if (current.ListenUrl == "")
-                    lines.Add("ASPNETCORE_URLS=http://127.0.0.1:7000");
-                Publish.EnvironmentText = string.Join(Environment.NewLine, lines);
+                string text = string.Join(Environment.NewLine, lines);
+                Publish.EnvironmentText = current.ListenUrl == "" ? ServiceUnit.UpdateEndpoint(text, "127.0.0.1", "7000") : text;
                 Error = "";
             }
             catch (InvalidDataException ex) { Error = ex.Message; }
@@ -217,40 +258,56 @@ internal sealed class PackageEditorViewModel : BindNotify
         Publish.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Publish.Source))
-                _ = DetectSourceAsync(Publish.Source.Trim(), ++sourceRevision);
+            {
+                if (retryDetection)
+                    ManualSource = false;
+                else if (!ManualSource)
+                    _ = DetectSourceAsync(Publish.Source.Trim(), ++sourceRevision);
+            }
+            if (e.PropertyName is nameof(Publish.Entry) or nameof(Publish.NetText) or nameof(Publish.ReleaseVersion))
+            {
+                retryDetection = false;
+                if (IsDetecting)
+                    ManualSource = true;
+            }
             if (e.PropertyName == nameof(Publish.EnvironmentText))
                 ReadAddress();
             RefreshUnit();
         };
-        SaveCommand = new RelayCommand(() =>
+    }
+
+    /// <summary>应用整段修改，校验来源和启动参数后保存独立快照。</summary>
+    /// <returns>部署包持久化任务。</returns>
+    protected override Task CommitAsync()
+    {
+        if (IsDetecting)
+            throw new InvalidDataException(Translate("正在识别发布来源，请稍候", "Reading source, please wait"));
+        if (EditingUnit)
+            ApplyUnit();
+        if (Publish.Net is < 6 or > 30)
         {
-            try
-            {
-                if (detecting)
-                    throw new InvalidDataException(Translate("正在识别发布来源，请稍候", "Reading source, please wait"));
-                if (EditingUnit)
-                    ApplyUnit();
-                var values = Draft;
-                var target = values with
-                {
-                    Folder = values.Folder.Trim().TrimEnd('/'),
-                    Source = values.Source.Trim(),
-                    Host = values.Host.Trim(),
-                    Name = values.Name.Trim(),
-                    Project = values.Project.Trim(),
-                    Key = values.Key.Trim(),
-                    Arguments = values.Arguments.Trim(),
-                    ListenUrl = values.ListenUrl.Trim(),
-                    Entry = values.Entry.Trim()
-                };
-                target.Validate();
-                if (!Path.IsPathFullyQualified(target.Source))
-                    throw new InvalidDataException(Translate("需要绝对路径", "Use an absolute path"));
-                save(PackageProfile.From(target, target.Name, original?.Id));
-                Saved?.Invoke();
-            }
-            catch (Exception exception) { Error = exception.Message; }
-        });
+            Section = 0;
+            ManualSource = true;
+            throw new InvalidDataException(Translate("请选择 .NET 主版本（6 至 30）", "Select a .NET major version (6–30)"));
+        }
+        var values = Draft;
+        var target = values with
+        {
+            Folder = values.Folder.Trim().TrimEnd('/'),
+            Source = values.Source.Trim(),
+            Name = values.Name.Trim(),
+            Service = values.Service.Trim(),
+            Arguments = values.Arguments.Trim(),
+            HealthUrl = values.HealthUrl.Trim(),
+            ListenUrl = values.ListenUrl.Trim(),
+            Entry = values.Entry.Trim()
+        };
+        target.Validate();
+        if (!SourceInfo.IsLocalPath(target.Source))
+            throw new InvalidDataException(Translate("需要本机绝对路径", "Use an absolute local path"));
+        if (!target.IsZip && !target.Source.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(Translate("请选择 .csproj 或 .zip", "Choose a .csproj or .zip"));
+        return save(PackageProfile.From(target, target.Name, packageId));
     }
 
     bool syncing;
@@ -269,7 +326,7 @@ internal sealed class PackageEditorViewModel : BindNotify
                 Connection.StartIp = uri.Host;
                 Connection.StartPort = uri.Port.ToString();
             }
-            else if (url.Length == 0)
+            else
                 Connection.StartIp = Connection.StartPort = "";
         }
         catch (InvalidDataException) { }
@@ -281,28 +338,16 @@ internal sealed class PackageEditorViewModel : BindNotify
     {
         if (syncing)
             return;
+        string host = Connection.StartIp.Trim();
+        string port = Connection.StartPort.Trim();
         syncing = true;
         try
         {
-            var lines = Publish.EnvironmentText.ReplaceLineEndings("\n").Split('\n').ToList();
-            int index = lines.FindIndex(x => x.TrimStart().StartsWith("ASPNETCORE_URLS=") ||
-                x.TrimStart().StartsWith("Environment=\"ASPNETCORE_URLS=") || x.TrimStart().StartsWith("Environment=ASPNETCORE_URLS="));
-            string old = index < 0 ? "" : lines[index].Trim().TrimEnd('"');
-            string scheme = old.Contains("https://") ? "https" : "http";
-            string extra = old.IndexOf(';') is int pos && pos >= 0 ? old[pos..] : "";
-            string address = $"ASPNETCORE_URLS={scheme}://{Connection.StartIp.Trim()}:{Connection.StartPort.Trim()}{extra}";
-            if (Connection.StartIp == "" && Connection.StartPort == "")
-            {
-                if (index >= 0)
-                    lines.RemoveAt(index);
-            }
-            else if (index >= 0)
-                lines[index] = address;
-            else
-                lines.Add(address);
-            Publish.EnvironmentText = string.Join(Environment.NewLine, lines);
+            Publish.EnvironmentText = ServiceUnit.UpdateEndpoint(Publish.EnvironmentText, host, port);
         }
         finally { syncing = false; }
+        if (host.Length == 0 && port.Length == 0)
+            ReadAddress();
     }
 
     /// <summary>窗口标题。</summary>
@@ -337,19 +382,4 @@ internal sealed class PackageEditorViewModel : BindNotify
         }
     }
 
-    /// <summary>保存失败原因。</summary>
-    public string Error
-    {
-        get => GetProperty(() => Error) ?? "";
-        private set => SetProperty(() => Error, value);
-    }
-
-    /// <summary>执行验证和持久化。</summary>
-    public IRelayCommand SaveCommand
-    {
-        get;
-    }
-
-    /// <summary>仅保存成功后通知视图关闭。</summary>
-    public event Action? Saved;
 }

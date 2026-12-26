@@ -12,7 +12,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     readonly Dictionary<Target, CancellationTokenSource> active = new(ReferenceEqualityComparer.Instance);
     readonly UiMessageHandler uiMessage = UiMessageHandler.Instance("Snet.Deploy.Console");
     readonly bool preview;
-    readonly bool readOnly;
+    bool readOnly;
     bool closing;
     int page;
     string project = "";
@@ -33,25 +33,21 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         }
     }
 
-    /// <summary>可选的项目名称。</summary>
-    public string[] Projects => items.Select(t => t.Project).Distinct().Prepend(AllProjects).ToArray();
+    /// <summary>项目范围按配置变化重建，筛选键与翻译分离。</summary>
+    public ProjectScope[] Projects { get; private set; } = ProjectScope.Create([]);
 
-    /// <summary>全部项目筛选项的显示文本。</summary>
-    string AllProjects => Translate("全部项目", "All projects");
-
-    /// <summary>批量操作的项目范围，搜索不缩小批次。</summary>
-    public string Project
+    /// <summary>批量操作的项目范围，搜索仅影响定位。</summary>
+    public ProjectScope Project
     {
-        get => project.Length == 0 ? AllProjects : project;
+        get => Projects.First(scope => scope.Key == project);
         set
         {
-            if (value == null || value == Project)
+            if (value == null || value.Key == project || !Projects.Contains(value))
                 return;
-            project = value == AllProjects ? "" : value;
+            project = value.Key;
             page = 0;
-            Current = Filter().FirstOrDefault();
             RefreshRows();
-            Select(Current);
+            OnPropertyChanged(nameof(Project));
         }
     }
 
@@ -93,11 +89,19 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <summary>当前目标的完整 SSH 地址。</summary>
     public string Endpoint => Current == null ? "" : $"{Current.User}@{Current.Host}:{Current.Port}";
 
-    /// <summary>当前选中的服务器。</summary>
+    Target? current;
+
+    /// <summary>当前选中的服务器，按实例标识变更，避免等值记录保留旧引用。</summary>
     public Target? Current
     {
-        get => GetProperty(() => Current);
-        private set => SetProperty(() => Current, value);
+        get => current;
+        private set
+        {
+            if (ReferenceEquals(current, value))
+                return;
+            current = value;
+            OnPropertyChanged(nameof(Current));
+        }
     }
 
     /// <summary>工作区标题。</summary>
@@ -118,7 +122,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <summary>目标的预检报告。</summary>
     public string StatusReport => pendingPreflight != null
         ? Translate("当前任务结束后自动预检…", "Preflight will start when the current task finishes…")
-        : Display(Current?.Report ?? "尚未检查");
+        : DisplayReport(Current?.Report ?? "尚未检查");
 
     /// <summary>服务作用域和启动策略。</summary>
     public string ServiceMode => (Current?.UserService == true ? Translate("用户级", "User") : Translate("系统级", "System")) + (Current?.Enable == true ? Translate("  ·  自启", "  ·  Enabled") : Translate("  ·  手动", "  ·  Manual"))
@@ -190,9 +194,11 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     public string Session => preview ? Translate("离线演示", "Offline preview") : "SSH   /   SFTP   /   systemd";
 
     /// <summary>确定可部署的项目范围。</summary>
+    /// <returns>属于当前项目范围的全部服务器。</returns>
     IEnumerable<Target> Visible() => items.Where(t => project.Length == 0 || t.Project == project);
 
     /// <summary>仅对列表应用搜索。</summary>
+    /// <returns>匹配当前项目及搜索词的服务器。</returns>
     private IEnumerable<Target> Filter()
     {
         string term = Query;
@@ -204,14 +210,13 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <summary>语言切换后重新生成本地化文本，保留运行任务。</summary>
     public void Relocalize()
     {
-        // 语言变化仅重建显示内容，不能因此再次发起远端预检。
-        if (Tab == 2)
-        {
-            RefreshRows();
-            SyncPackages();
-        }
-        else
-            Refresh();
+        Projects = ProjectScope.Create(items);
+        RefreshRows();
+        SyncPackages();
+        foreach (var row in PackageRows)
+            row.RefreshVersionLabel();
+        if (Tab == 4 && versionOutput != null)
+            VersionText = FormatVersions(versionOutput);
         OnPropertyChanged(string.Empty);
     }
 
@@ -220,21 +225,26 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     {
         if (!items.Any(t => t.Project == project))
             project = "";
+        Projects = ProjectScope.Create(items);
         OnPropertyChanged(nameof(FirstRun));
         OnPropertyChanged(nameof(HasServers));
         OnPropertyChanged(nameof(Projects));
         OnPropertyChanged(nameof(Project));
-        RefreshRows();
-        Select(Current);
+        RefreshRows(forceSelection: true);
     }
 
     /// <summary>按需生成可见行，状态变化时保留行实例。</summary>
-    void RefreshRows()
+    /// <param name="forceSelection">是否同步重建所选服务器详情。</param>
+    void RefreshRows(bool forceSelection = false)
     {
         var filtered = Filter().ToArray();
         resultCount = filtered.Length;
         page = Math.Clamp(page, 0, Math.Max(0, (resultCount - 1) / 20));
         rows = filtered.Skip(page * 20).Take(20).Select(t => new ServerRowViewModel(t, this)).ToArray();
+        // 过滤或翻页后只允许操作当前页可见的服务器，空结果不保留隐形目标。
+        var visibleTarget = SelectedRow?.Server ?? rows.FirstOrDefault()?.Server;
+        if (forceSelection || !ReferenceEquals(Current, visibleTarget))
+            Select(visibleTarget);
         OnPropertyChanged(nameof(Rows));
         OnPropertyChanged(nameof(SelectedRow));
         OnPropertyChanged(nameof(PageText));
@@ -244,6 +254,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     }
 
     /// <summary>切换查询结果页。</summary>
+    /// <param name="delta">相对当前页的偏移量。</param>
     void ChangePage(int delta)
     {
         page += delta;
@@ -251,6 +262,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     }
 
     /// <summary>调整并发上限并刷新预计批数。</summary>
+    /// <param name="delta">并发上限的增减值。</param>
     void Adjust(int delta)
     {
         ParallelLimit = Math.Clamp(ParallelLimit + delta, 1, 12);
@@ -259,6 +271,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     }
 
     /// <summary>仅更新对应行的状态绑定。</summary>
+    /// <param name="t">状态发生变化的主机。</param>
     void UpdateRow(Target t)
     {
         rows.FirstOrDefault(row => ReferenceEquals(t, row.Server))?.Update();
@@ -273,21 +286,27 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     }
 
     /// <summary>选择服务器并同步采样生命周期。</summary>
+    /// <param name="t">待选中的主机，无结果时为空。</param>
+    /// <param name="tab">要打开的页签编号，空值保留当前页。</param>
     void Select(Target? t, int? tab = null)
     {
         Current = t;
+        if (filterLog)
+            RefreshActivity();
         SyncPackages();
         OnPropertyChanged(nameof(SelectedRow));
         ShowTab(tab ?? Tab);
     }
 
     /// <summary>切换详情页签并释放之前的采样任务。</summary>
+    /// <param name="index">目标页签编号。</param>
     void ShowTab(int index)
     {
         CancelSnapshot();
         pendingPreflight = null;
         CancelVersionRead();
         monitoring?.Cancel();
+        MonitorPaused = false;
         Tab = index;
         OnPropertyChanged(nameof(PolicyVisible));
         NotifyDetails();
@@ -325,6 +344,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     }
 
     /// <summary>拒绝演示模式及读取失败后的写入。</summary>
+    /// <returns>允许修改配置或运行远端操作时返回真。</returns>
     bool Writable()
     {
         if (!preview && !readOnly)
@@ -334,6 +354,8 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     }
 
     /// <summary>统一处理异步命令的异常。</summary>
+    /// <param name="work">由工作台接管异常与取消处理的异步操作。</param>
+    /// <returns>操作完成并处理诊断后的任务。</returns>
     async Task RunGuardedAsync(Func<Task> work)
     {
         try
@@ -344,25 +366,24 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         catch (Exception error) { Log(error.Message, "Error"); }
     }
 
-    /// <summary>沿用 Daq 控制台的等级标签，统一交给 Snet 消息队列合批。</summary>
-    void Log(string message, string category = "Info")
-    {
-        if (!closing)
-            _ = uiMessage.ShowAsync($"[ {category} ] {DateTime.Now:HH:mm:ss} : {message}", withTime: false);
-    }
-
     /// <summary>响应消息队列批量刷新和清空事件。</summary>
+    /// <param name="sender">Snet 消息队列。</param>
+    /// <param name="e">本轮批量刷新事件。</param>
+    /// <returns>界面日志刷新完成的任务。</returns>
     Task ReceiveLogAsync(object? sender, EventInfoResult e)
     {
-        if (!closing)
-            Output = e.Message ?? "";
+        if (!closing && follow)
+            RefreshActivity();
         return Task.CompletedTask;
     }
 
     /// <summary>关闭前等待部署和管理命令完成取消。</summary>
+    /// <returns>没有待保存数据及执行中任务时返回真。</returns>
     public bool CanClose()
     {
-        if (active.Count == 0 && batch == null)
+        if (saving || loading)
+            return false;
+        if (active.Count == 0 && batch == null && reservations.Count == 0)
             return true;
         StopAll();
         Log(Translate("正在取消任务，请稍后关闭。", "Cancelling, close again shortly."));

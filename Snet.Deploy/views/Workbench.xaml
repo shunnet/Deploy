@@ -14,7 +14,7 @@
     <Grid Margin="12,0" Grid.IsSharedSizeScope="True">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="1.43*"/>
-            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="*" MinWidth="454"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="64"/>
@@ -30,12 +30,6 @@
                 <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal">
-                        <ui:Button
-                            Style="{StaticResource ActionButton}" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                            ToolTip="{local:Text '添加服务器', 'Add server'}"
-                            Command="{Binding AddCommand}">
-                            <md:PackIcon Kind="Plus"/>
-                        </ui:Button>
                         <ui:Button
                             Style="{StaticResource ActionButton}"
                             ToolTip="{local:Text '全部部署', 'Deploy project'}"
@@ -60,6 +54,7 @@
                         Grid.Column="3"
                         Icon="{DynamicResource ObjectsFolder}"
                         ToolTip="{local:Text '项目范围', 'Project scope'}"
+                        DisplayMemberPath="Label"
                         ItemsSource="{Binding Projects}"
                         SelectedItem="{Binding Project,Mode=TwoWay}"
                         Height="34"
@@ -72,7 +67,7 @@
         <Grid Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="2.65*"/>
-                <RowDefinition Height="*" MinHeight="150"/>
+                <RowDefinition Height="*" MinHeight="118"/>
             </Grid.RowDefinitions>
             <GroupBox x:Name="ServerDetails" Style="{StaticResource WorkspaceGroup}"
                 Visibility="{Binding HasServers,Converter={StaticResource Visible}}">
@@ -320,7 +315,7 @@
                                         <snet:TextBlockEx Text=".NET "/>
                                         <snet:TextBlockEx Text="{Binding Current.Net}"/>
                                         <snet:TextBlockEx Text="    /    linux-"/>
-                                        <snet:TextBlockEx Text="{Binding Current.Arch}"/>
+                                        <snet:TextBlockEx Text="{Binding Architecture}"/>
                                     </StackPanel>
                                 </Grid>
                                 <Grid Margin="0,6">
@@ -551,17 +546,26 @@
                                 </DockPanel>
                                 <ui:Button
                                     Style="{StaticResource ActionButton}"
-                                    ToolTip="{local:Text '停止资源监控', 'Stop monitoring'}"
-                                    Command="{Binding TabCommand}"
-                                    CommandParameter="0"
+                                    ToolTip="{Binding MonitorAction}"
+                                    Command="{Binding ToggleMonitorCommand}"
+                                    Visibility="{Binding CanMonitor,Converter={StaticResource Visible}}"
                                     Grid.Column="1">
-                                    <md:PackIcon Kind="StopCircleOutline"/>
+                                    <md:PackIcon>
+                                        <md:PackIcon.Style>
+                                            <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
+                                                <Setter Property="Kind" Value="PauseCircleOutline"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MonitorPaused}" Value="True"><Setter Property="Kind" Value="PlayCircleOutline"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </md:PackIcon.Style>
+                                    </md:PackIcon>
                                 </ui:Button>
                             </Grid>
                             <ui:ListView
                                 Grid.Row="1"
                                 Style="{StaticResource FlatList}"
-                                ItemsSource="{Binding Metrics}"
+                                ItemsSource="{Binding Metrics}" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                 Focusable="False"
                                 IsTabStop="False">
                                 <ui:ListView.ItemsPanel>
@@ -590,7 +594,7 @@
                                             </GroupBox.Header>
                                             <Grid Margin="10,5,10,6">
                                                 <Grid.RowDefinitions>
-                                                    <RowDefinition Height="*" MinHeight="58"/>
+                                                    <RowDefinition Height="*" MinHeight="84"/>
                                                     <RowDefinition Height="Auto"/>
                                                 </Grid.RowDefinitions>
                                                 <Grid Margin="0,0,0,3">
@@ -604,10 +608,10 @@
                                                     <local:MetricChart Grid.Column="1" Points="{Binding Points}" Margin="5,2,0,2">
                                                         <local:MetricChart.Style>
                                                             <Style TargetType="local:MetricChart">
-                                                                <Setter Property="Stroke" Value="{DynamicResource PaletteLightBlueBrush}"/>
+                                                                <Setter Property="Stroke" Value="{DynamicResource MonitorCpuBrush}"/>
                                                                 <Style.Triggers>
                                                                     <DataTrigger Binding="{Binding Kind}" Value="RAM">
-                                                                        <Setter Property="Stroke" Value="{DynamicResource PaletteCyanBrush}"/>
+                                                                        <Setter Property="Stroke" Value="{DynamicResource MonitorRamBrush}"/>
                                                                     </DataTrigger>
                                                                     <DataTrigger Binding="{Binding Kind}" Value="GPU">
                                                                         <Setter Property="Stroke" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
@@ -709,9 +713,20 @@
                                 Command="{Binding StopWatchingCommand}"
                                 Content="{Binding WatchText}"
                                 Icon="{ui:SymbolIcon Stop24}"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                                <ui:Button Style="{StaticResource ActionButton}" Command="{Binding FilterLogCommand}" ToolTip="{Binding LogFilterHint}">
+                                    <md:PackIcon Kind="{Binding LogFilterIcon}"/>
+                                </ui:Button>
+                                <ui:Button Style="{StaticResource ActionButton}" Command="{Binding FollowLogCommand}" ToolTip="{Binding LogFollowHint}">
+                                    <md:PackIcon Kind="{Binding LogFollowIcon}"/>
+                                </ui:Button>
+                                <ui:Button Style="{StaticResource ActionButton}" Command="{Binding SaveLogCommand}" ToolTip="{local:Text '导出所示日志','Export visible log'}">
+                                    <md:PackIcon Kind="ContentSaveOutline"/>
+                                </ui:Button>
+                            </StackPanel>
                             <ui:Button
                                 Style="{StaticResource ActionButton}"
-                                ToolTip="{local:Text '复制日志', 'Copy log'}"
+                                ToolTip="{local:Text '复制所示日志', 'Copy visible log'}"
                                 Command="{Binding CopyCommand}"
                                 Grid.Column="3">
                                 <md:PackIcon Kind="ContentCopy"/>
@@ -737,7 +752,7 @@
         </Grid>
         <Grid Grid.Column="1" Grid.Row="1">
             <Grid.RowDefinitions>
-                <RowDefinition Height="0.55*" MinHeight="160"/>
+                <RowDefinition Height="0.55*" MinHeight="138"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
             <GroupBox Style="{StaticResource WorkspaceGroup}">
@@ -765,21 +780,21 @@
                             </Style>
                         </snet:TextBlockEx.Style>
                     </snet:TextBlockEx>
-                    <ui:ListView ItemsSource="{Binding PackageRows}" Style="{StaticResource FlatList}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ui:ListView ItemsSource="{Binding PackageRows}" SelectedItem="{Binding ActiveChoice,Mode=TwoWay}" Style="{StaticResource FlatList}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ui:ListView.ItemTemplate>
                             <DataTemplate>
                                 <Border CornerRadius="6" Margin="5,1">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Selected}" Value="True"><Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding IsActive}" Value="True"><Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/></DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
                                     <DockPanel Margin="4,0">
                                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Command="{Binding DataContext.RemovePackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{local:Text '删除部署包','Delete package'}"><md:PackIcon Kind="DeleteOutline"/></ui:Button>
                                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Command="{Binding DataContext.EditPackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{local:Text '编辑部署包','Edit package'}"><md:PackIcon Kind="PencilOutline"/></ui:Button>
-                                        <snet:TextBlockEx DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding Version}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="8,0" MaxWidth="100" TextTrimming="CharacterEllipsis"/>
+                                        <snet:TextBlockEx DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding Version}" ToolTip="{Binding Version}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="8,0" MaxWidth="100" TextTrimming="CharacterEllipsis"/>
                                         <ui:Button Style="{StaticResource ActionButton}" Height="46" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding DataContext.ActivatePackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{local:Text '切换当前服务，在服务器编辑中修改关联','Switch active service. Edit server to change assignments.'}">
                                             <DockPanel>
                                                 <md:PackIcon Margin="0,0,12,0">
@@ -793,8 +808,11 @@
                                                     </md:PackIcon.Style>
                                                 </md:PackIcon>
                                                 <StackPanel>
-                                                    <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Package.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                    <snet:TextBlockEx Text="{Binding Package.Detail}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                                    <DockPanel>
+                                                        <snet:TextBlockEx DockPanel.Dock="Left" Style="{StaticResource Muted}" Margin="0,0,6,0" Visibility="{Binding IsActive,Converter={StaticResource Visible}}" Text="{local:Text '当前','Active'}"/>
+                                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Package.Name}" ToolTip="{Binding Package.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    </DockPanel>
+                                                    <snet:TextBlockEx Text="{Binding Package.Detail}" ToolTip="{Binding Package.Detail}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
                                             </DockPanel>
                                         </ui:Button>

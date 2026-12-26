@@ -13,7 +13,12 @@
         <Grid.Resources>
             <Style x:Key="EditorTab" TargetType="ui:Button" BasedOn="{StaticResource ActionButton}">
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
-
+            </Style>
+            <!-- 内部分组统一采用 Snet 属性面板的标题高度，不依赖其内部模板名称。 -->
+            <Style x:Key="EditorGroup" TargetType="GroupBox" BasedOn="{StaticResource WorkspaceGroup}">
+                <Setter Property="md:GroupBoxAssist.HeaderPadding" Value="5,0"/>
+                <Setter Property="md:ElevationAssist.Elevation" Value="Dp0"/>
+                <Setter Property="Margin" Value="0"/>
             </Style>
             <Style TargetType="snet:TextBoxEx" x:Key="UnitField">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -24,7 +29,6 @@
                 <Setter Property="VerticalContentAlignment" Value="Center"/>
             </Style>
         </Grid.Resources>
-
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
@@ -89,102 +93,134 @@
                     </UniformGrid>
                 </GroupBox.Header>
                 <Grid Margin="10,10,10,0">
-                <Grid.Style>
-                    <Style TargetType="Grid">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding EditingUnit}" Value="True">
-                                <Setter Property="IsEnabled" Value="False"/>
-                                <Setter Property="Opacity" Value=".60"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Grid.Style>
-<Grid><Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
- <DataTrigger Binding="{Binding Section}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
- </Style.Triggers></Style></Grid.Style>
-                    <ui:DynamicScrollViewer HorizontalScrollBarVisibility="Disabled">
-                        <DockPanel>
-                            <snet:PropertyControl DockPanel.Dock="Top" x:Name="ConnectionPanel" Height="255" SectionTitle="{local:Text '部署包与启动地址', 'Package and endpoint'}" BasicsData="{Binding Connection,Mode=OneWay}"/>
-                            <GroupBox x:Name="EntryGroup" md:ElevationAssist.Elevation="Dp0" Style="{StaticResource WorkspaceGroup}" Margin="0,10,0,0">
-                                <GroupBox.Header>
-                                    <DockPanel>
-                                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ManualSource,Mode=TwoWay}"
-                                            ToolTip="{local:Text '手动设置入口和版本','Override entry and version'}"/>
-                                        <snet:TextBlockEx DockPanel.Dock="Right" Margin="8,0" Style="{StaticResource Muted}" Text="{local:Text '手动设置','Override'}"/>
-                                        <md:PackIcon Kind="AutoFix" Margin="0,0,8,0"/>
-                                        <snet:TextBlockEx Text="{local:Text '入口与版本','Entry and version'}" FontWeight="SemiBold"/>
-                                    </DockPanel>
-                                </GroupBox.Header>
-                                <Grid Margin="12,10,12,12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="1.25*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="*"/>
-                                    </Grid.RowDefinitions>
-                                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '入口 DLL', 'Entry DLL'}"/>
-                                    <snet:TextBlockEx Grid.Row="2" Margin="0,12,0,0" Style="{StaticResource Muted}" Text=".NET"/>
-                                    <snet:TextBlockEx Grid.Row="2" Grid.Column="1" Margin="0,12,0,0" Style="{StaticResource Muted}" Text="{local:Text '发布版本', 'Release'}"/>
-                                    <snet:TextBoxEx Style="{StaticResource UnitField}" Height="34" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" IsReadOnly="{Binding AutoSource}" Text="{Binding Publish.Entry,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Publish.Entry}"/>
-                                    <snet:TextBoxEx Style="{StaticResource UnitField}" Height="34" Grid.Row="3" Margin="0,6,10,0" IsReadOnly="{Binding AutoSource}" Text="{Binding Publish.Net,UpdateSourceTrigger=PropertyChanged}"/>
-                                    <snet:TextBoxEx Style="{StaticResource UnitField}" Height="34" Grid.Row="3" Grid.Column="1" Margin="0,6,0,0" IsReadOnly="{Binding AutoSource}" Text="{Binding Publish.ReleaseVersion,UpdateSourceTrigger=PropertyChanged}"/>
-                                    <snet:TextBlockEx Grid.Row="4" Grid.ColumnSpan="2" VerticalAlignment="Bottom" Style="{StaticResource Muted}" Margin="0,12,0,8" TextWrapping="Wrap"
-                                        Text="{local:Text '项目或 ZIP 自动识别入口和框架。版本留空时读取发布清单。','Entry and framework come from the source. Leave the version blank to use the manifest.'}"/>
-                                </Grid>
-                            </GroupBox>
-                        </DockPanel>
-                    </ui:DynamicScrollViewer>
-                </Grid>
-<Grid><Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
- <DataTrigger Binding="{Binding Section}" Value="1"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
- </Style.Triggers></Style></Grid.Style>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="10"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <snet:PropertyControl x:Name="PublishPanel" SectionTitle="{local:Text '启动选项', 'Startup options'}" BasicsData="{Binding Publish,Mode=OneWay}"/>
-                    <GroupBox x:Name="EnvironmentGroup" md:ElevationAssist.Elevation="Dp0" Grid.Row="2" Margin="0" Style="{StaticResource WorkspaceGroup}">
-                        <GroupBox.Header>
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding EditingUnit}" Value="True">
+                                    <Setter Property="IsEnabled" Value="False"/>
+                                    <Setter Property="Opacity" Value=".60"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid>
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Section}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <ui:DynamicScrollViewer HorizontalScrollBarVisibility="Disabled">
                             <DockPanel>
-                                <md:PackIcon Kind="CodeBraces" Margin="0,0,8,0"/>
-                                <snet:TextBlockEx Text="{local:Text '环境变量', 'Environment'}" FontWeight="SemiBold"/>
-                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Command="{Binding AddEnvironmentCommand}"
-                                    ToolTip="{local:Text '补入缺少的 NO_PROXY 和 ASPNETCORE_URLS', 'Insert missing NO_PROXY and ASPNETCORE_URLS'}">
-                                    <md:PackIcon Kind="Plus"/>
-                                </ui:Button>
-                                <snet:TextBlockEx Style="{StaticResource Muted}" Margin="12,0,0,0" Text="{local:Text '每行一个 NAME=value，+ 补入示例', 'One NAME=value per line · + inserts examples'}"/>
+                                <snet:PropertyControl DockPanel.Dock="Top" x:Name="ConnectionPanel" Height="255" SectionTitle="{local:Text '部署包与启动地址', 'Package and endpoint'}" BasicsData="{Binding Connection,Mode=OneWay}"/>
+                                <GroupBox x:Name="EntryGroup" Style="{StaticResource EditorGroup}" Margin="0,10,0,0">
+                                    <GroupBox.Header>
+                                        <DockPanel Height="31">
+                                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ManualSource,Mode=TwoWay}"
+                                                ToolTip="{local:Text '手动设置入口和版本','Override entry and version'}"/>
+                                            <snet:TextBlockEx DockPanel.Dock="Right" Margin="8,0" Style="{StaticResource Muted}" Text="{local:Text '手动设置','Override'}"/>
+                                            <snet:TextBlockEx DockPanel.Dock="Right" Style="{StaticResource Muted}" Visibility="{Binding IsDetecting,Converter={StaticResource Visible}}" Text="{local:Text '识别中…','Detecting…'}"/>
+                                            <md:PackIcon Kind="AutoFix" Margin="0,0,8,0"/>
+                                            <snet:TextBlockEx Text="{local:Text '入口与版本','Entry and version'}" FontWeight="SemiBold"/>
+                                        </DockPanel>
+                                    </GroupBox.Header>
+                                    <Grid Margin="12,10,12,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="1.25*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="*"/>
+                                        </Grid.RowDefinitions>
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '入口 DLL', 'Entry DLL'}"/>
+                                        <snet:TextBlockEx Grid.Row="2" Margin="0,12,0,0" Style="{StaticResource Muted}" Text=".NET"/>
+                                        <snet:TextBlockEx Grid.Row="2" Grid.Column="1" Margin="0,12,0,0" Style="{StaticResource Muted}" Text="{local:Text '发布版本', 'Release'}"/>
+                                        <snet:TextBoxEx Style="{StaticResource UnitField}" Height="34" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" IsReadOnly="{Binding AutoSource}" Text="{Binding Publish.Entry,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Publish.Entry}"/>
+                                        <snet:ComboBoxControl x:Name="NetPicker" Height="34" Grid.Row="3" Margin="0,6,10,0"
+                                            IsEnabled="{Binding ManualSource}" Icon="{DynamicResource Module}" ItemsSource="{Binding Publish.NetVersions}"
+                                            ToolTip="{local:Text '.NET 主版本','.NET major version'}" SelectedItem="{Binding Publish.NetText,Mode=TwoWay}"/>
+                                        <snet:TextBoxEx Style="{StaticResource UnitField}" Height="34" Grid.Row="3" Grid.Column="1" Margin="0,6,0,0" IsReadOnly="{Binding AutoSource}" Text="{Binding Publish.ReleaseVersion,UpdateSourceTrigger=PropertyChanged}"/>
+                                        <snet:TextBlockEx Grid.Row="4" Grid.ColumnSpan="2" VerticalAlignment="Bottom" Style="{StaticResource Muted}" Margin="0,12,0,8" TextWrapping="Wrap"
+                                            Text="{local:Text '项目或 ZIP 自动识别入口和框架。版本留空时读取发布清单。','Entry and framework come from the source. Leave the version blank to use the manifest.'}"/>
+                                    </Grid>
+                                </GroupBox>
                             </DockPanel>
-                        </GroupBox.Header>
-                        <DockPanel Margin="12">
-                            <DockPanel DockPanel.Dock="Bottom" Margin="2,12,2,8">
-                                <md:PackIcon Kind="Console" Margin="0,0,9,0"/>
-                                <snet:TextBlockEx Text="{Binding CommandPreview}" TextWrapping="Wrap" MaxHeight="80"/>
+                        </ui:DynamicScrollViewer>
+                    </Grid>
+                    <Grid>
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Section}" Value="1">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="10"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <snet:PropertyControl x:Name="PublishPanel" SectionTitle="{local:Text '启动选项', 'Startup options'}" BasicsData="{Binding Publish,Mode=OneWay}"/>
+                        <GroupBox x:Name="EnvironmentGroup" Grid.Row="2" Style="{StaticResource EditorGroup}">
+                            <GroupBox.Header>
+                                <DockPanel Height="31">
+                                    <md:PackIcon Kind="CodeBraces" Margin="0,0,8,0"/>
+                                    <snet:TextBlockEx Text="{local:Text '环境变量', 'Environment'}" FontWeight="SemiBold"/>
+                                    <ui:Button DockPanel.Dock="Right" Height="31" Style="{StaticResource ActionButton}" Command="{Binding AddEnvironmentCommand}"
+                                        ToolTip="{local:Text '补入缺少的 NO_PROXY 和 ASPNETCORE_URLS', 'Insert missing NO_PROXY and ASPNETCORE_URLS'}">
+                                        <md:PackIcon Kind="Plus"/>
+                                    </ui:Button>
+                                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" Text="{local:Text '每行一个 NAME=value，+ 补入示例', 'One NAME=value per line · + inserts examples'}"/>
+                                </DockPanel>
+                            </GroupBox.Header>
+                            <DockPanel Margin="12">
+                                <DockPanel DockPanel.Dock="Bottom" Margin="2,12,2,8">
+                                    <md:PackIcon Kind="Console" Margin="0,0,9,0"/>
+                                    <snet:TextBlockEx Text="{Binding CommandPreview}" TextWrapping="Wrap" MaxHeight="80"/>
+                                </DockPanel>
+                                <snet:TextBoxEx Style="{StaticResource UnitField}" Background="Transparent" x:Name="EnvironmentEditor"
+                                    Text="{Binding Publish.EnvironmentText,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
+                                    FontFamily="Consolas" FontSize="14" AcceptsReturn="True" VerticalContentAlignment="Top"
+                                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
                             </DockPanel>
-                            <snet:TextBoxEx Style="{StaticResource UnitField}" Background="Transparent" x:Name="EnvironmentEditor"
-                                Text="{Binding Publish.EnvironmentText,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
-                                FontFamily="Consolas" FontSize="14" AcceptsReturn="True" VerticalContentAlignment="Top"
-                                HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
-                        </DockPanel>
-                    </GroupBox>
+                        </GroupBox>
+                    </Grid>
+                    <Grid>
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Section}" Value="2">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <GroupBox x:Name="HealthGroup" Style="{StaticResource EditorGroup}">
+                            <GroupBox.Header>
+                                <DockPanel Height="31">
+                                    <md:PackIcon Kind="HeartPulse" Margin="0,0,8,0"/>
+                                    <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text 'HTTP 健康检查', 'HTTP health check'}"/>
+                                </DockPanel>
+                            </GroupBox.Header>
+                            <StackPanel Margin="12">
+                                <snet:TextBoxEx Style="{StaticResource UnitField}" Margin="0,6,0,12" Height="38" Text="{Binding Publish.HealthUrl,UpdateSourceTrigger=PropertyChanged}"/>
+                                <snet:TextBlockEx TextWrapping="Wrap" Style="{StaticResource Muted}" Text="{local:Text '留空只检查 systemd 运行状态。可填写服务器本机回环地址，例如 http://127.0.0.1:7000/health。返回 200–299 视为成功。', 'Leave blank to check systemd only. Use a loopback URL such as http://127.0.0.1:7000/health. HTTP 200–299 passes.'}"/>
+                            </StackPanel>
+                        </GroupBox>
+                    </Grid>
                 </Grid>
-<Grid><Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
- <DataTrigger Binding="{Binding Section}" Value="2"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
- </Style.Triggers></Style></Grid.Style>
-                    <GroupBox x:Name="HealthGroup" md:ElevationAssist.Elevation="Dp0" Style="{StaticResource WorkspaceGroup}" Margin="0"
-                              Header="{local:Text 'HTTP 健康检查', 'HTTP health check'}">
-                        <StackPanel Margin="12">
-                        <snet:TextBoxEx Style="{StaticResource UnitField}" Margin="0,18,0,12" Height="38" Text="{Binding Publish.HealthUrl,UpdateSourceTrigger=PropertyChanged}"/>
-                        <snet:TextBlockEx TextWrapping="Wrap" Style="{StaticResource Muted}" Text="{local:Text '留空只检查 systemd 运行状态。可填写服务器本机回环地址，例如 http://127.0.0.1:7000/health。返回 200–399 视为成功。', 'Leave blank to check systemd only. Use a loopback URL such as http://127.0.0.1:7000/health. HTTP 200–399 passes.'}"/>
-                        </StackPanel>
-                    </GroupBox>
-                </Grid>
-            </Grid>
             </GroupBox>
             <GroupBox x:Name="UnitGroup" Grid.Column="2" Style="{StaticResource WorkspaceGroup}" Margin="0">
                 <GroupBox.Header>
@@ -209,7 +245,7 @@
                     </DockPanel>
                 </GroupBox.Header>
                 <DockPanel Margin="12">
-                    <snet:TextBlockEx DockPanel.Dock="Bottom" Margin="2,12,2,8" TextWrapping="Wrap" Style="{StaticResource Muted}" Text="{local:Text '实时预览 · 点击铅笔整段编辑。用户、目录和 dotnet 路径按服务器自动适配。', 'Live preview · Edit the entire unit with the pencil. User, directory and dotnet follow the target.'}"/>
+                    <snet:TextBlockEx DockPanel.Dock="Bottom" Margin="2,12,2,8" TextWrapping="Wrap" Style="{StaticResource Muted}" Text="{local:Text '点击铅笔整段编辑。WantedBy 决定用户级或系统级服务，用户、目录和 dotnet 路径按服务器自动适配。', 'Edit the unit with the pencil. WantedBy sets the user or system scope. User, directory and dotnet follow the target.'}"/>
                     <Grid>
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="340">
                             <StackPanel.Style>

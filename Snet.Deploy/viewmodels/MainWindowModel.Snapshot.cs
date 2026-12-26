@@ -21,6 +21,14 @@ internal sealed partial class MainWindowModel
             ? Translate($"  ·  已运行 {duration.Days} 天 {duration.Hours} 小时", $"  ·  Uptime {duration.Days}d {duration.Hours}h") : "")
         : "—";
 
+    /// <summary>优先使用本次快照的实际架构，尚无快照时使用运行时探测结果。</summary>
+    public string Architecture => Current?.Snapshot?.Architecture switch
+    {
+        "aarch64" or "arm64" => "arm64",
+        "x86_64" or "amd64" => "x64",
+        _ => Current?.Arch ?? ""
+    };
+
     /// <summary>系统内核与处理器架构。</summary>
     public string SnapshotKernel => Current?.Snapshot is { } s ? $"{s.Kernel}  ·  {s.Architecture}" : "—";
 
@@ -63,6 +71,7 @@ internal sealed partial class MainWindowModel
     /// <summary>选中服务器变化或读取结束后刷新静态快照。</summary>
     void NotifySnapshot()
     {
+        OnPropertyChanged(nameof(Architecture));
         OnPropertyChanged(nameof(SnapshotTime));
         OnPropertyChanged(nameof(SnapshotSystem));
         OnPropertyChanged(nameof(SnapshotKernel));
@@ -73,6 +82,7 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>切换页面或重新连接时取消正在进行的独立快照请求。</summary>
+    /// <param name="target">仅取消此目标的请求，留空则取消当前快照。</param>
     void CancelSnapshot(Target? target = null)
     {
         if (target != null && !ReferenceEquals(target, snapshotTarget))
@@ -84,6 +94,10 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>复用测试连接的 SSH 会话，一条命令读取系统字段与单次监控数据。</summary>
+    /// <param name="target">接收本次系统快照的主机。</param>
+    /// <param name="remote">已核验的 SSH 会话。</param>
+    /// <param name="token">取消快照的令牌。</param>
+    /// <returns>读取并解析快照的任务。</returns>
     async Task ReadSnapshotAsync(Target target, Remote remote, CancellationToken token)
     {
         try
@@ -96,11 +110,12 @@ internal sealed partial class MainWindowModel
         catch (Exception error) when (!token.IsCancellationRequested && remote.IsConnected)
         {
             target.Snapshot = null;
-            Log(target.Name + Translate(" · 读取系统快照失败 · ", " · Snapshot failed · ") + error.Message, "Warn");
+            Log(target.Name + Translate(" · 读取系统快照失败 · ", " · Snapshot failed · ") + error.Message, "Warn", target: target);
         }
     }
 
     /// <summary>首次打开已部署主机或点击刷新时创建短连接，切换目标后忽略旧结果。</summary>
+    /// <returns>更新所选主机快照的任务。</returns>
     async Task RefreshSnapshotAsync()
     {
         if (!InfoVisible || Current is not { } target || snapshotSource != null || closing)
@@ -129,7 +144,7 @@ internal sealed partial class MainWindowModel
             if (target.State == "已连接")
                 target.State = "离线";
             UpdateRow(target);
-            Log($"{target.Name} · SSH · {error.Message}", "Error");
+            Log($"{target.Name} · SSH · {error.Message}", "Error", target: target);
         }
         finally
         {

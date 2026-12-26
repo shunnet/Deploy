@@ -8,6 +8,8 @@ internal sealed class PackageSettings : BindNotify
     readonly PublishSettings publish;
 
     /// <summary>载入发布目标，不复制 SSH 数据。</summary>
+    /// <param name="draft">正在编辑的发布配置。</param>
+    /// <param name="publish">同一编辑会话的发布参数。</param>
     public PackageSettings(Target draft, PublishSettings publish)
     {
         this.publish = publish;
@@ -17,6 +19,8 @@ internal sealed class PackageSettings : BindNotify
     }
 
     /// <summary>以占位账户验证包，部署时由实际服务器提供账户。</summary>
+    /// <param name="source">已有的启动设置。</param>
+    /// <returns>附带部署包标识、目录与服务名的草稿副本。</returns>
     public Target Apply(Target source) => source with
     {
         Name = Name, Folder = Folder, Service = Service, Host = "localhost", Project = "Package"

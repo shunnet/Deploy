@@ -15,6 +15,7 @@ namespace Snet.Deploy;
 public partial class App : Application
 {
     /// <summary>将演示及验证选项传给主窗口。</summary>
+    /// <param name="e">包含离线预览参数的启动事件。</param>
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -38,6 +39,7 @@ public partial class App : Application
     }
 
     /// <summary>退出时释放 Snet 容器持有的服务。</summary>
+    /// <param name="e">应用退出事件。</param>
     protected override void OnExit(ExitEventArgs e)
     {
         InjectionWpf.ClearService();

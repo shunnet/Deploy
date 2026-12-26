@@ -6,6 +6,8 @@ internal sealed class ServerRowViewModel : BindNotify
     private readonly MainWindowModel owner;
 
     /// <summary>将命令固定到本行目标，不依赖全局选中状态。</summary>
+    /// <param name="server">当前行的服务目标。</param>
+    /// <param name="owner">处理操作命令的工作台。</param>
     public ServerRowViewModel(Target server, MainWindowModel owner)
     {
         this.owner = owner;
@@ -45,17 +47,36 @@ internal sealed class ServerRowViewModel : BindNotify
         set => SetProperty(() => MenuOpen, value);
     }
 
+    /// <summary>允许发布抢占自动预检和实时查看，排队中不重复派发。</summary>
+    public bool CanDeploy => owner.CanDeploy(Server);
+
+    /// <summary>当前行是否可以执行取消任务。</summary>
+    public bool Busy => owner.IsBusy(Server);
+
+    /// <summary>连接测试只允许在可用的服务器上发起。</summary>
+    public bool CanTest => !Busy && !owner.Saving;
+
+    /// <summary>诊断过程结束后仍要显示尚未解决的部署失败。</summary>
+    bool DeploymentFailed => !Busy && Server.LastDeployment == DeploymentOutcome.Failed;
+
     /// <summary>本地化状态。</summary>
-    public string Status => Display(Server.State);
+    public string Status => Display(DeploymentFailed ? "部署失败" : Server.State);
+
+    /// <summary>显示最新诊断状态及保留的部署错误。</summary>
+    public string StatusDetail => string.Join("\n", new[] { Display(Server.State), Server.LastDeploymentError }.Where(text => text.Length > 0));
+
+    /// <summary>显示本行正在管理的服务器、服务及 systemd 范围。</summary>
+    public string ServiceContext => $"{Server.Name}  ·  {Connection}\n{Server.Unit}  ·  " +
+        (Server.UserService ? Translate("用户级", "User") : Translate("系统级", "System"));
 
     /// <summary>连接地址。</summary>
     public string Connection => $"{Server.User}@{Server.Host}:{Server.Port}";
 
     /// <summary>显示异常提示色。</summary>
-    public bool Failure => Server.State.Contains("失败") || Server.State == "离线";
+    public bool Failure => DeploymentFailed || Server.State.Contains("失败") || Server.State == "离线";
 
     /// <summary>显示成功状态。</summary>
-    public bool Success => Server.State is "已连接" or "已部署" or "预检通过" or "已完成";
+    public bool Success => !Failure && Server.State is "已连接" or "已部署" or "预检通过" or "已完成";
 
     /// <summary>刷新服务状态及指示颜色。</summary>
     public void Update() => OnPropertyChanged(string.Empty);

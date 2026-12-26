@@ -6,6 +6,7 @@ namespace Snet.Deploy;
 internal sealed class PublishSettings : BindNotify
 {
     /// <summary>载入服务器快照，面板编辑不会修改原记录。</summary>
+    /// <param name="draft">部署包的初始设置。</param>
     public PublishSettings(Target draft)
     {
         UserService = draft.UserService;
@@ -24,6 +25,8 @@ internal sealed class PublishSettings : BindNotify
     }
 
     /// <summary>将当前属性合并到新记录，供预览和校验使用。</summary>
+    /// <param name="source">包含服务目录等基础字段的草稿。</param>
+    /// <returns>组合了发布内容与启动参数的副本。</returns>
     public Target Apply(Target source) => ServiceUnit.ApplyEnvironment(source with
     {
         UserService = UserService,
@@ -57,13 +60,24 @@ internal sealed class PublishSettings : BindNotify
         set => SetProperty(() => Entry, value ?? "");
     }
 
-    /// <summary>.NET 主版本。</summary>
+    /// <summary>允许选择的主版本，与目标配置验证的范围一致。</summary>
     [System.ComponentModel.Browsable(false)]
-    [Description(".NET 主版本"), DisplayName(".NET major")]
+    public string[] NetVersions { get; } = Enumerable.Range(6, 25).Select(number => number.ToString()).ToArray();
+
+    /// <summary>绑定字符串以保留空值或非法输入，避免 WPF 转换失败后沿用上次版本。</summary>
+    [System.ComponentModel.Browsable(false)]
+    public string NetText
+    {
+        get => GetProperty(() => NetText) ?? "";
+        set => SetProperty(() => NetText, value ?? "");
+    }
+
+    /// <summary>.NET 主版本。无效时保持未选择状态，由保存校验明确提示。</summary>
+    [System.ComponentModel.Browsable(false)]
     public int Net
     {
-        get => GetProperty(() => Net);
-        set => SetProperty(() => Net, value);
+        get => int.TryParse(NetText, out int number) ? number : 0;
+        set => NetText = value.ToString();
     }
 
     /// <summary>运行架构。</summary>

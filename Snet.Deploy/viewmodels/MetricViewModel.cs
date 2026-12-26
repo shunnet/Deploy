@@ -3,6 +3,9 @@ using System.Windows.Media;
 namespace Snet.Deploy;
 
 /// <summary>单个资源指标的曲线和最近读数。</summary>
+/// <param name="name">图表标题。</param>
+/// <param name="read">从采样中读取使用率的函数。</param>
+/// <param name="describe">为当前值生成辅助说明的可选函数。</param>
 internal sealed class MetricViewModel(string name, Func<Sample, double?> read, Func<Sample, string>? describe = null) : BindNotify
 {
     /// <summary>只暴露指标类型，由当前模板决定曲线笔刷。</summary>
@@ -43,6 +46,7 @@ internal sealed class MetricViewModel(string name, Func<Sample, double?> read, F
     }
 
     /// <summary>按采样时刻归一化横坐标，保留百分比和未知读数，供视图按实际尺寸绘制。</summary>
+    /// <param name="history">按采样时刻排序的有限历史记录。</param>
     public void Update(List<Sample> history)
     {
         var sample = history[^1];

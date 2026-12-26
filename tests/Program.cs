@@ -52,9 +52,38 @@ internal static class Program
                 Pin = "secret-pin",
                 Approved = true
             };
+            await WorkspaceChecks.RunAsync(root.FullName, server);
             var first = PackageProfile.From(server, "Demo");
             var second = PackageProfile.From(server with { Service = "worker", Folder = "/opt/snet/worker", ListenUrl = "http://0.0.0.0:7010" }, "Worker");
             var bound = server with { PackageIds = [first.Id, second.Id] };
+            var current = second.Bind(bound) with { LastDeployment = DeploymentOutcome.Failed, State = "预检通过", LastDeploymentError = "install" };
+            var unrelated = PackageProfile.From(server, "Other");
+            var unchanged = MainWindowModel.RebindPackages([current], [first, second, unrelated], [first, second, unrelated with { Name = "Renamed" }]).Single();
+            Require(ReferenceEquals(unchanged, current) && unchanged.ActivePackageId == second.Id, "unrelated edit keeps exact server and active package");
+            var changed = MainWindowModel.RebindPackages([current], [first, second], [first, second with { Name = "Renamed" }]).Single();
+            Require(changed.SessionId == current.SessionId && changed.ActivePackageId == second.Id &&
+                changed.Service == second.Settings.Service && changed.PackageIds.SequenceEqual(bound.PackageIds) &&
+                changed.LastDeploymentError == "install", "linked edit preserves active service, deployment order and result");
+            var other = server with { SessionId = Guid.NewGuid(), Project = "All projects", State = "操作失败" };
+            var scopes = ProjectScope.Create([other, current with { Project = "全部项目" }]);
+            Require(scopes.Length == 3 && scopes.Select(scope => scope.Label).Distinct().Count() == 3 &&
+                scopes.Count(scope => scope.Key == "") == 1, "project named like all-projects cannot expand scope");
+            var queue = new DeploymentReservations();
+            Require(DeploymentReservations.SelectTargets([current, other], true).Single() == current &&
+                DeploymentReservations.SelectTargets([current, other], false).Length == 2, "retry ignores diagnostics and includes failed deployments only");
+            Target[] group = [current, other];
+            Require(queue.Reserve(group, item => item == other, default) == other && queue.Count == 0, "busy host blocks batch before any reservation");
+            Require(queue.Reserve(group, _ => false, default) == null && queue.Contains(changed) &&
+                queue.Reserve([changed], _ => false, default) == changed, "batch blocks duplicates despite record replacement");
+            queue.Cancel(other);
+            Require(!queue.Token(current).IsCancellationRequested && queue.Token(other).IsCancellationRequested, "cancel only selected reservation");
+            queue.CancelAll();
+            Require(queue.Token(current).IsCancellationRequested, "stop all cancels pending single reservations");
+            queue.Release(group);
+            Require(queue.Count == 0, "all reservations released");
+            Require(!SourceInfo.IsLocalPath("//server/share/app.zip") && !SourceInfo.IsLocalPath(@"/\server/share/app.zip"), "reject mixed UNC paths before file access");
+            var diagnostic = await Package.ReadDiagnosticsAsync(new StringReader("error NU1605: Sample\n" + new string('x', 2_000_000) + "tail"));
+            Require(diagnostic.Length < 24000 && diagnostic.StartsWith("error NU1605") && diagnostic.EndsWith("tail"), "bounded publish diagnostics preserve early error and output tail");
             var portable = Config.ExportWorkspace(new([first, second], [bound]));
             Require(!portable.Contains("secret-") && first.Settings.Secret == "", "portable packages omit credentials");
             var imported = Config.ParseWorkspace(portable);
@@ -144,8 +173,8 @@ internal static class Program
             Require(Config.Protect(server with { Secret = "", SudoPassword = "" }).Credentials == "", "clear credentials");
             foreach (var policy in new[] { "no", "always", "on-failure" })
             {
-                var changed = ServiceUnit.Parse(ServiceUnit.Format(server).Replace("Restart=on-failure", "Restart=" + policy), server);
-                Require(changed.RestartPolicy == policy && ServiceUnit.Format(changed).Contains("Restart=" + policy), "restart " + policy);
+                var policyTarget = ServiceUnit.Parse(ServiceUnit.Format(server).Replace("Restart=on-failure", "Restart=" + policy), server);
+                Require(policyTarget.RestartPolicy == policy && ServiceUnit.Format(policyTarget).Contains("Restart=" + policy), "restart " + policy);
             }
             var unit = ServiceUnit.Format(server).Replace("Description=snet-monitor", "Description=Snet Visual Monitoring Platform")
                 .Replace("RestartSec=5", "RestartSec=9").Replace("User=deploy", "User=ys")
@@ -161,6 +190,12 @@ internal static class Program
             var json = Config.Export([server]);
             var copy = Config.Parse(json).Single();
             Require(copy.StartCommand == "/usr/share/dotnet/dotnet /opt/snet/monitor/current/Demo.dll --environment Production" && copy.ListenUrl == server.ListenUrl, "startup round trip");
+            foreach (int badPort in new[] { 0, 65536, 99999 })
+                Reject((copy with { HealthUrl = $"http://127.0.0.1:{badPort}/health" }).Validate, "invalid health port " + badPort);
+            (copy with { HealthUrl = "https://localhost:65535/" }).Validate();
+            var frame = Sample.Parse("20 30 64\n1024 2048\n0, GPU-test, A, 25, 512, 1024, 62");
+            var renumbered = Sample.Parse("20 30 64\n1024 2048\n1, GPU-test, A, 25, 512, 1024, 62");
+            Require(frame.Gpus[0].Identity == renumbered.Gpus[0].Identity && frame.Gpus[0].Name == "GPU 0 · A", "stable GPU identity when index changes");
             Reject((copy with
             {
                 ListenUrl = "http://localhost:65536"
@@ -234,6 +269,22 @@ internal static class Program
                 Source = zip
             };
             zipTarget.CheckSource();
+            var cancelledWork = Path.Combine(root.FullName, "cancelled");
+            try
+            {
+                await Package.BuildAsync(zipTarget, cancelledWork, new CancellationToken(true));
+                throw new Exception("Cancelled ZIP accepted");
+            }
+            catch (OperationCanceledException) { Require(!Directory.Exists(cancelledWork), "cancelled ZIP creates no output"); }
+            var copied = await Package.BuildAsync(zipTarget, Path.Combine(root.FullName, "copy"), ct);
+            Require(File.ReadAllBytes(copied).SequenceEqual(File.ReadAllBytes(zip)), "async ZIP copy is byte-identical");
+            using (var webZip = ZipFile.Open(copied, ZipArchiveMode.Update))
+            {
+                webZip.GetEntry("Demo.runtimeconfig.json")!.Delete();
+                using var writer = new StreamWriter(webZip.CreateEntry("Demo.runtimeconfig.json").Open());
+                writer.Write("""{"runtimeOptions":{"tfm":"net11.0","frameworks":[{"name":"Microsoft.AspNetCore.App"}]}}""");
+            }
+            Require(SourceInfo.CheckPrerequisites(zipTarget with { Source = copied }), "preflight detects ASP.NET Core in ZIP before upload");
             Reject((zipTarget with
             {
                 Net = 10

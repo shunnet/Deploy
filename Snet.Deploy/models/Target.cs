@@ -8,7 +8,7 @@ namespace Snet.Deploy;
 /// </summary>
 public sealed record Target
 {
-    /// <summary>服务器关联的部署包，第一项为当前服务操作目标。</summary>
+    /// <summary>服务器关联的部署包，按绑定顺序部署，不随当前操作目标变化。</summary>
     public Guid[] PackageIds { get; set; } = [];
 
     /// <summary>
@@ -127,6 +127,8 @@ public sealed record Target
     [JsonIgnore] public string StartCommand => $"{(DotnetPath == "" ? "dotnet" : DotnetPath)} {Folder}/current/{Entry} {Arguments}".TrimEnd();
 
     /// <summary>检查版本是否能作为发布目录标识。</summary>
+    /// <param name="version">待校验的版本标识。</param>
+    /// <returns>可作为安全版本标识时返回真。</returns>
     public static bool ValidVersion(string version) => Regex.IsMatch(version, @"\A[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}\z");
 
     /// <summary>
@@ -149,6 +151,18 @@ public sealed record Target
 
     /// <summary>当前进程中已验证此服务器的 SSH 身份，不随配置保存或导出。</summary>
     [JsonIgnore] public bool SshVerified { get; set; }
+
+    /// <summary>同一主机在当前工作区的稳定标识，切换服务时保留。</summary>
+    [JsonIgnore] public Guid SessionId { get; set; } = Guid.NewGuid();
+
+    /// <summary>当前管理的服务所属包，与批量发布顺序独立。</summary>
+    [JsonIgnore] public Guid ActivePackageId { get; set; }
+
+    /// <summary>最近一次部署结果，供统计和重试使用。</summary>
+    [JsonIgnore] public DeploymentOutcome LastDeployment { get; set; }
+
+    /// <summary>最近部署的错误，诊断操作不会清除。</summary>
+    [JsonIgnore] public string LastDeploymentError { get; set; } = "";
 
     /// <summary>列表展示的最近操作状态。</summary>
     [JsonIgnore] public string State { get; set; } = "待连接";
@@ -203,24 +217,35 @@ public sealed record Target
     public bool Overlaps(Target b) => SameHost(b) && (Service == b.Service || Folder == b.Folder ||
         Folder.StartsWith(b.Folder + "/", StringComparison.Ordinal) || b.Folder.StartsWith(Folder + "/", StringComparison.Ordinal));
 
+    /// <summary>只验证 SSH 端点和账户，允许在填写发布信息前测试连接。</summary>
+    public void ValidateConnection()
+    {
+        if (!Match(Host, @"[a-zA-Z0-9.:_-]+") || Port is < 1 or > 65535 || !Match(User, "[a-z_][a-z0-9_-]*") || User == "root")
+            throw new InvalidDataException(Translate("请填写有效主机、端口和非 root 部署用户", "Enter a valid host, port and non-root deployment user"));
+    }
+
     /// <summary>
     /// 检查 SSH 地址、部署用户、目录、服务名和健康检查参数，拒绝不符合规则的远程命令输入。
     /// </summary>
     public void Validate()
     {
-        if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Project) || string.IsNullOrWhiteSpace(Source)
-            || !Match(Host, @"[a-zA-Z0-9.:_-]+") || Port is < 1 or > 65535 || !Match(User, "[a-z_][a-z0-9_-]*") || User == "root")
+        ValidateConnection();
+        if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Project) || string.IsNullOrWhiteSpace(Source))
             throw new InvalidDataException(Translate("请填写服务器、项目、路径、主机、有效端口和非 root 部署用户", "Enter name, project, source, host, valid port and non-root deploy user"));
         if (!Match(Service, "[A-Za-z0-9][A-Za-z0-9_-]{0,120}") || !Match(Entry, @"[A-Za-z0-9_][A-Za-z0-9_.-]*\.dll"))
             throw new InvalidDataException(Translate("服务名只含字母、数字、横线和下划线，入口示例为 Monitor.dll", "Use letters, numbers, underscores or hyphens for the service, and an entry such as Monitor.dll"));
         if (!Match(Folder, "(/(opt|srv|home|var/www))(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+") || Arch is not ("x64" or "arm64") || Net is < 6 or > 30)
             throw new InvalidDataException(Translate("请指定 /opt、/srv、/home、/var/www 下的独立子目录和有效运行环境", "Choose a dedicated subdirectory in /opt, /srv, /home or /var/www and a valid runtime"));
         ValidateStartup();
-        if (HealthUrl != "" && !Match(HealthUrl, @"https?://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?(/[A-Za-z0-9_./-]*)?"))
-            throw new InvalidDataException(Translate("健康检查只支持 localhost 或 127.0.0.1 的 HTTP(S) 地址", "Health URL must use HTTP(S) on localhost or 127.0.0.1"));
+        if (HealthUrl != "" && (!Match(HealthUrl, @"https?://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?(/[A-Za-z0-9_./-]*)?") ||
+            !Uri.TryCreate(HealthUrl, UriKind.Absolute, out var health) || health.Port is < 1 or > 65535))
+            throw new InvalidDataException(Translate("健康检查仅支持 localhost 或 127.0.0.1 的 HTTP(S) 地址，端口范围 1–65535", "Use HTTP(S) on localhost or 127.0.0.1 with port 1–65535"));
     }
 
     /// <summary>验证单行部署参数，拒绝换行尾缀。</summary>
+    /// <param name="s">需校验的部署参数。</param>
+    /// <param name="pat">匹配整个参数的正则表达式。</param>
+    /// <returns>长度和字符均满足规则时返回真。</returns>
     static bool Match(string? s, string pat) => s is { Length: > 0 and < 512 } && Regex.IsMatch(s, @"\A" + pat + @"\z");
 
     /// <summary>验证启动字段，整段编辑时无需先填写 SSH 地址。</summary>
@@ -248,7 +273,7 @@ public sealed record Target
     public void CheckSource()
     {
         Validate();
-        if (!Path.IsPathFullyQualified(Source) || (OperatingSystem.IsWindows() && Source.StartsWith(@"\\")) || !File.Exists(Source))
+        if (!SourceInfo.IsLocalPath(Source) || !File.Exists(Source))
             throw new FileNotFoundException(Translate("项目或 ZIP 不存在，请重新选择本机路径", "Project or ZIP missing. Select a local file."));
         if (IsZip)
             Package.Check(Source, Entry, Net);

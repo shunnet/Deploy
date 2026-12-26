@@ -3,90 +3,158 @@ namespace Snet.Deploy;
 /// <summary>负责配置交换、审核与本地原子保存。</summary>
 internal sealed partial class MainWindowModel
 {
+    bool saving;
+
+    /// <summary>提交期间不能对即将替换的服务器启动新任务。</summary>
+    internal bool Saving => saving;
+
+    /// <summary>保持 UI 写入互斥，完成持久化后才允许发布新状态。</summary>
+    /// <param name="next">服务器列表快照。</param>
+    /// <param name="catalog">部署包清单快照。</param>
+    /// <param name="validate">是否在保存前重新检查绑定和冲突。</param>
+    /// <returns>校验和持久化任务。</returns>
+    async Task SaveAsync(List<Target> next, List<PackageProfile> catalog, bool validate = false)
+    {
+        if (saving)
+            throw new InvalidOperationException(Translate("正在保存配置，请稍后重试。", "Configuration is being saved. Please retry."));
+        saving = true;
+        try
+        {
+            foreach (var row in rows)
+                row.Update();
+            if (validate)
+                await Task.Run(() => PackageCatalog.Materialize(next, catalog), lifetime.Token);
+            await Config.SaveAsync(next, catalog, lifetime.Token);
+        }
+        finally
+        {
+            saving = false;
+            foreach (var row in rows)
+                row.Update();
+            // 等待调用方先提交新快照，防止向即将被替换的旧记录发起预检。
+            if (pendingPreflight != null)
+                _ = Application.Current.Dispatcher.InvokeAsync(ResumePreflight, System.Windows.Threading.DispatcherPriority.Background);
+        }
+    }
+
     /// <summary>编辑副本，写入配置成功后才替换原始记录。</summary>
+    /// <param name="original">原始服务器，新增时为空。</param>
+    /// <param name="copy">是否复制为另一台服务器。</param>
     void EditServer(Target? original, bool copy = false)
     {
-        if (readOnly || batch != null || original != null && active.ContainsKey(original))
+        if (readOnly || saving || batch != null || original != null && IsBusy(original))
             return;
-        var editor = new ServerEditorViewModel(original, copy, packages, target =>
+        var editor = new ServerEditorViewModel(original, copy, packages, async target =>
         {
             if (!Writable())
                 throw new InvalidOperationException(Translate("演示模式不保存", "Preview is read-only"));
-            if (items.Any(x => (copy || !ReferenceEquals(original, x)) && x.Overlaps(target)))
-                throw new InvalidDataException(Translate("同一主机服务或目录冲突", "Service or directory conflict"));
             var next = items.ToList();
             if (copy || original == null)
                 next.Add(target);
             else
-                next[next.FindIndex(x => ReferenceEquals(x, original))] = target;
-            Commit(next, target);
-        }, () => EditPackage(null));
+            {
+                int index = next.FindIndex(x => ReferenceEquals(x, original));
+                if (index < 0 || IsBusy(original))
+                    throw new InvalidOperationException(Translate("服务器已变更或正在执行任务，请稍后重试。", "Server changed or busy. Please retry."));
+                if (original.SameHost(target) && original.User == target.User)
+                    target = PreserveSession(original, target);
+                next[index] = target;
+            }
+            await SaveAsync(next, packages, validate: true);
+            items.Clear();
+            items.AddRange(next);
+            Current = target;
+            if (project != "")
+                project = target.Project;
+            SetProperty(() => Query, "");
+            page = Filter().TakeWhile(x => !ReferenceEquals(x, target)).Count() / 20;
+            Refresh();
+        }, () => EditPackage(null), enableConnectionTest: !preview);
         dialogs.Edit(editor);
     }
 
-    /// <summary>更新配置，并定位到新增或修改后的服务器。</summary>
-    void Commit(List<Target> next, Target target)
+    /// <summary>同一主机和账户沿用发布结果及当前服务。更改 SSH 凭据后不能继承已验证状态。</summary>
+    /// <param name="original">编辑前的记录。</param>
+    /// <param name="target">已校验的新配置。</param>
+    /// <returns>只继承仍然有效的会话信息。</returns>
+    Target PreserveSession(Target original, Target target)
     {
-        PackageCatalog.Materialize(next, packages);
-        Config.Save(next, packages);
-        items.Clear();
-        items.AddRange(next);
-        Current = target;
-        Query = "";
-        if (project != "")
-            project = target.Project;
-        page = Filter().TakeWhile(x => !ReferenceEquals(x, target)).Count() / 20;
-        Refresh();
+        target.SessionId = original.SessionId;
+        target.LastDeployment = original.LastDeployment;
+        target.LastDeploymentError = original.LastDeploymentError;
+        target.Stage = original.Stage;
+        target.Interrupted = original.Interrupted;
+        if (original.Key == target.Key && original.Secret == target.Secret && original.Pin == target.Pin)
+        {
+            target.SshVerified |= original.SshVerified;
+            target.Snapshot = original.Snapshot;
+            target.History = original.History;
+            target.Arch = original.Arch;
+            if (target.SshVerified)
+                target.State = "已连接";
+        }
+        if (target.PackageIds.Contains(original.ActivePackageId))
+            return packages.First(package => package.Id == original.ActivePackageId).Bind(target);
+        return target;
     }
 
-    /// <summary>导出可移植记录，保留本机信任库。</summary>
+    /// <summary>导出独立快照，写入非敏感环境变量与参数之前明确提示明文内容。</summary>
+    /// <returns>导出任务。</returns>
     Task ExportAsync() => RunGuardedAsync(async () =>
     {
         if (packages.Count == 0)
         {
-            Log(Translate("没有可导出的服务器", "No servers"));
+            Log(Translate("没有可导出的部署包", "No packages to export"));
             return;
         }
         var file = dialogs.ChooseJson(true);
         if (file == null)
             return;
-        if (file.Equals(Config.FileName, StringComparison.OrdinalIgnoreCase))
-            throw new IOException(Translate("不能覆盖本机配置", "Cannot overwrite local settings"));
-        await File.WriteAllTextAsync(file, Config.ExportWorkspace(new(packages, items)), lifetime.Token);
+        var data = new PortableWorkspace([.. packages], items.Select(item => item with { PackageIds = [.. item.PackageIds] }).ToList());
+        if (Config.HasStartupValues(data) && !await dialogs.ConfirmAsync(Translate("确认导出部署配置", "Confirm configuration export"),
+            Translate("环境变量和启动参数将以明文写入 JSON。请确认其中没有密钥、口令或令牌。SSH 和 sudo 凭据不会导出。是否继续？",
+                "Environment variables and startup arguments are exported as plain text. Check that they contain no keys, passwords or tokens. SSH and sudo credentials are excluded. Continue?")))
+            return;
+        await Config.WriteExportAsync(file, data, lifetime.Token);
         Log(Translate("已导出服务器列表", "Servers exported"));
     });
 
-    /// <summary>先确认输入来源，仅保存用户选中的合法目标。</summary>
+    /// <summary>确认来源后按行检查，只提交勾选的服务器和部署包。</summary>
+    /// <returns>导入审核及保存任务。</returns>
     Task ImportAsync() => RunGuardedAsync(async () =>
     {
-        if (!Writable())
+        if (saving || !Writable())
             return;
         var file = dialogs.ChooseJson(false);
         if (file == null || !await dialogs.ConfirmAsync(Translate("确认导入来源", "Confirm import source"), file +
             Translate("\n将读取本地文件并连接列表中的 SSH 主机。请确认列表可信。", "\nChecks contact listed SSH hosts. Continue only for a trusted list.")))
             return;
-        var data = Config.ParseWorkspace(await File.ReadAllTextAsync(file, lifetime.Token));
-        var records = data.Servers;
-        if (records.Count == 0)
-        {
-            CommitPackages(packages.Concat(data.Packages).ToList());
+        var token = lifetime.Token;
+        var text = await File.ReadAllTextAsync(file, token);
+        var data = await Task.Run(() => Config.ParseWorkspace(text), token);
+        token.ThrowIfCancellationRequested();
+        using var review = new ImportViewModel(data, new PortableWorkspace([.. packages], items.Select(item => item with { }).ToList()));
+        if (!dialogs.Review(review) || !review.Completed)
             return;
-        }
-        using var review = new ImportViewModel(records, items, data.Packages, packages);
-        if (!dialogs.Review(review))
+        var added = review.Selection();
+        if (added.Packages.Count == 0)
             return;
-        var added = review.Rows.Where(x => x.Allowed && x.Selected).Select(x => x.Server).ToList();
-        if (added.Count == 0)
-            return;
-        project = "";
-        var combined = packages.Concat(data.Packages.Where(p => added.Any(t => t.PackageIds.Contains(p.Id)) || !records.Any(t => t.PackageIds.Contains(p.Id)))).ToList();
-        var merged = items.Concat(added).ToList();
-        PackageCatalog.Materialize(merged, combined);
-        Config.Save(merged, combined);
+
+        var combined = packages.Concat(added.Packages).ToList();
+        var merged = items.Concat(added.Servers).ToList();
+        await SaveAsync(merged, combined, validate: true);
         packages = combined;
-        items.AddRange(added);
-        Current = added[0];
-        Query = "";
+        if (added.Servers.Count > 0)
+        {
+            project = "";
+            int first = items.Count;
+            items.AddRange(added.Servers);
+            Current = items[first];
+            SetProperty(() => Query, "");
+            page = first / 20;
+        }
         Refresh();
+        Log(Translate($"已导入 {added.Packages.Count} 个部署包、{added.Servers.Count} 台服务器。",
+            $"Imported {added.Packages.Count} packages and {added.Servers.Count} servers."));
     });
 }

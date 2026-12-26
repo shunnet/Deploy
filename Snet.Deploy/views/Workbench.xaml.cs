@@ -16,6 +16,8 @@ public partial class Workbench : System.Windows.Controls.UserControl
     static readonly Lazy<(string Dark, string Light)> logBackgrounds = new(() => (ReadBackground("Dark"), ReadBackground("Light")));
 
     /// <summary>从 Snet 内置模板读取编辑器初始化和换肤使用的背景色。</summary>
+    /// <param name="theme">Snet 主题字典名称。</param>
+    /// <returns>编辑器背景颜色字符串。</returns>
     static string ReadBackground(string theme)
     {
         var resources = new ResourceDictionary
@@ -44,10 +46,17 @@ public partial class Workbench : System.Windows.Controls.UserControl
             handler?.Dispose();
             handler = null;
         };
-        OutputBox.TextChanged += (_, _) => OutputBox.ScrollToEnd();
+        OutputBox.TextChanged += (_, _) =>
+        {
+            if (DataContext is MainWindowModel { Follow: true })
+                OutputBox.ScrollToEnd();
+        };
     }
 
     /// <summary>等待 Snet 编辑器完成主题切换后同步背景和高亮。</summary>
+    /// <param name="sender">主题事件来源。</param>
+    /// <param name="e">当前皮肤通知。</param>
+    /// <returns>在调度线程同步日志颜色的任务。</returns>
     Task RefreshLogAsync(object? sender, EventSkinResult e) => Dispatcher.InvokeAsync(ApplyLogTheme, System.Windows.Threading.DispatcherPriority.Loaded).Task;
 
     /// <summary>从 Snet 当前主题读取语义色，仅初始化及切换主题时重新构建高亮词表。</summary>
@@ -64,8 +73,15 @@ public partial class Workbench : System.Windows.Controls.UserControl
         void Add(string resource, params string[] labels)
         {
             var brush = TryFindResource(resource) as SolidColorBrush ?? (SolidColorBrush)FindResource("TextFillColorPrimaryBrush");
+            var ink = AccessibleInk(brush.Color, ((SolidColorBrush)OutputBox.Background).Color);
+            if (resource is "PaletteLightBlueBrush" or "PaletteCyanBrush")
+            {
+                var stroke = new SolidColorBrush(ink);
+                stroke.Freeze();
+                Resources[resource == "PaletteLightBlueBrush" ? "MonitorCpuBrush" : "MonitorRamBrush"] = stroke;
+            }
             foreach (var label in labels)
-                keywords.Add(new EditModel { Name = label, Color = brush.Color.ToString() });
+                keywords.Add(new EditModel { Name = label, Color = ink.ToString() });
         }
         Add("SystemFillColorSuccessBrush", "[ Info ]", "TRUE");
         Add("SystemFillColorCriticalBrush", "[ Error ]", "Exception", "异常", "failed", "失败", "FALSE");
@@ -75,5 +91,34 @@ public partial class Workbench : System.Windows.Controls.UserControl
         Add("SystemFillColorSuccessBrush", "[ Deploy ]");
         handler.SetKeywords(keywords);
         OutputBox.TextArea.TextView.Redraw();
+    }
+
+    /// <summary>按 sRGB 相对亮度求两个模板颜色的对比度。</summary>
+    /// <param name="a">前景颜色。</param>
+    /// <param name="b">背景颜色。</param>
+    /// <returns>较亮与较暗颜色的相对亮度比。</returns>
+    internal static double Contrast(Color a, Color b)
+    {
+        static double Luminance(Color c) => .2126 * c.ScR + .7152 * c.ScG + .0722 * c.ScB;
+        var first = Luminance(a);
+        var second = Luminance(b);
+        return (Math.Max(first, second) + .05) / (Math.Min(first, second) + .05);
+    }
+
+    /// <summary>保留 Snet 语义色相，必要时向主题文字色靠拢，确保小字号日志可读。</summary>
+    /// <param name="color">Snet 调色板原色。</param>
+    /// <param name="background">编辑器实际背景。</param>
+    /// <returns>可用于文字和折线的颜色。</returns>
+    internal Color AccessibleInk(Color color, Color background)
+    {
+        var text = ((SolidColorBrush)FindResource("TextFillColorPrimaryBrush")).Color;
+        for (int i = 0; i <= 32; i++)
+        {
+            byte Mix(byte from, byte to) => (byte)((from * (32 - i) + to * i) / 32);
+            var candidate = Color.FromRgb(Mix(color.R, text.R), Mix(color.G, text.G), Mix(color.B, text.B));
+            if (Contrast(candidate, background) >= 4.5)
+                return candidate;
+        }
+        return text;
     }
 }

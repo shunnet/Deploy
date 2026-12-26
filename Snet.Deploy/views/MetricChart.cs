@@ -28,6 +28,7 @@ public sealed class MetricChart : FrameworkElement
     }
 
     /// <summary>不连接缺失的采样段，单个有效样本只绘制圆点。</summary>
+    /// <param name="drawingContext">WPF 提供的绘图上下文。</param>
     protected override void OnRender(DrawingContext drawingContext)
     {
         base.OnRender(drawingContext);

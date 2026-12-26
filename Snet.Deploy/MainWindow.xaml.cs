@@ -14,9 +14,15 @@ public partial class MainWindow : WindowBase
     MainWindowModel Model => (MainWindowModel)DataContext;
 
     /// <summary>初始化主窗口资源和会话，离线测试不读取实际服务器。</summary>
+    /// <param name="options">应用启动参数。</param>
     public MainWindow(StartupOptions options)
     {
         InitializeComponent();
+        var area = SystemParameters.WorkArea;
+        MinWidth = Math.Min(MinWidth, area.Width);
+        MinHeight = Math.Min(MinHeight, area.Height);
+        Width = Math.Min(Width, area.Width);
+        Height = Math.Min(Height, area.Height);
         AddHandler(DialogHost.DialogOpenedEvent, new DialogOpenedEventHandler(OnMessageOpened));
         using var stream = typeof(App).Assembly.GetManifestResourceStream("Snet.Deploy.icon.ico")!;
         Icon = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
@@ -38,6 +44,7 @@ public partial class MainWindow : WindowBase
     }
 
     /// <summary>切换 32 位客户端主题，在主题资源更新后同步合成层颜色。</summary>
+    /// <returns>主题及窗口背景刷新任务。</returns>
     private async Task SwitchX86SkinAsync()
     {
         SkinHandler.SetSkin(SkinHandler.GetSkin() == SkinType.Dark ? SkinType.Light : SkinType.Dark);
@@ -50,6 +57,8 @@ public partial class MainWindow : WindowBase
     }
 
     /// <summary>限制 Snet 消息正文尺寸，让批量清单可滚动且保留确认和取消按钮。</summary>
+    /// <param name="sender">消息宿主。</param>
+    /// <param name="e">弹出内容和会话信息。</param>
     void OnMessageOpened(object sender, DialogOpenedEventArgs e)
     {
         if (e.Session.Content is Snet.Windows.Controls.message.OKCancel message)
@@ -57,6 +66,7 @@ public partial class MainWindow : WindowBase
     }
 
     /// <summary>在弹出层挂载后刷新按钮命令，并让长清单在正文内滚动。</summary>
+    /// <param name="message">需要自适应窗口大小的正文容器。</param>
     void PrepareMessage(FrameworkElement message)
     {
         var pending = new Stack<DependencyObject>();

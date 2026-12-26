@@ -15,13 +15,21 @@ public static class Package
     /// <param name="file">待验证的 ZIP 路径。</param>
     /// <param name="entry">发布包的入口文件名。</param>
     /// <param name="net">目标 .NET 主版本。</param>
-    public static void Check(string file, string entry, int net)
+    public static void Check(string file, string entry, int net) => Check(file, entry, net, CancellationToken.None);
+
+    /// <summary>逐项校验压缩包并响应取消。</summary>
+    /// <param name="file">ZIP 的完整路径。</param>
+    /// <param name="entry">入口文件名。</param>
+    /// <param name="net">框架主版本号。</param>
+    /// <param name="token">取消校验的令牌。</param>
+    static void Check(string file, string entry, int net, CancellationToken token)
     {
         using var zip = ZipFile.OpenRead(file);
         var names = new HashSet<string>(StringComparer.Ordinal);
         long bytes = 0;
         foreach (var f in zip.Entries)
         {
+            token.ThrowIfCancellationRequested();
             string n = f.FullName;
             if (n.StartsWith('/') || n.Contains('\\') || n.Split('/').Any(p => p is "." or "..") || n.Contains('\0')
                 || ((f.ExternalAttributes >> 16) & 0xf000) == 0xa000 || !names.Add(n) || f.Length > 4L << 30 || (bytes += f.Length) > 8L << 30)
@@ -39,6 +47,8 @@ public static class Package
     }
 
     /// <summary>本地缺少 dotnet 时提示安装 SDK 或切换到现有发布包。</summary>
+    /// <param name="info">已配置发布参数和输出重定向的进程信息。</param>
+    /// <returns>已启动的 dotnet 进程。</returns>
     static Process StartPublisher(ProcessStartInfo info)
     {
         try { return Process.Start(info)!; }
@@ -47,6 +57,50 @@ public static class Package
             throw new InvalidOperationException(Translate("本机未找到 dotnet，请安装对应 .NET SDK 或选择发布 ZIP。", "Local dotnet missing. Install the matching .NET SDK or select a published ZIP."), error);
         }
     }
+
+    /// <summary>分块排空子进程管道，保留前几条编译错误和末尾输出，单行超长也不会无限累积。</summary>
+    /// <param name="reader">来自 dotnet publish 的标准输出或标准错误流。</param>
+    /// <returns>有界的诊断文本。</returns>
+    internal static async Task<string> ReadDiagnosticsAsync(TextReader reader)
+    {
+        const int size = 8192;
+        var buffer = new char[size];
+        var tail = new System.Text.StringBuilder(size * 2);
+        var diagnostics = new System.Text.StringBuilder(size);
+        var line = new System.Text.StringBuilder();
+        void EndLine()
+        {
+            if (diagnostics.Length < size && line.Length != 0)
+            {
+                var text = line.ToString();
+                if (IsDiagnostic(text))
+                    diagnostics.AppendLine(text);
+            }
+            line.Clear();
+        }
+        while (await reader.ReadAsync(buffer.AsMemory()).ConfigureAwait(false) is int count && count > 0)
+        {
+            tail.Append(buffer, 0, count);
+            if (tail.Length > size)
+                tail.Remove(0, tail.Length - size);
+            for (int i = 0; i < count && diagnostics.Length < size; i++)
+            {
+                if (buffer[i] is '\r' or '\n' || line.Length == 4096)
+                    EndLine();
+                if (buffer[i] is not ('\r' or '\n'))
+                    line.Append(buffer[i]);
+            }
+        }
+        EndLine();
+        return diagnostics.Append(tail).ToString();
+    }
+
+    /// <summary>识别中英文编译诊断及 NuGet 降级提示。</summary>
+    /// <param name="line">一行控制台输出。</param>
+    /// <returns>需要优先显示时返回真。</returns>
+    static bool IsDiagnostic(string line) => line.Contains("error ", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("error:", StringComparison.OrdinalIgnoreCase) || line.Contains("错误", StringComparison.Ordinal) ||
+        line.Contains("NU1605", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>优先保留发布错误和 NuGet 依赖链，限制写入界面的诊断长度。</summary>
     /// <param name="output">标准输出和错误输出的合并文本。</param>
@@ -58,10 +112,7 @@ public static class Package
         using var reader = new StringReader(output);
         while (reader.ReadLine() is { } line && diagnostics.Count < 12)
         {
-            if (line.Contains("error ", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("error:", StringComparison.OrdinalIgnoreCase)
-                || line.Contains("错误", StringComparison.Ordinal)
-                || line.Contains("NU1605", StringComparison.OrdinalIgnoreCase))
+            if (IsDiagnostic(line))
                 diagnostics.Add(line.Trim());
         }
         var detail = diagnostics.Count == 0 ? output[^Math.Min(output.Length, limit)..].Trim()
@@ -82,11 +133,16 @@ public static class Package
     /// <returns>校验通过的本地 ZIP 文件路径。</returns>
     public static async Task<string> BuildAsync(Target s, string work, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         s.CheckSource();
         Directory.CreateDirectory(work);
         string zip = Path.Combine(work, "release.zip");
         if (s.IsZip)
-            File.Copy(s.Source, zip);
+        {
+            await using var source = new FileStream(s.Source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
+            await using var destination = new FileStream(zip, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true);
+            await source.CopyToAsync(destination, 81920, ct);
+        }
         else
         {
             var dir = Path.Combine(work, "publish");
@@ -104,18 +160,18 @@ public static class Package
             foreach (var a in new[] { "publish", Path.GetFullPath(s.Source), "-f", $"net{s.Net}.0", "-c", "Release", "-r", "linux-" + s.Arch, "--self-contained", "false", "-o", dir })
                 psi.ArgumentList.Add(a);
             using var p = StartPublisher(psi);
-            var output = p.StandardOutput.ReadToEndAsync();
-            var error = p.StandardError.ReadToEndAsync();
+            var output = ReadDiagnosticsAsync(p.StandardOutput);
+            var error = ReadDiagnosticsAsync(p.StandardError);
             using var reg = ct.Register(() => { try { p.Kill(true); } catch (InvalidOperationException) { } });
             await p.WaitForExitAsync();
             await Task.WhenAll(output, error);
             ct.ThrowIfCancellationRequested();
             if (p.ExitCode != 0)
                 throw new InvalidOperationException(PublishFailure(await output + Environment.NewLine + await error));
-            ZipFile.CreateFromDirectory(dir, zip, CompressionLevel.Fastest, false);
+            await ZipFile.CreateFromDirectoryAsync(dir, zip, CompressionLevel.Fastest, false, ct);
         }
         ct.ThrowIfCancellationRequested();
-        Check(zip, s.Entry, s.Net);
+        Check(zip, s.Entry, s.Net, ct);
         return zip;
     }
 }

@@ -1,9 +1,16 @@
 namespace Snet.Deploy;
 
 /// <summary>具有稳定标识的可复用发布配置，不含服务器身份或凭据。</summary>
+/// <param name="Id">部署包绑定标识。</param>
+/// <param name="Name">可读的部署包名称。</param>
+/// <param name="Settings">不包含 SSH 身份的发布设置。</param>
 public sealed record PackageProfile(Guid Id, string Name, Target Settings)
 {
     /// <summary>提取允许跨主机共享的发布字段。</summary>
+    /// <param name="t">提供发布配置的目标。</param>
+    /// <param name="name">部署包显示名称。</param>
+    /// <param name="id">已有包的稳定标识，新增时自动生成。</param>
+    /// <returns>只保留可复用发布字段的部署包。</returns>
     public static PackageProfile From(Target t, string name, Guid? id = null) => new(id ?? Guid.NewGuid(), name.Trim(), new Target
     {
         Source = t.Source, Entry = t.Entry, Folder = t.Folder, Service = t.Service,
@@ -15,10 +22,14 @@ public sealed record PackageProfile(Guid Id, string Name, Target Settings)
     });
 
     /// <summary>运行时才将发布数据与本机保存的 SSH 身份组合。</summary>
+    /// <param name="host">提供主机身份与会话的目标。</param>
+    /// <returns>关联当前包的执行副本。</returns>
     public Target Bind(Target host) => Settings with
     {
         Name = host.Name, Project = host.Project, Host = host.Host, Port = host.Port, User = host.User,
         Secret = host.Secret, Key = host.Key, SudoPassword = host.SudoPassword, Approved = host.Approved, Pin = host.Pin,
+        ActivePackageId = Id, SessionId = host.SessionId,
+        LastDeployment = host.LastDeployment, LastDeploymentError = host.LastDeploymentError,
         Arch = host.Arch, DotnetPath = host.DotnetPath, PackageIds = host.PackageIds,
         Snapshot = host.Snapshot, History = host.History, SshVerified = host.SshVerified, State = host.State, Report = host.Report, Stage = host.Stage, Interrupted = host.Interrupted
     };

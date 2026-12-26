@@ -11,7 +11,9 @@ namespace Snet.Deploy;
 internal static class PreviewChecks
 {
     /// <summary>遍历已加载的模板以验证真正的输入控件。</summary>
-    static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    /// <param name="root">枚举起点。</param>
+    /// <returns>模板内按深度优先顺序排列的子元素。</returns>
+    internal static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {
@@ -23,6 +25,8 @@ internal static class PreviewChecks
     }
 
     /// <summary>保存实际呈现的窗口内容。</summary>
+    /// <param name="window">已完成布局的视图。</param>
+    /// <param name="path">截图文件路径。</param>
     static void Capture(FrameworkElement window, string path)
     {
         window.UpdateLayout();
@@ -36,6 +40,9 @@ internal static class PreviewChecks
 
 
     /// <summary>待模板呈现后保存对话框截图并按取消关闭。</summary>
+    /// <param name="owner">打开编辑器的工作台窗口。</param>
+    /// <param name="file">截图文件名。</param>
+    /// <returns>完成检查、截图和关闭的任务。</returns>
     private static async Task CaptureDialogAsync(Window owner, string file)
     {
         await Task.Delay(400);
@@ -45,6 +52,17 @@ internal static class PreviewChecks
             if (file == "add-server.png" && dialog.DataContext is not ServerEditorViewModel)
                 throw new InvalidOperationException("Expected the server editor");
             dialog.UpdateLayout();
+            if (dialog.DataContext is ImportViewModel review)
+            {
+                var list = Descendants(dialog).OfType<System.Windows.Controls.ListView>().Single(item => item.Name == "ReviewRows");
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                while (list.ItemContainerGenerator.ContainerFromIndex(0) is not FrameworkElement { IsVisible: true, ActualHeight: > 0 }
+                    && timer.Elapsed < TimeSpan.FromSeconds(10))
+                    await Task.Delay(50);
+                if (review.Rows is not [{ Server.Name: "Demo", Allowed: false, Report.Length: > 0 }] || dialog.Accept.IsEnabled ||
+                    list.ItemContainerGenerator.ContainerFromIndex(0) is not FrameworkElement { IsVisible: true, ActualHeight: > 0 })
+                    throw new InvalidOperationException("Import review must show a disabled row for the invalid demo server");
+            }
             if (dialog.DataContext is PackageEditorViewModel or ServerEditorViewModel)
             {
                 var note = dialog.FooterNote;
@@ -71,6 +89,7 @@ internal static class PreviewChecks
     }
 
     /// <summary>在实际布局完成后检查部署包编辑区和服务预览的顶边与底边。</summary>
+    /// <param name="dialog">正在显示的部署包编辑窗口。</param>
     static void CheckPackageEdges(WorkspaceDialog dialog)
     {
         dialog.UpdateLayout();
@@ -98,6 +117,10 @@ internal static class PreviewChecks
     }
 
     /// <summary>通过 Snet 实际消息框按钮验证确认与取消两条分支，不调用远端操作。</summary>
+    /// <param name="window">消息框所属的窗口。</param>
+    /// <param name="dialogs">Snet 对话框适配器。</param>
+    /// <param name="confirm">模拟确认或取消操作。</param>
+    /// <returns>完成按钮交互验证的任务。</returns>
     static async Task CheckMessageBoxAsync(MainWindow window, IDesktopDialogs dialogs, bool confirm)
     {
         var title = Translate("核对 SSH 主机指纹", "Verify SSH host key");
@@ -159,10 +182,18 @@ internal static class PreviewChecks
     }
 
     /// <summary>确保工作台卡片、日志与编辑区同步使用 Snet 当前窗口画刷。</summary>
+    /// <param name="window">已完成主题切换的工作台。</param>
     static void VerifyTheme(MainWindow window)
     {
         var background = (SolidColorBrush)window.FindResource("WindowBackgroundBrush");
         var workbench = Descendants(window).OfType<Workbench>().Single();
+        foreach (var key in new[] { "PaletteLightBlueBrush", "PaletteCyanBrush", "SystemFillColorSuccessBrush", "SystemFillColorCriticalBrush", "SystemFillColorCautionBrush" })
+        {
+            var raw = ((SolidColorBrush)workbench.FindResource(key)).Color;
+            var ink = workbench.AccessibleInk(raw, background.Color);
+            if (Workbench.Contrast(ink, background.Color) < 4.5)
+                throw new InvalidOperationException("Log contrast " + key);
+        }
         var editor = workbench.OutputBox;
         var details = workbench.ServerDetails;
         window.UpdateLayout();
@@ -182,6 +213,9 @@ internal static class PreviewChecks
     }
 
     /// <summary>用离线记录复核无显卡、首帧、短历史和缩放，随后恢复演示数据。</summary>
+    /// <param name="window">需要调整尺寸的演示窗口。</param>
+    /// <param name="model">持有离线采样历史的工作台。</param>
+    /// <returns>验证曲线并还原窗口的任务。</returns>
     static async Task CheckMetricLayoutAsync(MainWindow window, MainWindowModel model)
     {
         var history = model.Current!.History;
@@ -249,6 +283,7 @@ internal static class PreviewChecks
     }
 
     /// <summary>核对已加载模板里的图标、主要文本和开关颜色，保留状态图标的语义色。</summary>
+    /// <param name="root">要检查的工作台或弹窗视图。</param>
     static void CheckSelectionColors(FrameworkElement root)
     {
         var primary = (SolidColorBrush)root.FindResource("TextFillColorPrimaryBrush");
@@ -272,6 +307,8 @@ internal static class PreviewChecks
     }
 
     /// <summary>模拟选中版本记录后按钮前景色改变，检查时钟图标与同排文字是否独立取色。</summary>
+    /// <param name="window">已打开版本记录的窗口。</param>
+    /// <param name="model">工作台绑定源。</param>
     static void CheckHistoryIcon(MainWindow window, MainWindowModel model)
     {
         var button = Descendants(window).OfType<Ui.Button>().Single(item => item.Command == model.TabCommand && Equals(item.CommandParameter, "4"));
@@ -293,6 +330,9 @@ internal static class PreviewChecks
     }
 
     /// <summary>在选中并聚焦部署包后核对列表文字，防止按钮状态覆盖主题前景色。</summary>
+    /// <param name="window">演示窗口。</param>
+    /// <param name="model">当前演示包的绑定源。</param>
+    /// <returns>聚焦及前景色检查任务。</returns>
     static async Task CheckSelectionAsync(MainWindow window, MainWindowModel model)
     {
         var list = Descendants(window).OfType<Ui.ListView>().First(item => item.ItemsSource == model.PackageRows);
@@ -300,7 +340,7 @@ internal static class PreviewChecks
         var button = Descendants(list).OfType<Ui.Button>().First(item => item.Command == model.ActivatePackageCommand);
         button.Focus();
         await Task.Delay(180);
-        var title = Descendants(button).OfType<TextBlockEx>().First();
+        var title = Descendants(button).OfType<TextBlockEx>().Single(text => text.Text == model.PackageRows[0].Package.Name);
         var expected = (SolidColorBrush)window.FindResource("TextFillColorPrimaryBrush");
         // 模拟按钮交互时前景色改变，名称仍应从主题取色。
         button.Foreground = expected.Color.R > 128 ? Brushes.Black : Brushes.White;
@@ -319,7 +359,29 @@ internal static class PreviewChecks
         list.SelectedIndex = -1;
     }
 
+    /// <summary>等待输入框的延迟绑定和结果列表都更新，避免慢速渲染时抢先断言。</summary>
+    /// <param name="search">真实的服务器搜索控件。</param>
+    /// <param name="model">工作台视图模型。</param>
+    /// <param name="query">本次输入的查询内容。</param>
+    /// <param name="expected">匹配的目标数量。</param>
+    /// <returns>搜索输入与结果均生效的验证任务。</returns>
+    static async Task CheckSearchAsync(TextBoxEx search, MainWindowModel model, string query, int expected)
+    {
+        search.SetCurrentValue(System.Windows.Controls.TextBox.TextProperty, query);
+        var deadline = System.Diagnostics.Stopwatch.StartNew();
+        while (model.Query != query || model.Rows.Count != expected)
+        {
+            if (deadline.Elapsed > TimeSpan.FromSeconds(8))
+                throw new InvalidOperationException($"Search '{query}': received '{model.Query}', {model.Rows.Count}/{expected} rows");
+            await Task.Delay(80);
+        }
+    }
+
     /// <summary>检查真实绑定、窗口载入和属性编辑器，不访问 SSH 或实际配置。</summary>
+    /// <param name="window">离线工作台窗口。</param>
+    /// <param name="model">仅含演示数据的窗口模型。</param>
+    /// <param name="args">决定语言、主题和空数据模式的启动参数。</param>
+    /// <returns>离线交互回归任务。</returns>
     public static async Task RunAsync(MainWindow window, MainWindowModel model, string[] args)
     {
         try
@@ -336,6 +398,25 @@ internal static class PreviewChecks
                 CheckHistoryIcon(window, model);
                 model.TabCommand.Execute("1");
                 await CheckSelectionAsync(window, model);
+                var active = model.Current;
+                model.ActivatePackageCommand.Execute(model.PackageRows[0]);
+                if (!ReferenceEquals(active, model.Current) || !ReferenceEquals(active, model.SelectedRow?.Server) ||
+                    model.PackageRows.Count(row => row.IsActive) != 1 || !model.PackageRows[0].IsActive)
+                    throw new InvalidOperationException("Repeated activation detached current host");
+                model.ToggleMonitorCommand.Execute(null);
+                if (!model.MonitorPaused || model.Tab != 1 || model.Metrics.Count != 4)
+                    throw new InvalidOperationException("Pause lost monitoring data");
+                model.ToggleMonitorCommand.Execute(null);
+                if (model.MonitorPaused || model.Tab != 1 || model.Metrics.Count != 4)
+                    throw new InvalidOperationException("Resume failed");
+                model.FilterLogCommand.Execute(null);
+                if (model.Output.Contains("[ Error ]") || !model.Output.Contains("[ Build ]"))
+                    throw new InvalidOperationException("Log filter mixed server sessions");
+                model.FilterLogCommand.Execute(null);
+                model.FollowLogCommand.Execute(null);
+                if (model.Follow || !model.Output.Contains("[ Error ]"))
+                    throw new InvalidOperationException("Log pause or reset failed");
+                model.FollowLogCommand.Execute(null);
             }
             if (Descendants(window).OfType<Workbench>().Single().ProjectPicker.Icon == null)
                 throw new InvalidOperationException("Project icon");
@@ -405,15 +486,15 @@ internal static class PreviewChecks
                 throw new InvalidOperationException("Multiple packages");
             await CheckMetricLayoutAsync(window, model);
             var search = Descendants(window).OfType<TextBoxEx>().First(x => x.Name == "Search");
-            search.Text = "192.168.10.11";
-            await Task.Delay(150);
-            if (model.Rows.Count != 1)
-                throw new InvalidOperationException("Search");
-            search.Text = "";
-            await Task.Delay(150);
-            if (model.Rows.Count != 8)
-                throw new InvalidOperationException("Clear search");
-            model.Project = "Gateway";
+            await CheckSearchAsync(search, model, "192.168.10.11", 1);
+            model.Query = "no matching host";
+            if (model.Current != null || model.SelectedRow != null || model.CanMonitor || model.ActiveChoice != null)
+                throw new InvalidOperationException("Invisible selection remained actionable");
+            model.Query = "192.168.10.12";
+            if (model.SelectedRow == null || model.Current?.Host != "192.168.10.12")
+                throw new InvalidOperationException("Selection did not follow search");
+            await CheckSearchAsync(search, model, "", 8);
+            model.Project = model.Projects.Single(scope => scope.Key == "Gateway");
             await Task.Delay(100);
             if (model.Rows.Count != 4 || model.Current?.Project != "Gateway")
                 throw new InvalidOperationException("Project selection");
@@ -428,10 +509,11 @@ internal static class PreviewChecks
             model.Rows[0].MenuCommand.Execute(null);
             await Task.Delay(250);
             var popup = Descendants(window).OfType<Ui.Flyout>().First();
-            if (!popup.IsOpen || popup.Content is not FrameworkElement { IsVisible: true })
+            if (!popup.IsOpen || popup.Content is not FrameworkElement { IsVisible: true } ||
+                !Descendants((FrameworkElement)popup.Content).OfType<TextBlockEx>().Any(label => label.Text.Contains(model.Current!.Unit)))
                 throw new InvalidOperationException("Menu");
             CheckSelectionColors((FrameworkElement)popup.Content);
-            if (popup.Content is not Ui.ListView { Items.Count: > 10 })
+            if (!Descendants((FrameworkElement)popup.Content).OfType<Ui.ListView>().Any(list => list.Items.Count > 10))
                 throw new InvalidOperationException("Menu commands");
             model.Current!.Report = "pending";
             await model.Rows[0].Actions.Single(action => action.Glyph == "clipboard-check").Command.ExecuteAsync(null);
@@ -589,7 +671,7 @@ internal static class PreviewChecks
             dialogs.Review(import);
             await review;
             Target? saved = null;
-            var fresh = new PackageEditorViewModel(null, _ => { });
+            var fresh = new PackageEditorViewModel(null, _ => Task.CompletedTask);
             if (!fresh.Publish.EnvironmentText.Contains("NO_PROXY=localhost") || !fresh.Publish.EnvironmentText.Contains("ASPNETCORE_URLS=http://127.0.0.1:7000"))
                 throw new InvalidOperationException("New environment defaults");
             fresh.Connection.StartIp = "0.0.0.0";
@@ -597,34 +679,37 @@ internal static class PreviewChecks
             if (!fresh.Publish.EnvironmentText.Contains("ASPNETCORE_URLS=http://0.0.0.0:7123"))
                 throw new InvalidOperationException("Address controls");
             Target? linked = null;
-            var binding = new ServerEditorViewModel(null, false, [model.PackageRows[0].Package], server => linked = server, () => model.PackageRows[1].Package);
+            var binding = new ServerEditorViewModel(null, false, [model.PackageRows[0].Package], server => { linked = server; return Task.CompletedTask; }, () => model.PackageRows[1].Package);
             binding.Connection.Name = "Test";
             binding.Connection.Project = "Preview";
             binding.Connection.Host = "localhost";
             binding.AddPackageCommand.Execute(null);
-            binding.SaveCommand.Execute(null);
+            await binding.SaveCommand.ExecuteAsync(null);
             if (linked?.PackageIds.Length != 2 || linked.Host != "localhost")
                 throw new InvalidOperationException("Package selection: " + binding.Error);
             model.ActivatePackageCommand.Execute(model.PackageRows[1]);
-            if (model.Current?.Service != "snet-gateway" || model.PackageRows.Count(row => row.Selected) != 2)
+            if (model.Current?.Service != "snet-gateway" || model.PackageRows.Count(row => row.Selected) != 2 ||
+                !ReferenceEquals(model.Current, model.SelectedRow?.Server) || !model.PackageRows[1].IsActive ||
+                model.Current.PackageIds[0] != model.PackageRows[0].Package.Id)
                 throw new InvalidOperationException("Switch package");
             model.ActivatePackageCommand.Execute(model.PackageRows[0]);
-            var snapshot = new PackageEditorViewModel(model.PackageRows[0].Package, value => saved = value.Settings);
+            var snapshot = new PackageEditorViewModel(model.PackageRows[0].Package, value => { saved = value.Settings; return Task.CompletedTask; });
             snapshot.Publish.UserService = true;
 
             snapshot.Publish.EnvironmentText = "ASPNETCORE_URLS=http://localhost:99999";
-            snapshot.SaveCommand.Execute(null);
+            await snapshot.SaveCommand.ExecuteAsync(null);
             if (saved != null || snapshot.Error == "")
                 throw new InvalidOperationException("Validation");
             snapshot.Publish.EnvironmentText = "NO_PROXY=localhost,127.0.0.1,0.0.0.0\nASPNETCORE_URLS=http://0.0.0.0:7022";
-            snapshot.SaveCommand.Execute(null);
+            await snapshot.SaveCommand.ExecuteAsync(null);
             if (saved is not { UserService: true, ListenUrl: "http://0.0.0.0:7022" } ||
                 Config.Export([saved]).Contains("preview-only") || model.Current.UserService)
                 throw new InvalidOperationException("Settings round trip");
-            var reopened = new PackageEditorViewModel(PackageProfile.From(saved, "Demo"), _ => { });
+            var reopened = new PackageEditorViewModel(PackageProfile.From(saved, "Demo"), _ => Task.CompletedTask);
             if (!reopened.Publish.EnvironmentText.Contains("NO_PROXY=localhost,127.0.0.1,0.0.0.0") ||
                 !reopened.Publish.EnvironmentText.Contains("ASPNETCORE_URLS=http://0.0.0.0:7022"))
                 throw new InvalidOperationException("Reopen environment");
+            await EditorChecks.RunAsync(window, model);
             bool wasEnglish = English;
             await window.LanguageCommand.ExecuteAsync(null);
             await Task.Delay(200);

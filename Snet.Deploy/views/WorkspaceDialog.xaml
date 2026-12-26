@@ -32,7 +32,7 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="48"/>
                         </Grid.RowDefinitions>
-                        <ui:ListView Style="{StaticResource FlatList}" ItemsSource="{Binding Rows}">
+                        <ui:ListView x:Name="ReviewRows" Style="{StaticResource FlatList}" ItemsSource="{Binding Rows}">
                             <ui:ListView.ItemTemplate>
                                 <DataTemplate>
                                     <Grid>
@@ -42,16 +42,16 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
                                             <DockPanel>
-                                                <md:PackIcon Kind="Server" Width="17" Height="17" Margin="0,0,8,0"/>
+                                                <md:PackIcon Kind="{Binding Icon}" Width="17" Height="17" Margin="0,0,8,0"/>
                                                 <snet:TextBlockEx
                                                 Style="{StaticResource Heading}"
                                                 Text="{Binding Server.Name}"/>
                                             </DockPanel>
                                             <DockPanel>
-                                                <md:PackIcon Kind="LanConnect" Width="17" Height="17" Margin="0,0,8,0"/>
+                                                <md:PackIcon Kind="{Binding DetailIcon}" Width="17" Height="17" Margin="0,0,8,0"/>
                                                 <snet:TextBlockEx
                                                 Style="{StaticResource Muted}"
-                                                Text="{Binding Server.Host}"/>
+                                                Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
                                             </DockPanel>
                                             <DockPanel>
                                                 <md:PackIcon Kind="ClipboardCheckOutline" Width="17" Height="17" Margin="0,0,8,0"/>
@@ -66,12 +66,24 @@
                                 </DataTemplate>
                             </ui:ListView.ItemTemplate>
                         </ui:ListView>
-                        <DockPanel
-                            Grid.Row="1">
+                        <snet:TextBlockEx HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Text="{local:Text '正在准备导入自检…', 'Preparing import checks…'}">
+                            <snet:TextBlockEx.Style>
+                                <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=ReviewRows}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </snet:TextBlockEx.Style>
+                        </snet:TextBlockEx>
+                        <DockPanel Grid.Row="1" VerticalAlignment="Center">
                             <md:PackIcon Kind="InformationOutline" Width="17" Height="17" Margin="0,0,8,0"/>
                             <snet:TextBlockEx
-                            Text="{local:Text '冲突项禁止导入。离线记录可手动勾选，导入后须编辑确认。', 'Review offline items manually. Edit after import.'}"
-                            TextWrapping="Wrap"/>
+                                Text="{local:Text '冲突项禁止导入。离线记录可手动勾选，导入后须编辑确认。', 'Conflicting entries are blocked. Select offline entries manually and review them after import.'}"
+                                VerticalAlignment="Center" TextWrapping="Wrap"/>
                         </DockPanel>
                     </Grid>
                 </ui:Card>
@@ -95,7 +107,7 @@
                         <DockPanel>
                             <md:PackIcon Kind="ShieldLockOutline" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                Text="{local:Text '部署包可复用。修改后影响所有绑定服务器的下次部署。环境变量会随清单导出，请勿填写机密。', 'Changes apply on the next deployment to all linked servers. Do not enter secrets in exported environment values.'}"/>
+                                Text="{local:Text '部署包修改将在所有关联服务器下次部署时生效。请勿在环境变量和启动参数中填写机密。', 'Changes apply to all linked servers on the next deployment. Keep secrets out of environment values and arguments.'}"/>
                         </DockPanel>
                     </DataTemplate>
                     <DataTemplate DataType="{x:Type local:ServerEditorViewModel}">
@@ -108,7 +120,8 @@
                 </ContentPresenter.Resources>
             </ContentPresenter>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <ui:Button Style="{StaticResource ActionButton}" IsCancel="True" ToolTip="{local:Text '取消', 'Cancel'}">
+                <snet:TextBlockEx x:Name="SavingNote" Style="{StaticResource Muted}" Margin="0,0,8,0" Visibility="Collapsed" Text="{local:Text '正在保存…','Saving…'}"/>
+                <ui:Button x:Name="CancelButton" Style="{StaticResource ActionButton}" IsCancel="True" ToolTip="{local:Text '取消', 'Cancel'}">
                     <md:PackIcon Kind="Close"/>
                 </ui:Button>
                 <ui:Button x:Name="Accept" Style="{StaticResource ActionButton}" ToolTip="{local:Text '确认', 'Confirm'}">

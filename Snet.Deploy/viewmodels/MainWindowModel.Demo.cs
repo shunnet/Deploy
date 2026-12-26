@@ -7,11 +7,6 @@ internal sealed partial class MainWindowModel
     /// <summary>创建两个项目及九十个采样点，不访问本机服务器配置。</summary>
     void Demo()
     {
-        Log(Translate("监控节点 01 · 主机指纹已核对", "Monitor 01 · Host fingerprint verified"), "SSH");
-        Log(Translate("监控节点 01 · 生成 Monitor.zip", "Monitor 01 · Building Monitor.zip"), "Build");
-        Log(Translate("监控节点 02 · 健康检查超时", "Monitor 02 · Health check timed out"), "Error");
-        Log(Translate("监控节点 01 · 上传完成 38.6 MiB", "Monitor 01 · Uploaded 38.6 MiB"), "SFTP");
-        Log(Translate("监控节点 01 · 安装并验证服务", "Monitor 01 · Installing and verifying service"), "Deploy");
         for (int n = 1; n <= 8; n++)
         {
             var t = new Target
@@ -26,6 +21,7 @@ internal sealed partial class MainWindowModel
                 EnvironmentLines = "NO_PROXY=localhost,127.0.0.1",
                 Stage = n is 1 or 2 ? 4 : 0,
                 Interrupted = n == 2,
+                LastDeployment = n switch { 1 => DeploymentOutcome.Running, 2 => DeploymentOutcome.Failed, _ => DeploymentOutcome.None },
                 SshVerified = n != 8,
                 State = n switch { 1 => "部署中", 2 => "部署失败", 8 => "离线", _ => "已连接" }
             };
@@ -36,6 +32,12 @@ internal sealed partial class MainWindowModel
                 "AMD EPYC 7543P", 32, 64, TimeSpan.FromHours(77), t.History[^1]);
             items.Add(t);
         }
+        Log(Translate("监控节点 01 · 主机指纹已核对", "Monitor 01 · Host fingerprint verified"), "SSH", items[0]);
+        Log(Translate("监控节点 01 · 生成 Monitor.zip", "Monitor 01 · Building Monitor.zip"), "Build", items[0]);
+        Log(Translate("监控节点 02 · 健康检查超时", "Monitor 02 · Health check timed out"), "Error", items[1]);
+        Log(Translate("监控节点 01 · 上传完成 38.6 MiB", "Monitor 01 · Uploaded 38.6 MiB"), "SFTP", items[0]);
+        Log(Translate("监控节点 01 · 安装并验证服务", "Monitor 01 · Installing and verifying service"), "Deploy", items[0]);
+
     }
 
 }

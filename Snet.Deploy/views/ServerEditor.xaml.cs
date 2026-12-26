@@ -11,6 +11,7 @@ public partial class ServerEditor : System.Windows.Controls.UserControl
         {
             editors.AutoUpdateText = true;
             editors.Password(nameof(ConnectionSettings.Secret));
+            editors.Password(nameof(ConnectionSettings.Passphrase));
             editors.Password(nameof(ConnectionSettings.SudoPassword));
         });
     }

@@ -13,7 +13,7 @@ if [ -z "$gpu" ]; then
 fi
 if [ -z "$gpu" ]; then
     echo gpu-error:missing
-elif data=$(timeout 5 "$gpu" --query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits 2>/dev/null); then
+elif data=$(timeout 5 "$gpu" --query-gpu=index,uuid,name,utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits 2>/dev/null); then
     if [ -n "$data" ]; then printf '%s\n' "$data"; else echo gpu-error:empty; fi
 else
     echo "gpu-error:$?"

@@ -40,7 +40,7 @@ internal sealed partial class MainWindowModel
     private IAsyncRelayCommand? exportCommand;
 
     /// <summary>清空界面日志。</summary>
-    public IAsyncRelayCommand ClearCommand => clearCommand ??= new AsyncRelayCommand(uiMessage.ClearAsync);
+    public IAsyncRelayCommand ClearCommand => clearCommand ??= new AsyncRelayCommand(ClearLogAsync);
     private IAsyncRelayCommand? clearCommand;
 
     /// <summary>复制全部日志。</summary>
@@ -68,6 +68,8 @@ internal sealed partial class MainWindowModel
     private IRelayCommand<string>? tabCommand;
 
     /// <summary>创建工作台会话，演示模式完全跳过真实服务器存储。</summary>
+    /// <param name="dialogs">工作台对话框及剪贴板服务。</param>
+    /// <param name="options">启动方式和演示选项。</param>
     public MainWindowModel(IDesktopDialogs dialogs, StartupOptions options)
     {
         this.dialogs = dialogs;
@@ -88,19 +90,44 @@ internal sealed partial class MainWindowModel
                 items[i] = packages[i % 3].Bind(items[i]);
             }
         }
-        else if (!preview)
-        {
-            try
-            {
-                var workspace = Config.LoadWorkspace();
-                items.AddRange(workspace.Servers);
-                packages = workspace.Packages;
-            }
-            catch (Exception error) { readOnly = true; Log(error.Message, "Error"); }
-        }
         Current = items.FirstOrDefault();
         Tab = 1;
         Refresh();
-        Log(preview ? Translate("离线演示 · 不连接服务器", "Offline demonstration") : Translate("就绪。首次连接请核对 SSH 主机指纹。", "Ready. Verify the SSH fingerprint on first connection."));
+        if (preview)
+            Log(Translate("离线演示 · 不连接服务器", "Offline demonstration"));
+        else
+            _ = LoadWorkspaceAsync();
+    }
+
+    bool loading;
+
+    /// <summary>后台读取配置并解密凭据，完成前不允许用空工作区覆盖原配置。</summary>
+    /// <returns>本地配置加载与工作台初始化任务。</returns>
+    async Task LoadWorkspaceAsync()
+    {
+        loading = true;
+        readOnly = true;
+        try
+        {
+            var workspace = await Task.Run(Config.LoadWorkspace, lifetime.Token);
+            if (closing)
+                return;
+            items.AddRange(workspace.Servers);
+            packages = workspace.Packages;
+            readOnly = false;
+            Current = items.FirstOrDefault();
+            Refresh();
+            Log(Translate("就绪。首次连接请核对 SSH 主机指纹。", "Ready. Verify the SSH fingerprint on first connection."));
+        }
+        catch (Exception error)
+        {
+            readOnly = true;
+            Log(error.Message, "Error");
+        }
+        finally
+        {
+            loading = false;
+            OnPropertyChanged(nameof(Welcome));
+        }
     }
 }

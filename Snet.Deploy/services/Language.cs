@@ -20,6 +20,26 @@ internal static class Language
     /// <returns>处理后的文本。</returns>
     public static string Translate(string chinese, string english) => English ? english : chinese;
 
+    /// <summary>切换语言时仅重绘工具生成的预检段落，保留远端原文和历史日志。</summary>
+    /// <param name="report">当前主机的最后一次预检报告。</param>
+    /// <returns>本地化后的报告，不触发重新连接。</returns>
+    public static string DisplayReport(string report)
+    {
+        var sections = report.Split("\n\n");
+        for (int i = 0; i < sections.Length; i++)
+        {
+            sections[i] = sections[i] switch
+            {
+                "本地路径及发布来源检查通过" or "Local source check passed" => Translate("本地路径及发布来源检查通过", "Local source check passed"),
+                "实际运行框架在发布后再次核对" or "Runtime requirements will be verified after publishing" =>
+                    Translate("实际运行框架在发布后再次核对", "Runtime requirements will be verified after publishing"),
+                "离线演示 · 未连接服务器" or "Offline preview · No server contacted" => Translate("离线演示 · 未连接服务器", "Offline preview · No server contacted"),
+                _ => Display(sections[i])
+            };
+        }
+        return string.Join("\n\n", sections);
+    }
+
     /// <summary>
     /// 将内部状态转换为展示文本，不修改内部状态标识。
     /// </summary>

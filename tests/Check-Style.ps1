@@ -16,6 +16,18 @@ foreach ($file in $files) {
             if ($node.GetLeadingTrivia().ToFullString() -notmatch '<summary>') {
                 throw "$file $($node.Identifier) needs XML documentation"
             }
+            $comment = $node.GetLeadingTrivia().ToFullString()
+            if ($kind -ne 'PropertyDeclarationSyntax') {
+                foreach ($parameter in $node.ParameterList.Parameters) {
+                    $name = [regex]::Escape($parameter.Identifier.Text)
+                    if ($comment -notmatch ('<param name="' + $name + '">\s*[^<\s]')) {
+                        throw "$file $($node.Identifier) needs documentation for $($parameter.Identifier)"
+                    }
+                }
+            }
+            if ($kind -eq 'MethodDeclarationSyntax' -and $node.ReturnType.ToString() -ne 'void' -and $comment -notmatch '<returns>\s*[^<\s]') {
+                throw "$file $($node.Identifier) needs return-value documentation"
+            }
             if ($node.Identifier.Text -cnotmatch '^[A-Z][a-zA-Z0-9]*$') {
                 throw "$file $($node.Identifier) must use PascalCase"
             }

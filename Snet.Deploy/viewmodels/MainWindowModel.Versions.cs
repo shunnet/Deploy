@@ -4,6 +4,7 @@ namespace Snet.Deploy;
 internal sealed partial class MainWindowModel
 {
     CancellationTokenSource? versionSource;
+    string? versionOutput;
 
     /// <summary>当前服务器所选部署包的版本记录或查询提示。</summary>
     public string VersionText
@@ -17,11 +18,14 @@ internal sealed partial class MainWindowModel
     {
         var previous = versionSource;
         versionSource = null;
+        versionOutput = null;
         previous?.Cancel();
         VersionText = "";
     }
 
     /// <summary>解析当前及上一版的链接和版本号，兼容未部署和历史版本没有版本号的情况。</summary>
+    /// <param name="output">版本脚本返回的两组路径和版本号。</param>
+    /// <returns>本地化版本说明。</returns>
     static string FormatVersions(string output)
     {
         var rows = output.ReplaceLineEndings("\n").Split('\n');
@@ -38,6 +42,8 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>验证目标和连接后读取版本，过期响应不能更新当前页面。</summary>
+    /// <param name="target">当前选中的服务目标。</param>
+    /// <returns>读取并显示版本记录的任务。</returns>
     async Task LoadVersionsAsync(Target target)
     {
         if (closing || !VersionsVisible || !ReferenceEquals(Current, target))
@@ -50,7 +56,7 @@ internal sealed partial class MainWindowModel
         }
         if (preview)
         {
-            VersionText = FormatVersions("releases/demo-002\n1.4.2\nreleases/demo-001\n1.4.1");
+            VersionText = FormatVersions(versionOutput = "releases/demo-002\n1.4.2\nreleases/demo-001\n1.4.1");
             return;
         }
         using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -65,7 +71,7 @@ internal sealed partial class MainWindowModel
             connecting = true;
             var output = await remote.RunAsync(command, source.Token);
             if (!source.IsCancellationRequested && versionSource == source)
-                VersionText = FormatVersions(output);
+                VersionText = FormatVersions(versionOutput = output);
         }
         catch (Exception) when (source.IsCancellationRequested) { }
         catch (Exception error)
@@ -73,14 +79,15 @@ internal sealed partial class MainWindowModel
             if (connecting && !remote.IsConnected)
             {
                 target.SshVerified = false;
-                target.State = "离线";
+                if (!active.ContainsKey(target))
+                    target.State = "离线";
                 VersionText = "";
                 UpdateRow(target);
                 NotifyDetails();
             }
             else
                 VersionText = Translate("版本读取失败，请检查部署目录和权限后重新打开此页。", "Check the deployment directory and permissions, then reopen this tab.");
-            Log(target.Name + " · " + error.Message, "Error");
+            Log(target.Name + " · " + error.Message, "Error", target: target);
         }
         finally
         {

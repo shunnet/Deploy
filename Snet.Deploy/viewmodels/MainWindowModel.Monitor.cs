@@ -4,6 +4,41 @@ namespace Snet.Deploy;
 internal sealed partial class MainWindowModel
 {
     CancellationTokenSource? monitoring;
+    IRelayCommand? toggleMonitorCommand;
+
+    /// <summary>暂停只停止采样，保留当前页和最后一帧。</summary>
+    public bool MonitorPaused
+    {
+        get => GetProperty(() => MonitorPaused);
+        private set
+        {
+            if (SetProperty(() => MonitorPaused, value))
+                OnPropertyChanged(nameof(MonitorAction));
+        }
+    }
+
+    /// <summary>可用时才显示采样开关。</summary>
+    public bool CanMonitor => MonitorVisible && HasConnection(Current);
+
+    /// <summary>监控按钮的下一步操作。</summary>
+    public string MonitorAction => MonitorPaused ? Translate("继续采样", "Resume monitoring") : Translate("暂停采样", "Pause monitoring");
+
+    /// <summary>暂停时取消采样通道，继续时创建新的会话。</summary>
+    public IRelayCommand ToggleMonitorCommand => toggleMonitorCommand ??= new RelayCommand(() =>
+    {
+        if (!CanMonitor || Current is not { } target)
+            return;
+        MonitorPaused = !MonitorPaused;
+        if (!MonitorPaused)
+        {
+            _ = RunGuardedAsync(() => MonitorAsync(target));
+            return;
+        }
+        var source = monitoring;
+        monitoring = null;
+        source?.Cancel();
+        MonitorNote = Translate("已暂停采样", "Monitoring paused") + $"  ·  {target.Name}  {target.History.LastOrDefault()?.At:HH:mm:ss}";
+    });
 
     /// <summary>资源卡片列表，只有硬件信息变化时才重新生成。</summary>
     public IReadOnlyList<MetricViewModel> Metrics
@@ -20,6 +55,8 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>创建 CPU、内存、所有显卡及显存的有界曲线。</summary>
+    /// <param name="sample">提供主机内存容量的最新采样。</param>
+    /// <param name="devices">当前会话已发现的显卡集合。</param>
     void CreateMetrics(Sample sample, IEnumerable<Card> devices)
     {
         var list = new List<MetricViewModel>
@@ -29,7 +66,7 @@ internal sealed partial class MainWindowModel
         };
         foreach (var gpu in devices)
         {
-            Card? Find(Sample frame) => frame.Gpus.FirstOrDefault(card => card.Name == gpu.Name);
+            Card? Find(Sample frame) => frame.Gpus.FirstOrDefault(card => card.Identity == gpu.Identity);
             list.Add(new(gpu.Name, s => Find(s)?.Load, s => Find(s) is { Temp.Length: > 0 } card ? $"{card.Temp} °C" : ""));
             list.Add(new(gpu.Total > 0 ? $"VRAM  ·  {gpu.Total:F1} GiB" : "VRAM", s => Find(s) is { Total: > 0 } card && double.IsFinite(card.Used) ? 100 * card.Used / card.Total : null,
                 s => Find(s) is { } card && double.IsFinite(card.Used) ? $"{card.Used:F1} GiB" : ""));
@@ -38,20 +75,27 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>只缓存当前会话的显卡身份和容量，缺测时图表保留但数值留空。</summary>
+    /// <param name="devices">按设备标识缓存的显卡。</param>
+    /// <param name="frame">本次收到的采样。</param>
+    /// <returns>设备信息发生变化时返回真。</returns>
     static bool MergeDevices(Dictionary<string, Card> devices, Sample frame)
     {
         bool changed = false;
         foreach (var card in frame.Gpus)
         {
-            if (devices.TryGetValue(card.Name, out var known) && (!(card.Total > 0) || known.Total.Equals(card.Total)))
+            if (devices.TryGetValue(card.Identity, out var known) && known.Name == card.Name && (!(card.Total > 0) || known.Total.Equals(card.Total)))
                 continue;
-            devices[card.Name] = card;
+            devices[card.Identity] = card;
             changed = true;
         }
         return changed;
     }
 
     /// <summary>区分工具缺失、查询超时、部分字段不可用和驱动错误。</summary>
+    /// <param name="frame">当前资源采样。</param>
+    /// <param name="count">历史已知设备数。</param>
+    /// <param name="live">当前是否仍在连续采集。</param>
+    /// <returns>显卡异常提示，读数完整时为空。</returns>
     static string GpuStatus(Sample frame, int count, bool live = true) => frame.GpuIssue switch
     {
         "missing" => Translate("未找到 nvidia-smi", "nvidia-smi not found"),
@@ -67,6 +111,8 @@ internal sealed partial class MainWindowModel
     };
 
     /// <summary>仅本次会话验证过且仍受信任的目标可显示详情或执行预检。</summary>
+    /// <param name="target">当前选择的主机。</param>
+    /// <returns>本次会话已核验且主机仍可信时返回真。</returns>
     bool HasConnection(Target? target) => target is { SshVerified: true } &&
         (preview || (!readOnly && target.Approved && target.Pin.Length > 0));
 
@@ -100,7 +146,7 @@ internal sealed partial class MainWindowModel
 
     /// <summary>只有已确认配置并且目标空闲时才允许发起连接测试。</summary>
     public bool CanTestConnection => ConnectionPrompt.Length > 0 && Current is { } target &&
-        (preview || (!readOnly && target.Approved)) && target.State != "连接中" && !active.ContainsKey(target);
+        (preview || (!readOnly && target.Approved)) && target.State != "连接中" && !IsBusy(target);
 
     /// <summary>复用服务器行的测试连接命令，完成后由当前页签决定是否继续读取。</summary>
     public IAsyncRelayCommand ConnectDetailsCommand => connectDetailsCommand ??= new AsyncRelayCommand(() =>
@@ -113,9 +159,12 @@ internal sealed partial class MainWindowModel
     {
         OnPropertyChanged(nameof(ConnectionPrompt));
         OnPropertyChanged(nameof(CanTestConnection));
+        OnPropertyChanged(nameof(CanMonitor));
     }
 
     /// <summary>取消旧会话并清除画面，避免把旧数据误判为当前实时读数。</summary>
+    /// <param name="note">监控栏提示。</param>
+    /// <param name="prompt">连接区域的附加说明。</param>
     void ResetMonitor(string note, string prompt = "")
     {
         var previous = monitoring;
@@ -128,6 +177,8 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>仅在本次会话验证成功后连接采样通道，切换目标时取消旧任务。</summary>
+    /// <param name="target">当前页需要持续采样的主机。</param>
+    /// <returns>切换目标、暂停或退出时结束的采样任务。</returns>
     async Task MonitorAsync(Target target)
     {
         if (!HasConnection(target))
@@ -151,7 +202,8 @@ internal sealed partial class MainWindowModel
             var devices = new Dictionary<string, Card>(StringComparer.Ordinal);
             foreach (var past in target.History)
                 MergeDevices(devices, past);
-            while (true)
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            do
             {
                 if (!preview)
                 {
@@ -171,8 +223,7 @@ internal sealed partial class MainWindowModel
                     (status.Length > 0 ? "    ·    " + status : "");
                 if (preview)
                     return;
-                await Task.Delay(2000, source.Token);
-            }
+            } while (await timer.WaitForNextTickAsync(source.Token));
         }
         catch (Exception) when (source.IsCancellationRequested) { }
         catch (Exception error) when (monitoring == source)
@@ -190,7 +241,7 @@ internal sealed partial class MainWindowModel
                 }
             }
             ResetMonitor(state, Translate("请重新测试连接。", "Test the connection again."));
-            Log($"{target.Name} · {state} · {error.Message}", "Error");
+            Log($"{target.Name} · {state} · {error.Message}", "Error", target: target);
         }
         finally { if (monitoring == source) monitoring = null; }
     }

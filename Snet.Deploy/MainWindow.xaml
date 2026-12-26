@@ -9,8 +9,8 @@
     Title="{Binding Caption}"
     Width="1440"
     Height="880"
-    MinWidth="1140"
-    MinHeight="680"
+    MinWidth="1000"
+    MinHeight="560"
     WindowStartupLocation="CenterScreen"
     LoadAnimationEnabled="False"
     VerEnabled="False">

@@ -16,7 +16,9 @@ internal sealed partial class MainWindowModel
     public bool HasServers => items.Count > 0;
 
     /// <summary>首次启动根据已完成的步骤显示下一步。</summary>
-    public string Welcome => packages.Count == 0 ? Translate("先添加部署包", "Add a package first") : Translate("接下来添加服务器", "Now add a server");
+    public string Welcome => loading ? Translate("正在读取配置…", "Loading settings…")
+        : readOnly ? Translate("读取失败，请检查配置文件", "Could not load settings. Check the configuration file.")
+        : packages.Count == 0 ? Translate("先添加部署包", "Add a package first") : Translate("接下来添加服务器", "Now add a server");
 
     /// <summary>按当前配置进度进入对应编辑器。</summary>
     public IRelayCommand WelcomeCommand => packages.Count == 0 ? AddPackageCommand : AddCommand;
@@ -24,11 +26,24 @@ internal sealed partial class MainWindowModel
     /// <summary>右上列表所有包及与当前服务器的关联。</summary>
     public IReadOnlyList<PackageChoice> PackageRows { get; private set; } = [];
 
+    /// <summary>键盘选择与点击使用同一命令，未绑定的包不能成为当前服务。</summary>
+    public PackageChoice? ActiveChoice
+    {
+        get => PackageRows.FirstOrDefault(row => row.IsActive);
+        set
+        {
+            if (value == null || value.IsActive)
+                return;
+            ActivatePackageCommand.Execute(value);
+            OnPropertyChanged(nameof(ActiveChoice));
+        }
+    }
+
     /// <summary>部署包数量。</summary>
     public int PackageCount => packages.Count;
 
     /// <summary>活动包用于版本查询、日志和服务控制。</summary>
-    public string ActivePackage => packages.FirstOrDefault(p => p.Settings.Service == Current?.Service && Current.PackageIds.Contains(p.Id))?.Name ?? "";
+    public string ActivePackage => packages.FirstOrDefault(p => p.Id == Current?.ActivePackageId)?.Name ?? "";
 
     /// <summary>新增共享包。</summary>
     public IRelayCommand AddPackageCommand => addPackageCommand ??= new RelayCommand(() => EditPackage(null));
@@ -39,19 +54,25 @@ internal sealed partial class MainWindowModel
     /// <summary>切换当前主机的服务操作目标，不改变绑定集合。</summary>
     public IRelayCommand<PackageChoice> ActivatePackageCommand => activatePackageCommand ??= new RelayCommand<PackageChoice>(row =>
     {
-        if (row == null || Current == null || !row.Selected || active.ContainsKey(Current) || batch != null)
+        if (row == null || Current == null || !PackageRows.Contains(row) || row.Package.Id == Current.ActivePackageId)
             return;
+        if (!row.Selected)
+        {
+            Log(Translate("该包未关联，请在服务器编辑窗口中勾选。", "Select this package in the server editor to link it."), target: Current);
+            return;
+        }
+        if (saving || IsBusy(Current))
+        {
+            Log(Translate("当前主机忙，请在任务完成后切换服务", "Wait for the current task to finish before switching services."), "Warn");
+            return;
+        }
         int index = items.FindIndex(item => ReferenceEquals(item, Current));
         if (index < 0)
             return;
         var server = row.Package.Bind(Current);
-        server.PackageIds = Current.PackageIds;
-        server.Report = "尚未检查";
-        server.DotnetPath = "";
         items[index] = server;
         Current = server;
-        RefreshRows();
-        Select(server);
+        RefreshRows(forceSelection: true);
     });
 
     /// <summary>仅删除未使用的包，保留远程文件和服务。</summary>
@@ -65,10 +86,12 @@ internal sealed partial class MainWindowModel
             return;
         }
         if (await dialogs.ConfirmAsync(Translate("移除本地部署包", "Remove local package"), row.Package.Name))
-            CommitPackages(packages.Where(p => p.Id != row.Package.Id).ToList());
+            await CommitPackagesAsync(packages.Where(p => p.Id != row.Package.Id).ToList());
     }));
 
     /// <summary>只在包目录变更时后台读取版本，切换服务器不重复打开项目或 ZIP。</summary>
+    /// <param name="rows">当前包目录的列表快照。</param>
+    /// <returns>版本提示读取任务。</returns>
     async Task ReadVersionsAsync(IReadOnlyList<PackageChoice> rows)
     {
         foreach (var row in rows.Where(row => row.Package.Settings.ReleaseVersion == ""))
@@ -99,7 +122,10 @@ internal sealed partial class MainWindowModel
         else
             foreach (var row in PackageRows)
                 row.Selected = linked.Contains(row.Package.Id);
+        foreach (var row in PackageRows)
+            row.IsActive = row.Package.Id == Current?.ActivePackageId;
         OnPropertyChanged(nameof(PackageRows));
+        OnPropertyChanged(nameof(ActiveChoice));
         OnPropertyChanged(nameof(ActivePackage));
         OnPropertyChanged(nameof(PackageCount));
         OnPropertyChanged(nameof(Welcome));
@@ -107,12 +133,14 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>新建或编辑部署包。</summary>
+    /// <param name="original">待修改的包，新增时为空。</param>
+    /// <returns>已保存的部署包，取消时为空。</returns>
     PackageProfile? EditPackage(PackageProfile? original)
     {
-        if (readOnly)
+        if (readOnly || saving)
             return null;
         PackageProfile? saved = null;
-        dialogs.EditPackage(new PackageEditorViewModel(original, profile =>
+        dialogs.EditPackage(new PackageEditorViewModel(original, async profile =>
         {
             if (!Writable())
                 throw new InvalidOperationException(Translate("演示模式不保存", "Preview is read-only"));
@@ -123,14 +151,14 @@ internal sealed partial class MainWindowModel
             {
                 // 新增未绑定的包不替换服务器对象，保留打开的编辑副本和正在运行的任务。
                 next.Add(profile);
-                Config.Save(items, next);
+                await SaveAsync(items, next);
                 packages = next;
                 SyncPackages();
             }
             else
             {
                 next[next.FindIndex(p => p.Id == profile.Id)] = profile;
-                CommitPackages(next);
+                await CommitPackagesAsync(next);
             }
             saved = profile;
         }));
@@ -138,17 +166,44 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>校验完成后一次替换本地目录和服务器，避免部分写入。</summary>
-    void CommitPackages(List<PackageProfile> next)
+    /// <param name="next">修改后的部署包清单。</param>
+    /// <returns>工作区持久化与绑定刷新任务。</returns>
+    async Task CommitPackagesAsync(List<PackageProfile> next)
     {
         if (active.Count != 0 || batch != null)
             throw new InvalidOperationException(Translate("请等待当前任务结束后修改包", "Wait for running tasks before changing packages"));
+        var updated = RebindPackages(items, packages, next);
+        await SaveAsync(updated, next);
         int index = items.FindIndex(item => ReferenceEquals(item, Current));
-        var updated = PackageCatalog.Materialize(items, next);
-        Config.Save(updated, next);
         packages = next;
         items.Clear();
         items.AddRange(updated);
         Current = index < 0 ? null : items[index];
         Refresh();
+    }
+
+    /// <summary>校验完整部署顺序，仅重建受修改包影响的服务上下文，保留主机身份和已有选择。</summary>
+    /// <param name="servers">当前工作区目标。</param>
+    /// <param name="previous">保存前的包清单。</param>
+    /// <param name="next">待写入的包清单。</param>
+    /// <returns>顺序不变的新目标集合。</returns>
+    internal static List<Target> RebindPackages(List<Target> servers, List<PackageProfile> previous, List<PackageProfile> next)
+    {
+        var validated = PackageCatalog.Materialize(servers, next);
+        var old = previous.ToDictionary(p => p.Id);
+        var catalog = next.ToDictionary(p => p.Id);
+        for (var i = 0; i < servers.Count; i++)
+        {
+            var original = servers[i];
+            if (original.PackageIds.All(id => ReferenceEquals(old.GetValueOrDefault(id), catalog[id])))
+            {
+                validated[i] = original;
+                continue;
+            }
+            if (original.PackageIds.Contains(original.ActivePackageId))
+                validated[i] = catalog[original.ActivePackageId].Bind(original);
+            validated[i].Report = "尚未检查";
+        }
+        return validated;
     }
 }

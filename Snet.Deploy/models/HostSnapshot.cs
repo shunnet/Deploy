@@ -14,6 +14,8 @@ public sealed record HostSnapshot(string Host, string SystemName, string Kernel,
     string Processor, int? Cores, int? Threads, TimeSpan? Uptime, Sample Reading)
 {
     /// <summary>按固定行读取系统信息，缺少可选硬件字段时仍保留其他读数。</summary>
+    /// <param name="raw">快照与采样脚本的合并输出。</param>
+    /// <returns>同一时刻的系统信息和资源数据。</returns>
     public static HostSnapshot Parse(string raw)
     {
         var rows = raw.ReplaceLineEndings("\n").Split('\n', 9);

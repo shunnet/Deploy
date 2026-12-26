@@ -32,6 +32,15 @@ public sealed class Remote(Target t) : IDisposable
         return new ConnectionInfo(t.Host, t.Port, t.User, auth) { Timeout = TimeSpan.FromSeconds(8) };
     }
 
+    /// <summary>在后台读取并解析密钥文件，纯密码连接直接创建参数。</summary>
+    /// <param name="token">尚未开始解析时可以取消的令牌。</param>
+    /// <returns>当前请求独享的连接参数。</returns>
+    Task<ConnectionInfo> InfoAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return t.Key.Length == 0 ? Task.FromResult(Info()) : Task.Run(Info, token);
+    }
+
     /// <summary>
     /// 建立 SSH 或 SFTP 连接，仅放行与本机可信指纹一致的主机。
     /// </summary>
@@ -61,7 +70,7 @@ public sealed class Remote(Target t) : IDisposable
     {
         try
         {
-            await ConnectAsync(new SshClient(Info()), token);
+            await ConnectAsync(new SshClient(await InfoAsync(token)), token);
         }
         catch when (received != null && t.Pin == "") { return received; }
         return received ?? throw new Exception(Translate("未读取到主机指纹", "No host fingerprint received"));
@@ -71,12 +80,14 @@ public sealed class Remote(Target t) : IDisposable
     internal bool IsConnected => client?.IsConnected == true;
 
     /// <summary>完成主机指纹验证与用户认证，只有已连接的通道才能执行命令。</summary>
+    /// <param name="token">中断连接的取消令牌。</param>
+    /// <returns>已通过主机验证的活动 SSH 连接。</returns>
     internal async Task<SshClient> OpenShellAsync(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (client == null)
         {
-            var session = new SshClient(Info());
+            var session = new SshClient(await InfoAsync(token));
             await ConnectAsync(session, token);
             client = session;
         }
@@ -131,28 +142,45 @@ public sealed class Remote(Target t) : IDisposable
         return "bash -c \"$(echo " + Convert.ToBase64String(Encoding.UTF8.GetBytes(prefix + reader.ReadToEnd().Replace("\r", ""))) + " | base64 -d)\"";
     }
 
+    /// <summary>部署与服务操作共用的归属字段，须先通过目标校验。</summary>
+    /// <returns>带有用户、目录、服务名和 systemd 范围的 Bash 变量。</returns>
+    string ServiceVariables() => $"user='{t.User}'\nbase='{t.Folder}'\nservice='{t.Service}'\nscope={(t.UserService ? "user" : "system")}\n";
+
     /// <summary>
     /// 仅允许预检、部署及回滚操作，校验参数后执行内嵌脚本。
     /// </summary>
     /// <param name="action">预检、部署或回滚标识。</param>
     /// <param name="id">当前操作的无分隔符 GUID。</param>
     /// <param name="ct">用于中止当前异步操作的令牌。</param>
-    /// <returns>异步执行完成后的结果文本。</returns>
     /// <param name="version">发布包版本。</param>
-    public Task<string> ApplyAsync(string action, string id, CancellationToken ct, string version = "")
+    /// <returns>异步执行完成后的结果文本。</returns>
+    public Task<string> ApplyAsync(string action, string id, CancellationToken ct, string version = "") =>
+        ApplyAsync(action, id, ct, false, version);
+
+    /// <summary>准备部署脚本变量，允许显式选择是否回滚服务配置。</summary>
+    /// <param name="action">预检、部署或回滚标识。</param>
+    /// <param name="id">当前操作的无分隔符 GUID。</param>
+    /// <param name="ct">中止远端操作的取消令牌。</param>
+    /// <param name="restoreConfiguration">回滚时一并还原上一版服务单元、自启设置和健康检查地址。</param>
+    /// <param name="version">发布包版本。</param>
+    /// <returns>远端脚本的执行结果。</returns>
+    internal Task<string> ApplyAsync(string action, string id, CancellationToken ct, bool restoreConfiguration, string version = "")
     {
         t.Validate();
-        if (version != "" && !Target.ValidVersion(version) || action is not ("check" or "deploy" or "rollback") || !Guid.TryParseExact(id, "N", out _))
+        if (restoreConfiguration && action != "rollback" || version != "" && !Target.ValidVersion(version)
+            || action is not ("check" or "deploy" or "rollback") || !Guid.TryParseExact(id, "N", out _))
             throw new InvalidDataException();
         string vars = $"runtime='{t.DotnetPath}'\nargs='{t.Arguments}'\nlisten='{t.ListenUrl}'\nenvironment='{t.EnvironmentLines}'\n" +
             $"description='{t.UnitDescription}'\nrestartSec={t.RestartSeconds}\nrestart={t.RestartPolicy}\npreserve={(t.PreserveProduction ? 1 : 0)}\nversion='{version}'\n" +
-            $"user='{t.User}'\nbase='{t.Folder}'\nservice='{t.Service}'\nentry='{t.Entry}'\nnet={t.Net}\n" +
+            ServiceVariables() + $"entry='{t.Entry}'\nnet={t.Net}\n" +
             $"machine={(t.Arch == "x64" ? "x86_64" : "aarch64")}\nhealth='{t.HealthUrl}'\nenable={(t.Enable ? "enable" : "disable")}\n" +
-            $"scope={(t.UserService ? "user" : "system")}\naction={action}\nid={id}\narchive='/tmp/snet-{id}.zip'\n";
+            $"restoreConfiguration={(restoreConfiguration ? 1 : 0)}\naction={action}\nid={id}\narchive='/tmp/snet-{id}.zip'\n";
         return RunAsync(Script("deploy", vars + AdminPrefix()), ct, 240, !t.UserService);
     }
 
     /// <summary>检测 SSH 非交互环境及 Ubuntu 常见安装目录，优先完整的 Web 运行时。</summary>
+    /// <param name="token">中断远程探测的取消令牌。</param>
+    /// <returns>当前架构上的 .NET 和部署工具可用性。</returns>
     public async Task<RuntimeCheck> DetectAsync(CancellationToken token)
     {
         t.Validate();
@@ -168,6 +196,10 @@ public sealed class Remote(Target t) : IDisposable
     }
 
     /// <summary>仅由已确认的安装操作调用，通过官方脚本安装 SDK，通过 APT 安装系统工具。</summary>
+    /// <param name="found">本次远端探测结果。</param>
+    /// <param name="web">是否同时需要 ASP.NET Core 运行时。</param>
+    /// <param name="token">中断安装的取消令牌。</param>
+    /// <returns>安装脚本返回的诊断文本。</returns>
     public Task<string> InstallRuntimeAsync(RuntimeCheck found, bool web, CancellationToken token)
     {
         t.Validate();
@@ -175,6 +207,8 @@ public sealed class Remote(Target t) : IDisposable
     }
 
     /// <summary>提供无凭据的授权函数，sudo 不读命令行密码、不缓存授权。</summary>
+    /// <param name="requireSudo">即使部署用户级服务也需要系统安装权限。</param>
+    /// <returns>仅从 SSH 标准输入读取授权信息的脚本前缀。</returns>
     string AdminPrefix(bool requireSudo = false)
     {
         if (t.UserService && !requireSudo)
@@ -183,18 +217,23 @@ public sealed class Remote(Target t) : IDisposable
         return reader.ReadToEnd().Replace("\r", "") + "\n";
     }
 
-    /// <summary>只执行已验证的服务管理操作。</summary>
+    /// <summary>服务变更与部署复用远端归属检查和互斥锁，防止误操作同名服务。</summary>
+    /// <param name="action">允许的 systemd 服务操作。</param>
+    /// <param name="token">中断操作的取消令牌。</param>
+    /// <returns>远端命令输出。</returns>
     public Task<string> ManageAsync(string action, CancellationToken token)
     {
         t.Validate();
         if (action is not ("daemon-reload" or "start" or "stop" or "restart" or "reload" or "enable" or "disable"))
             throw new InvalidDataException();
-        string command = (t.UserService ? "systemctl --user " : "elevate systemctl ") + action +
-            (action == "daemon-reload" ? "" : " " + t.Unit);
-        return RunAsync(AdminPrefix() + command, token, admin: !t.UserService);
+        string vars = ServiceVariables() + $"action=manage\ncommand={action}\n";
+        return RunAsync(Script("deploy", vars + AdminPrefix()), token, admin: !t.UserService);
     }
 
     /// <summary>从依赖清单的入口库键读取版本，无法确定时保留独立发布编号。</summary>
+    /// <param name="zip">待上传的发布包路径。</param>
+    /// <param name="entry">入口 DLL 文件名。</param>
+    /// <returns>包内的发布版本，无法识别时返回空字符串。</returns>
     internal static string PackageVersion(string zip, string entry)
     {
         using var archive = System.IO.Compression.ZipFile.OpenRead(zip);
@@ -223,7 +262,7 @@ public sealed class Remote(Target t) : IDisposable
     public async Task<string> UploadAsync(string zip, Action<string> log, CancellationToken token, Action? uploaded = null)
     {
         string id = Guid.NewGuid().ToString("N"), path = $"/tmp/snet-{id}.zip";
-        var ftp = new SftpClient(Info()) { OperationTimeout = TimeSpan.FromSeconds(45) };
+        var ftp = new SftpClient(await InfoAsync(token)) { OperationTimeout = TimeSpan.FromSeconds(45) };
         await ConnectAsync(ftp, token);
         await RunAsync($"umask 077; set -C; : > {path}", token);
         try

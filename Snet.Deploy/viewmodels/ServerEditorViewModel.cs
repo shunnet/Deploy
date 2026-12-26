@@ -2,58 +2,252 @@ using System.Collections.ObjectModel;
 
 namespace Snet.Deploy;
 
-/// <summary>服务器仅编辑 SSH 连接和多个部署包关联。</summary>
-internal sealed class ServerEditorViewModel : BindNotify
+/// <summary>在隔离的副本中编辑 SSH 身份，管理部署包的勾选、筛选和部署顺序。</summary>
+internal sealed class ServerEditorViewModel : EditorViewModel
 {
+    readonly Target? original;
+    readonly Func<Target, Task> save;
+    readonly bool enableConnectionTest;
+    Target? verified;
+
     /// <summary>加载可取消的服务器副本，复制时不沿用凭据和主机信任。</summary>
-    public ServerEditorViewModel(Target? original, bool copy, IReadOnlyList<PackageProfile> packages, Action<Target> save, Func<PackageProfile?> createPackage)
+    /// <param name="original">原始服务器。新建时为 null。</param>
+    /// <param name="copy">是否从原始服务器复制一份独立配置。</param>
+    /// <param name="packages">现有部署包目录。</param>
+    /// <param name="save">校验后保存服务器的异步回调。</param>
+    /// <param name="createPackage">从服务器编辑器创建新包的回调。</param>
+    /// <param name="enableConnectionTest">真实工作区显式启用 SSH 测试，演示模式禁止访问网络。</param>
+    public ServerEditorViewModel(Target? original, bool copy, IReadOnlyList<PackageProfile> packages,
+        Func<Target, Task> save, Func<PackageProfile?> createPackage, bool enableConnectionTest = false)
     {
+        this.save = save;
+        this.enableConnectionTest = enableConnectionTest;
+        this.original = copy ? null : original;
         var server = original ?? new Target();
         Title = copy ? Translate("复制服务器", "Duplicate server") : original == null ? Translate("添加服务器", "Add server") : Translate("编辑服务器", "Edit server");
         Connection = new ConnectionSettings(copy ? server with { Name = server.Name + Translate(" 副本", " copy"), Key = "", Secret = "", SudoPassword = "" } : server);
-        Choices = new(packages.Select(p => new PackageChoice(p, server.PackageIds.Contains(p.Id) || original == null && packages.Count == 1)));
-        foreach (var choice in Choices)
-            ObserveChoice(choice);
+        Connection.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(ConnectionSettings.Name) or nameof(ConnectionSettings.Project) or nameof(ConnectionSettings.SudoPassword))
+                return;
+            verified = null;
+            ConnectionStatus = "";
+        };
+        TestCommand = new AsyncRelayCommand(TestConnectionAsync, () => enableConnectionTest && !IsSaving);
+        CancelTestCommand = new RelayCommand(TestCommand.Cancel);
+        ClearSearchCommand = new RelayCommand(() => Search = "");
+        MoveUpCommand = MoveCommand(-1);
+        MoveDownCommand = MoveCommand(1);
+        // 回显时遵循该服务器保存的顺序。未绑定的包仍按目录顺序列在末尾。
+        var linked = server.PackageIds.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => pair.index);
+        foreach (var package in packages.OrderBy(item => linked.GetValueOrDefault(item.Id, int.MaxValue)))
+            AddChoice(package, linked.ContainsKey(package.Id) || original == null && packages.Count == 1);
         AddPackageCommand = new RelayCommand(() =>
         {
             if (createPackage() is not { } profile)
                 return;
-            var choice = new PackageChoice(profile, true);
-            ObserveChoice(choice);
-            Choices.Add(choice);
-            OnPropertyChanged(nameof(SelectionText));
+            Search = "";
+            AddChoice(profile, true);
+            RefreshSelection();
             Error = "";
-        });
-        SaveCommand = new RelayCommand(() =>
-        {
-            try
-            {
-                var ids = Choices.Where(x => x.Selected).Select(x => x.Package.Id).ToArray();
-                var values = Connection.Apply(new Target { PackageIds = ids, Approved = true });
-                var target = values with
-                {
-                    Name = values.Name.Trim(), Host = values.Host.Trim(), Project = values.Project.Trim(), Key = values.Key.Trim()
-                };
-                if ((!server.SameHost(target) || server.User != target.User || server.Key != target.Key) &&
-                    (server.Secret != "" && server.Secret == target.Secret || server.SudoPassword != "" && server.SudoPassword == target.SudoPassword))
-                    throw new InvalidDataException(Translate("更换主机、账号或密钥请先清除原凭据", "Clear credentials before changing host, account or key"));
-                if (server.SameHost(target) && !copy)
-                    target.Pin = server.Pin;
-                save(PackageCatalog.Materialize([target], Choices.Select(choice => choice.Package).ToArray()).Single());
-                Saved?.Invoke();
-            }
-            catch (Exception ex) { Error = ex.Message; }
         });
     }
 
-    /// <summary>在编辑副本内更新关联数量，不改动服务器原记录。</summary>
-    void ObserveChoice(PackageChoice choice)
+    /// <summary>仅启用通过显式测试命令发起的连接，不在加载、编辑和保存时自动连接。</summary>
+    public IAsyncRelayCommand TestCommand { get; }
+
+    /// <summary>取消当前连接测试。</summary>
+    public IRelayCommand CancelTestCommand { get; }
+
+    /// <summary>由宿主窗口在自己的 Snet 消息层核对首次连接指纹。</summary>
+    internal Func<string, string, Task<bool>>? ConfirmFingerprint { get; set; }
+
+    /// <summary>测试只代表当前输入的 SSH 身份，不代表运行时或服务校验通过。</summary>
+    public string ConnectionStatus
     {
+        get => GetProperty(() => ConnectionStatus) ?? "";
+        private set => SetProperty(() => ConnectionStatus, value);
+    }
+
+    /// <summary>测试期间锁定登录字段及保存按钮，仍允许单独取消。</summary>
+    public bool IsTesting
+    {
+        get => GetProperty(() => IsTesting);
+        private set
+        {
+            SetProperty(() => IsTesting, value);
+            OnPropertyChanged(nameof(CanEdit));
+            SaveCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    /// <summary>测试期间保持登录快照不变。</summary>
+    public bool CanEdit => !IsTesting;
+
+    /// <summary>编辑器不能并行保存和测试。</summary>
+    protected override bool CanSave => base.CanSave && !IsTesting;
+
+    /// <summary>隔离认证方式和主机信任，仅同一 SSH 地址可以使用已保存的指纹。</summary>
+    /// <returns>待校验的连接副本。</returns>
+    Target CreateConnection()
+    {
+        var target = Connection.Apply(new Target { Approved = true });
+        target.ValidateConnection();
+        if (original != null && (!original.SameHost(target) || original.User != target.User || original.Key != target.Key) &&
+            (original.Secret != "" && original.Secret == target.Secret || original.SudoPassword != "" && original.SudoPassword == target.SudoPassword))
+            throw new InvalidDataException(Translate("更换主机、账号或密钥请先清除原凭据", "Clear credentials before changing host, account or key"));
+        if (original?.SameHost(target) == true)
+            target.Pin = original.Pin;
+        if (verified?.SameHost(target) == true && verified.User == target.User && verified.Key == target.Key && verified.Secret == target.Secret)
+        {
+            target.Pin = verified.Pin;
+            target.SshVerified = true;
+            target.State = "已连接";
+        }
+        return target;
+    }
+
+    /// <summary>仅握手并认证。首次连接须在当前窗口核对 SHA256，不执行任何命令。</summary>
+    /// <param name="token">取消测试或关闭编辑窗口时触发的令牌。</param>
+    /// <returns>完成握手、指纹核对和临时连接回收的任务。</returns>
+    async Task TestConnectionAsync(CancellationToken token)
+    {
+        if (!enableConnectionTest || IsSaving || IsTesting || ConfirmFingerprint is not { } confirm)
+            return;
+        IsTesting = true;
+        Error = "";
+        ConnectionStatus = Translate("正在连接 SSH…", "Connecting to SSH…");
+        try
+        {
+            var target = CreateConnection();
+            verified = null;
+            if (target.Pin.Length == 0)
+            {
+                using var probe = new Remote(target);
+                var hash = await probe.ProbeAsync(token);
+                token.ThrowIfCancellationRequested();
+                string host = $"{target.Host}:{target.Port}\nSHA256:{hash}\n\n";
+                if (!await confirm(Translate("核对 SSH 主机指纹", "Verify SSH host key"), host +
+                    Translate("请与服务器管理员核对指纹，仅在一致时确认。", "Compare with the administrator's fingerprint. Confirm only if it matches.")))
+                    throw new InvalidOperationException(Translate("未信任主机", "Host not trusted"));
+                target.Pin = hash;
+            }
+            token.ThrowIfCancellationRequested();
+            using var remote = new Remote(target);
+            await remote.OpenShellAsync(token);
+            token.ThrowIfCancellationRequested();
+            verified = target;
+            ConnectionStatus = Translate("SSH 认证成功。保存后记住指纹。", "SSH verified. Save to keep the host key.");
+        }
+        catch (Exception) when (token.IsCancellationRequested)
+        {
+            ConnectionStatus = Translate("连接测试已取消", "SSH test cancelled");
+        }
+        catch (Exception error)
+        {
+            ConnectionStatus = "";
+            Error = error.Message;
+        }
+        finally { IsTesting = false; }
+    }
+
+    /// <summary>按完整列表顺序保存所有已勾选包，包括搜索时暂时隐藏的项目。</summary>
+    /// <returns>保存服务器关联的异步任务。</returns>
+    protected override Task CommitAsync()
+    {
+        var target = CreateConnection();
+        target.PackageIds = Choices.Where(choice => choice.Selected).Select(choice => choice.Package.Id).ToArray();
+        return save(PackageCatalog.Materialize([target], Choices.Select(choice => choice.Package).ToArray()).Single());
+    }
+
+    /// <summary>向编辑副本加入部署包，并观察勾选变化。</summary>
+    /// <param name="package">共享包的只读引用。</param>
+    /// <param name="selected">初始勾选状态。</param>
+    void AddChoice(PackageProfile package, bool selected)
+    {
+        var choice = new PackageChoice(package, selected);
         choice.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(PackageChoice.Selected))
-                OnPropertyChanged(nameof(SelectionText));
+                RefreshSelection();
         };
+        Choices.Add(choice);
+    }
+
+    /// <summary>创建调整顺序的命令。筛选期间保持顺序不变，避免跨越不可见的选项。</summary>
+    /// <param name="direction">上移为负一，下移为正一。</param>
+    /// <returns>仅存在相邻选中项时可执行的命令。</returns>
+    IRelayCommand<PackageChoice> MoveCommand(int direction) => new RelayCommand<PackageChoice>(choice =>
+    {
+        int index = Neighbor(choice, direction);
+        if (index < 0)
+            return;
+        Choices.Move(Choices.IndexOf(choice!), index);
+        RefreshSelection();
+    }, choice => Neighbor(choice, direction) >= 0);
+
+    /// <summary>寻找当前部署顺序中上一个或下一个已选包。</summary>
+    /// <param name="choice">准备移动的包。</param>
+    /// <param name="direction">列表中的移动方向。</param>
+    /// <returns>相邻项下标，无法移动时返回负一。</returns>
+    int Neighbor(PackageChoice? choice, int direction)
+    {
+        if (choice?.Selected != true || Search.Trim().Length != 0)
+            return -1;
+        int index = Choices.IndexOf(choice);
+        if (index < 0)
+            return -1;
+        for (int i = index + direction; i >= 0 && i < Choices.Count; i += direction)
+            if (Choices[i].Selected)
+                return i;
+        return -1;
+    }
+
+    /// <summary>同步包总数与排序按钮的可用状态。</summary>
+    void RefreshSelection()
+    {
+        OnPropertyChanged(nameof(SelectionText));
+        MoveUpCommand.NotifyCanExecuteChanged();
+        MoveDownCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>在本机部署列表中前移。</summary>
+    public IRelayCommand<PackageChoice> MoveUpCommand { get; }
+
+    /// <summary>在本机部署列表中后移。</summary>
+    public IRelayCommand<PackageChoice> MoveDownCommand { get; }
+
+    /// <summary>按名称、服务名、入口或监听地址筛选，保留所有勾选关系。</summary>
+    public string Search
+    {
+        get => GetProperty(() => Search) ?? "";
+        set
+        {
+            if (!SetProperty(() => Search, value ?? ""))
+                return;
+            OnPropertyChanged(nameof(HasSearch));
+            OnPropertyChanged(nameof(FilteredChoices));
+            RefreshSelection();
+        }
+    }
+
+    /// <summary>文本框存在内容时显示清空按钮，隐藏占位说明。</summary>
+    public bool HasSearch => Search.Length != 0;
+
+    /// <summary>恢复完整部署包列表，保留勾选项及其顺序。</summary>
+    public IRelayCommand ClearSearchCommand { get; }
+
+    /// <summary>搜索结果与全量列表共享相同的编辑副本。</summary>
+    public IReadOnlyList<PackageChoice> FilteredChoices
+    {
+        get
+        {
+            string query = Search.Trim();
+            return query.Length == 0 ? Choices : Choices.Where(choice =>
+                choice.Package.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                choice.Package.Settings.Service.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                choice.Package.Detail.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        }
     }
 
     /// <summary>已勾选的包数与总数。</summary>
@@ -66,21 +260,8 @@ internal sealed class ServerEditorViewModel : BindNotify
     public ConnectionSettings Connection { get; }
 
     /// <summary>可多选的部署包。</summary>
-    public ObservableCollection<PackageChoice> Choices { get; }
+    public ObservableCollection<PackageChoice> Choices { get; } = [];
 
     /// <summary>在当前服务器编辑会话中创建共享包并自动勾选。</summary>
     public IRelayCommand AddPackageCommand { get; }
-
-    /// <summary>校验失败时保留编辑。</summary>
-    public string Error
-    {
-        get => GetProperty(() => Error) ?? "";
-        private set => SetProperty(() => Error, value);
-    }
-
-    /// <summary>保存服务器及关联关系。</summary>
-    public IRelayCommand SaveCommand { get; }
-
-    /// <summary>保存成功后关闭窗口。</summary>
-    public event Action? Saved;
 }

@@ -45,7 +45,11 @@ jobs:
         run: |
           if (!(Test-Path ./package/config/registrie.ini)) { throw 'Missing WpfMUI preferences guard' }
           $process = Start-Process ./package/Snet.Deploy.exe -ArgumentList '--preview','--smoke' -WindowStyle Hidden -PassThru -Wait
-          if ($process.ExitCode -ne 0 -or !(Test-Path win.png)) { throw 'Smoke test failed' }
+          if ($process.ExitCode -ne 0 -or !(Test-Path win.png)) {
+            if (Test-Path smoke-error.txt) { Get-Content smoke-error.txt }
+            Get-ChildItem *.png -Name
+            throw "Smoke test failed (exit $($process.ExitCode))"
+          }
           Remove-Item -LiteralPath ./package/config/skin.json, ./package/config/language.json -ErrorAction SilentlyContinue
       - name: Archive
         shell: bash

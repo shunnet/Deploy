@@ -213,10 +213,13 @@ internal static class PreviewChecks
                 await Task.Delay(100);
                 window.UpdateLayout();
                 var charts = Descendants(window).OfType<MetricChart>().Where(chart => chart.IsVisible).ToArray();
-                if (charts.Length == 2 && charts.All(chart => chart.Points?.Count == 1 && chart.ActualHeight >= 150))
+                // 按实际窗口高度在最小窗口与设计尺寸之间插值，兼容小分辨率的 CI 桌面。
+                double scale = Math.Clamp((window.ActualHeight - window.MinHeight) / (880 - window.MinHeight), 0, 1);
+                double minimumHeight = 75 + 75 * scale;
+                if (charts.Length == 2 && charts.All(chart => chart.Points?.Count == 1 && chart.ActualHeight >= minimumHeight && chart.ActualWidth >= 100))
                     break;
                 if (attempt >= 24)
-                    throw new InvalidOperationException("First sample layout: " + string.Join(", ", charts.Select(chart => $"{chart.Points?.Count} points @ {chart.ActualHeight}px")));
+                    throw new InvalidOperationException($"First sample layout at {window.ActualHeight}, minimum {minimumHeight}: " + string.Join(", ", charts.Select(chart => $"{chart.Points?.Count} points @ {chart.ActualHeight}px")));
             }
             Capture(window, "monitor-first.png");
             foreach (double load in new[] { 15.6, 9.5, 12.7, 8.1 })

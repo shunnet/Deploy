@@ -2,6 +2,7 @@ name: Review and release
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -16,7 +17,7 @@ jobs:
   ubuntu-scripts:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: |
@@ -26,71 +27,111 @@ jobs:
 
   verify:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 11.0.x
-      - shell: pwsh
-        run: ./tests/Check-Style.ps1
+      - run: ./tests/Check-Style.ps1
       - run: dotnet restore Snet.Deploy.slnx
       - run: dotnet build Snet.Deploy.slnx --no-restore -c Release -warnaserror
       - run: dotnet run --project tests -c Release --no-build
-      - run: dotnet publish Snet.Deploy --no-restore -r win-x64 -c Release --self-contained true -o package
-      - name: WPF smoke checks
-        shell: pwsh
+
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [win-x64, win-x86]
+        mode: [framework-dependent, self-contained]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - name: Install x86 desktop runtime for the framework-dependent test
+        if: matrix.runtime == 'win-x86' && matrix.mode == 'framework-dependent'
         run: |
-          if (!(Test-Path ./package/config/registrie.ini)) { throw 'Missing WpfMUI preferences guard' }
-          $process = Start-Process ./package/Snet.Deploy.exe -ArgumentList '--preview','--smoke' -WindowStyle Hidden -PassThru -Wait
-          if ($process.ExitCode -ne 0 -or !(Test-Path win.png)) {
-            if (Test-Path smoke-error.txt) { Get-Content smoke-error.txt }
-            Get-ChildItem *.png -Name
-            throw "Smoke test failed (exit $($process.ExitCode))"
-          }
-          Remove-Item -LiteralPath ./package/config/skin.json, ./package/config/language.json -ErrorAction SilentlyContinue
-      - name: Archive
-        shell: bash
-        run: |
-          if find package/config -iname "servers.json*" | grep -q .; then exit 1; fi
-          cp LICENSE README*.md RELEASING.md CHANGELOG.md package/
-          cp -r images package/
-          mkdir artifacts
-          (cd package && 7z a -tzip ../artifacts/Snet.Deploy-win-x64.zip .)
+          $root = Join-Path $env:RUNNER_TEMP 'dotnet-x86'
+          Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile "$env:RUNNER_TEMP/install.ps1"
+          & "$env:RUNNER_TEMP/install.ps1" -Runtime windowsdesktop -Architecture x86 -Channel 11.0 -InstallDir $root -NoPath
+          "DOTNET_ROOT_X86=$root" >> $env:GITHUB_ENV
+      - run: dotnet restore Snet.Deploy
+      - name: Publish, archive and test the extracted WPF client
+        run: ./tests/Package.ps1 -Runtime ${{ matrix.runtime }} -Mode ${{ matrix.mode }} -Output "$env:RUNNER_TEMP/packages"
       - uses: actions/upload-artifact@v4
         with:
-          name: Snet.Deploy-win-x64
-          path: artifacts/*
+          name: Snet.Deploy-${{ matrix.runtime }}-${{ matrix.mode }}
+          path: ${{ runner.temp }}/packages/*.zip
+          compression-level: 0
           if-no-files-found: error
 
-  draft:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: [verify, ubuntu-scripts]
+  release:
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: [verify, ubuntu-scripts, package]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     concurrency: snet-deploy-release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           path: artifacts
+          pattern: Snet.Deploy-win-*
           merge-multiple: true
-      - name: Validate version and prepare draft
+      - name: Verify version, checksums and release assets
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           actual=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("Directory.Build.props").findtext("./PropertyGroup/Version"))')
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$VERSION" == "$actual" ]]
+          [[ "$actual" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$actual"
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
-          if gh release view "v$VERSION" >/dev/null 2>&1; then exit 1; fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" >/dev/null 2>&1; then exit 1; fi
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF_NAME" == "$tag" ]]
+            options=(--verify-tag)
+          else
+            [[ "$VERSION" == "$actual" ]]
+            options=(--target "$GITHUB_SHA")
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then exit 1; fi
+          echo '## 更新内容' > notes.md
+          echo >> notes.md
+          awk -v v="$actual" '/^## / { if (found) exit; found=($2 == v); next } found && /^- /' CHANGELOG.md >> notes.md
+          grep -q '^- ' notes.md
+          cat >> notes.md <<'EOF'
+
+          ## 安装包
+
+          | 平台 | 部署模型 | 包 |
+          | --- | --- | --- |
+          EOF
           cd artifacts
-          sha256sum Snet.Deploy-win-x64.zip > SHA256SUMS
-          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "Snet.Deploy v$VERSION" --generate-notes Snet.Deploy-win-x64.zip SHA256SUMS
+          for arch in x64 x86; do
+            for suffix in '' '-self-contained'; do
+              file="Snet.Deploy-$tag-win-$arch$suffix.zip"
+              unzip -tq "$file"
+              sha256sum "$file" >> SHA256SUMS
+              model=依赖框架
+              if [[ -n "$suffix" ]]; then model=独立; fi
+              printf '| Windows %s | %s | [%s](%s/releases/download/%s/%s) |\n' "$arch" "$model" "$file" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$tag" "$file" >> ../notes.md
+            done
+          done
+          printf '\n📦 **独立版**自带运行时。🧩 **依赖框架版**需同架构的 .NET 11 桌面运行时。完整解压后运行 `Snet.Deploy.exe`。从源码发布业务项目还需安装对应 SDK。\n' >> ../notes.md
+          [[ $(find . -name '*.zip' | wc -l) -eq 4 ]]
+          gh release create "$tag" --draft "${options[@]}" --title "$tag" --notes-file ../notes.md *.zip SHA256SUMS
+          [[ $(gh release view "$tag" --json assets --jq '.assets | length') -eq 5 ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            gh release edit "$tag" --draft=false --latest
+          fi

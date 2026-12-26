@@ -2,7 +2,7 @@
 
 ## 版本管理
 
-产品当前处于首个预发布准备阶段。版本唯一来源为 Directory.Build.props 的 Version，使用 MAJOR.MINOR.PATCH。破坏兼容性递增主版本，新功能递增次版本，修复递增补丁版本。更新 CHANGELOG.md，标签采用 v 前缀。已公开的版本不覆盖。
+版本唯一来源为 Directory.Build.props 的 Version，使用 MAJOR.MINOR.PATCH。破坏兼容性递增主版本，新功能递增次版本，修复递增补丁版本。更新 CHANGELOG.md，标签采用 v 前缀。已公开的版本不覆盖。
 
 ## 代码审查
 
@@ -14,7 +14,8 @@
 
 ## GitHub Release
 
-- PR 和 main 推送运行Windows 的编译、测试、WPF 交互检查和自包含打包，以及 Ubuntu 脚本隔离回归。普通推送不会创建 Release。
-- 收到发布授权后，在 main 对应的提交运行 Review and release，输入不含 v 的产品版本。工作流校验版本、分支最新提交与重复标签，两个平台通过后才创建 GitHub Release 草稿。
-- 审核草稿中的提交、变更说明、Windows ZIP 和 SHA256SUMS。使用归档实际解压复测，确认用户授权范围后才公开。公开后核实标签和资产。
-- 修改工作流不会自行启用分支保护、设置审查人或授予发布权限。未来每次发版需明确指令，不能把添加工作流视为立即发布授权。
+- PR 和 main 推送执行代码规范、编译、回归、Ubuntu 脚本检查和 Windows 四种打包测试，不会公开发布。
+- 每次发布前同步更新版本、CHANGELOG 的对应二级标题和两份 README 的下载链接。每条发布说明以 `- ` 开头。确认 main 最新提交的检查通过，且标签、Release 和草稿均未占用该版本。
+- 仅准备草稿时，在 main 手动运行 Review and release，输入不带 v 的版本。检查草稿后再按授权从 GitHub 发布，同版本无需另推标签。
+- 已授权直接公开发布时，在已验证的 main 提交创建并推送同名版本标签，例如 `git tag v0.5.20` 和 `git push origin v0.5.20`。工作流重新检查版本、分支、测试和压缩包，上传四个 ZIP 与 SHA256SUMS 后公开。禁止覆盖已发布版本。
+- Windows x64、x86 各提供依赖框架版和独立版，独立包名以 `-self-contained.zip` 结尾。每个包从干净目录生成，解压后核对架构、运行时和 WPF 离线交互。发布后核对标签、资产和 SHA256SUMS。

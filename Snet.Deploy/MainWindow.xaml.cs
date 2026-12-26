@@ -1,5 +1,6 @@
 using MaterialDesignThemes.Wpf;
 using Snet.Windows.Core.handler;
+using Snet.Windows.Core.@enum;
 using System.Windows.Media.Imaging;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -20,6 +21,10 @@ public partial class MainWindow : WindowBase
         using var stream = typeof(App).Assembly.GetManifestResourceStream("Snet.Deploy.icon.ico")!;
         Icon = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
 
+        // WpfMUI 26.357.1 在 x86 上把旧画刷的无符号句柄转为 IntPtr 时可能溢出。
+        // 32 位进程直接应用 Snet 主题和 WPF 合成背景，避免重复设置窗口类画刷。
+        if (!Environment.Is64BitProcess)
+            SkinCommand = new AsyncRelayCommand(SwitchX86SkinAsync);
         LanguageCommand = new AsyncRelayCommand(async () =>
         {
             await LanguageHandler.SetLanguageAsync(English ? Snet.Model.@enum.LanguageType.zh : Snet.Model.@enum.LanguageType.en);
@@ -30,6 +35,18 @@ public partial class MainWindow : WindowBase
         Closed += (_, _) => Model.Dispose();
         if (options.Preview && options.Smoke)
             Loaded += async (_, _) => await PreviewChecks.RunAsync(this, Model, options.Arguments);
+    }
+
+    /// <summary>切换 32 位客户端主题，在主题资源更新后同步合成层颜色。</summary>
+    private async Task SwitchX86SkinAsync()
+    {
+        SkinHandler.SetSkin(SkinHandler.GetSkin() == SkinType.Dark ? SkinType.Light : SkinType.Dark);
+        await Dispatcher.InvokeAsync(() =>
+        {
+            if (PresentationSource.FromVisual(this) is System.Windows.Interop.HwndSource { CompositionTarget: { } target } &&
+                TryFindResource("WindowBackgroundBrush") is SolidColorBrush brush)
+                target.BackgroundColor = brush.Color;
+        }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>限制 Snet 消息正文尺寸，让批量清单可滚动且保留确认和取消按钮。</summary>

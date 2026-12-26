@@ -1,0 +1,263 @@
+using System.Text;
+using Renci.SshNet;
+
+namespace Snet.Deploy;
+
+/// <summary>
+/// 对单个目标建立固定主机指纹的 SSH 和 SFTP 会话。
+/// </summary>
+/// <param name="t">当前操作的服务器。</param>
+public sealed class Remote(Target t) : IDisposable
+{
+    readonly List<IDisposable> resources = [];
+    SshClient? client;
+    string? received;
+
+    /// <summary>
+    /// 根据部署用户和当前会话凭据构造 SSH 连接参数。
+    /// </summary>
+    /// <returns>具有连接超时设置的 SSH 配置。</returns>
+    ConnectionInfo Info()
+    {
+        AuthenticationMethod auth;
+        if (t.Key.Length > 0)
+        {
+            var key = new PrivateKeyFile(t.Key, t.Secret.Length == 0 ? null : t.Secret);
+            resources.Add(key);
+            auth = new PrivateKeyAuthenticationMethod(t.User, key);
+        }
+        else
+            auth = new PasswordAuthenticationMethod(t.User, t.Secret);
+        resources.Add(auth);
+        return new ConnectionInfo(t.Host, t.Port, t.User, auth) { Timeout = TimeSpan.FromSeconds(8) };
+    }
+
+    /// <summary>
+    /// 建立 SSH 或 SFTP 连接，仅放行与本机可信指纹一致的主机。
+    /// </summary>
+    /// <param name="c">待连接的 SSH 或 SFTP 客户端。</param>
+    /// <param name="token">上层传入的取消令牌。</param>
+    /// <returns>跟踪操作完成、取消或失败的任务。</returns>
+    async Task ConnectAsync(BaseClient c, CancellationToken token)
+    {
+        resources.Add(c);
+        c.HostKeyReceived += (_, e) => { received = e.FingerPrintSHA256; e.CanTrust = t.Pin.Length > 0 && t.Pin == received; };
+        try
+        {
+            await c.ConnectAsync(token);
+        }
+        catch when (received != null && received != t.Pin)
+        {
+            throw new InvalidOperationException(Translate("主机指纹未确认或已变化，请核实 SHA256:", "Host key unknown or changed. Verify SHA256:") + received);
+        }
+    }
+
+    /// <summary>
+    /// 在首次握手时读取主机指纹，未确认前拒绝身份验证。
+    /// </summary>
+    /// <param name="token">上层传入的取消令牌。</param>
+    /// <returns>服务器返回的 SHA256 主机指纹。</returns>
+    public async Task<string> ProbeAsync(CancellationToken token)
+    {
+        try
+        {
+            await ConnectAsync(new SshClient(Info()), token);
+        }
+        catch when (received != null && t.Pin == "") { return received; }
+        return received ?? throw new Exception(Translate("未读取到主机指纹", "No host fingerprint received"));
+    }
+
+    /// <summary>当前命令通道是否仍保持 SSH 连接。</summary>
+    internal bool IsConnected => client?.IsConnected == true;
+
+    /// <summary>完成主机指纹验证与用户认证，只有已连接的通道才能执行命令。</summary>
+    internal async Task<SshClient> OpenShellAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (client == null)
+        {
+            var session = new SshClient(Info());
+            await ConnectAsync(session, token);
+            client = session;
+        }
+        token.ThrowIfCancellationRequested();
+        if (!client.IsConnected)
+            throw new IOException(Translate("SSH 连接已断开", "SSH disconnected"));
+        return client;
+    }
+
+    /// <summary>
+    /// 通过固定指纹的 SSH 会话执行命令，非零退出码按失败处理。
+    /// </summary>
+    /// <param name="command">发送至远端的命令。</param>
+    /// <param name="ct">用于中止当前异步操作的令牌。</param>
+    /// <param name="timeout">命令超时秒数。</param>
+    /// <returns>异步执行完成后的结果文本。</returns>
+    /// <param name="admin">是否经 SSH 标准输入传递一次会话授权。</param>
+    public async Task<string> RunAsync(string command, CancellationToken ct, int timeout = 25, bool admin = false)
+    {
+        var session = await OpenShellAsync(ct);
+        using var cmd = session.CreateCommand(command);
+        cmd.CommandTimeout = TimeSpan.FromSeconds(timeout);
+        var password = t.SudoPassword != "" ? t.SudoPassword : t.Key == "" ? t.Secret : "";
+        if (admin && password.IndexOfAny(['\r', '\n', '\0']) >= 0)
+            throw new InvalidDataException("Invalid sudo password format");
+        var execution = cmd.ExecuteAsync(ct);
+        if (admin)
+        {
+            using var input = cmd.CreateInputStream();
+            byte[] bytes = Encoding.UTF8.GetBytes(password + "\n");
+            try
+            {
+                await input.WriteAsync(bytes, ct);
+            }
+            finally { Array.Clear(bytes); }
+        }
+        await execution;
+        if (cmd.ExitStatus != 0)
+            throw new Exception(Translate($"远程命令退出 {cmd.ExitStatus}  {cmd.Error.Trim()} {cmd.Result.Trim()}", $"Remote exit {cmd.ExitStatus}  {cmd.Error.Trim()} {cmd.Result.Trim()}"));
+        return cmd.Result.Trim();
+    }
+
+    /// <summary>
+    /// 读取嵌入的 Bash 脚本，统一换行并封装为远端命令。
+    /// </summary>
+    /// <param name="name">内嵌脚本名，不包含扩展名。</param>
+    /// <param name="prefix">已校验的脚本变量定义。</param>
+    /// <returns>处理后的文本。</returns>
+    public static string Script(string name, string prefix = "")
+    {
+        using var reader = new StreamReader(typeof(Remote).Assembly.GetManifestResourceStream("Snet.Deploy." + name + ".sh")!);
+        return "bash -c \"$(echo " + Convert.ToBase64String(Encoding.UTF8.GetBytes(prefix + reader.ReadToEnd().Replace("\r", ""))) + " | base64 -d)\"";
+    }
+
+    /// <summary>
+    /// 仅允许预检、部署及回滚操作，校验参数后执行内嵌脚本。
+    /// </summary>
+    /// <param name="action">预检、部署或回滚标识。</param>
+    /// <param name="id">当前操作的无分隔符 GUID。</param>
+    /// <param name="ct">用于中止当前异步操作的令牌。</param>
+    /// <returns>异步执行完成后的结果文本。</returns>
+    /// <param name="version">发布包版本。</param>
+    public Task<string> ApplyAsync(string action, string id, CancellationToken ct, string version = "")
+    {
+        t.Validate();
+        if (version != "" && !Target.ValidVersion(version) || action is not ("check" or "deploy" or "rollback") || !Guid.TryParseExact(id, "N", out _))
+            throw new InvalidDataException();
+        string vars = $"runtime='{t.DotnetPath}'\nargs='{t.Arguments}'\nlisten='{t.ListenUrl}'\nenvironment='{t.EnvironmentLines}'\n" +
+            $"description='{t.UnitDescription}'\nrestartSec={t.RestartSeconds}\nrestart={t.RestartPolicy}\npreserve={(t.PreserveProduction ? 1 : 0)}\nversion='{version}'\n" +
+            $"user='{t.User}'\nbase='{t.Folder}'\nservice='{t.Service}'\nentry='{t.Entry}'\nnet={t.Net}\n" +
+            $"machine={(t.Arch == "x64" ? "x86_64" : "aarch64")}\nhealth='{t.HealthUrl}'\nenable={(t.Enable ? "enable" : "disable")}\n" +
+            $"scope={(t.UserService ? "user" : "system")}\naction={action}\nid={id}\narchive='/tmp/snet-{id}.zip'\n";
+        return RunAsync(Script("deploy", vars + AdminPrefix()), ct, 240, !t.UserService);
+    }
+
+    /// <summary>检测 SSH 非交互环境及 Ubuntu 常见安装目录，优先完整的 Web 运行时。</summary>
+    public async Task<RuntimeCheck> DetectAsync(CancellationToken token)
+    {
+        t.Validate();
+        var result = await RunAsync(Script("runtime", $"net={t.Net}\n"), token);
+        var fields = result.Split(' ');
+        if (fields.Length != 5 || fields[3] is not ("ok" or "missing") || fields[4] is not ("ok" or "missing") || fields[0] is not ("x64" or "arm64") || fields[2] is not ("core" or "web"))
+            throw new InvalidDataException(Translate("无法识别远端架构或运行环境", "Unexpected architecture or runtime result"));
+        var checkedTarget = t with { Arch = fields[0], DotnetPath = fields[1] == "-" ? "" : fields[1] };
+        checkedTarget.Validate();
+        t.Arch = checkedTarget.Arch;
+        t.DotnetPath = checkedTarget.DotnetPath;
+        return new RuntimeCheck(t.DotnetPath != "", fields[2] == "web", fields[3] == "ok", fields[4] == "ok");
+    }
+
+    /// <summary>仅由已确认的安装操作调用，通过官方脚本安装 SDK，通过 APT 安装系统工具。</summary>
+    public Task<string> InstallRuntimeAsync(RuntimeCheck found, bool web, CancellationToken token)
+    {
+        t.Validate();
+        return RunAsync(Script("install", $"requested='{found.Missing(t.Net, web)}'\n" + AdminPrefix(true)), token, 600, true);
+    }
+
+    /// <summary>提供无凭据的授权函数，sudo 不读命令行密码、不缓存授权。</summary>
+    string AdminPrefix(bool requireSudo = false)
+    {
+        if (t.UserService && !requireSudo)
+            return "";
+        using var reader = new StreamReader(typeof(Remote).Assembly.GetManifestResourceStream("Snet.Deploy.elevate.sh")!);
+        return reader.ReadToEnd().Replace("\r", "") + "\n";
+    }
+
+    /// <summary>只执行已验证的服务管理操作。</summary>
+    public Task<string> ManageAsync(string action, CancellationToken token)
+    {
+        t.Validate();
+        if (action is not ("daemon-reload" or "start" or "stop" or "restart" or "reload" or "enable" or "disable"))
+            throw new InvalidDataException();
+        string command = (t.UserService ? "systemctl --user " : "elevate systemctl ") + action +
+            (action == "daemon-reload" ? "" : " " + t.Unit);
+        return RunAsync(AdminPrefix() + command, token, admin: !t.UserService);
+    }
+
+    /// <summary>从依赖清单的入口库键读取版本，无法确定时保留独立发布编号。</summary>
+    internal static string PackageVersion(string zip, string entry)
+    {
+        using var archive = System.IO.Compression.ZipFile.OpenRead(zip);
+        var manifest = archive.GetEntry(Path.ChangeExtension(entry, ".deps.json"));
+        if (manifest == null || manifest.Length > 8388608)
+            return "";
+        using var stream = manifest.Open();
+        using var doc = System.Text.Json.JsonDocument.Parse(stream);
+        var name = Path.GetFileNameWithoutExtension(entry);
+        if (doc.RootElement.TryGetProperty("libraries", out var libraries))
+            foreach (var library in libraries.EnumerateObject())
+                if (library.Name.StartsWith(name + "/", StringComparison.OrdinalIgnoreCase) &&
+                    Target.ValidVersion(library.Name[(name.Length + 1)..]))
+                    return library.Name[(name.Length + 1)..];
+        return "";
+    }
+
+    /// <summary>
+    /// 将 ZIP 上传至远端临时文件，完成部署后尝试清理暂存文件。
+    /// </summary>
+    /// <param name="zip">通过校验的本地压缩包路径。</param>
+    /// <param name="log">进度日志回调。</param>
+    /// <param name="token">上层传入的取消令牌。</param>
+    /// <returns>异步执行完成后的结果文本。</returns>
+    /// <param name="uploaded">上传成功后通知界面进入服务安装阶段。</param>
+    public async Task<string> UploadAsync(string zip, Action<string> log, CancellationToken token, Action? uploaded = null)
+    {
+        string id = Guid.NewGuid().ToString("N"), path = $"/tmp/snet-{id}.zip";
+        var ftp = new SftpClient(Info()) { OperationTimeout = TimeSpan.FromSeconds(45) };
+        await ConnectAsync(ftp, token);
+        await RunAsync($"umask 077; set -C; : > {path}", token);
+        try
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            await using var file = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read,
+                128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var upload = ftp.UploadFileAsync(file, path, token);
+            while (!upload.IsCompleted)
+            {
+                await Task.WhenAny(upload, Task.Delay(3000, token));
+                if (upload.IsCompleted || token.IsCancellationRequested)
+                    break;
+                var read = file.Position;
+                var speed = read / 1048576d / timer.Elapsed.TotalSeconds;
+                log($"SFTP  {read * 100d / file.Length:F0}%  ·  {speed:F1} MiB/s");
+            }
+            await upload;
+            timer.Stop();
+            log($"SFTP  {file.Length / 1048576d:F1} MiB  ·  {timer.Elapsed.TotalSeconds:F1} s  ·  {file.Length / 1048576d / timer.Elapsed.TotalSeconds:F1} MiB/s");
+            uploaded?.Invoke();
+            log(Translate("解压、注册服务并验证运行状态", "Extracting, registering and verifying service"));
+            var version = t.ReleaseVersion != "" ? t.ReleaseVersion : await Task.Run(() => PackageVersion(zip, t.Entry), token);
+            return await ApplyAsync("deploy", id, token, version);
+        }
+        finally { try { await ftp.DeleteFileAsync(path, CancellationToken.None); } catch { log(Translate("请检查临时文件 ", "Check temporary file ") + path); } }
+    }
+
+    /// <summary>
+    /// 释放 SSH 客户端和身份验证资源。
+    /// </summary>
+    public void Dispose()
+    {
+        foreach (var r in resources.AsEnumerable().Reverse())
+            r.Dispose();
+    }
+}

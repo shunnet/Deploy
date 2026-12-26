@@ -1,0 +1,258 @@
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace Snet.Deploy;
+
+/// <summary>
+/// 单台 Ubuntu 部署配置。凭据与运行状态不参与跨设备导出。
+/// </summary>
+public sealed record Target
+{
+    /// <summary>服务器关联的部署包，第一项为当前服务操作目标。</summary>
+    public Guid[] PackageIds { get; set; } = [];
+
+    /// <summary>
+    /// 列表中用于识别服务器的名称。
+    /// </summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>
+    /// 项目分组，限定批量部署的目标集合。
+    /// </summary>
+    public string Project { get; set; } = "";
+
+    /// <summary>
+    /// SSH 主机名或 IP 地址。
+    /// </summary>
+    public string Host { get; set; } = "";
+
+    /// <summary>
+    /// SSH 端口，范围为 1 至 65535。
+    /// </summary>
+    public int Port { get; set; } = 22;
+
+    /// <summary>
+    /// 非 root 部署用户，也是 systemd 服务运行账户。
+    /// </summary>
+    public string User { get; set; } = "deploy";
+
+    /// <summary>
+    /// 本机项目文件或发布压缩包的绝对路径。
+    /// </summary>
+    public string Source { get; set; } = "";
+
+    /// <summary>
+    /// Ubuntu 上由当前服务独占的发布根目录。
+    /// </summary>
+    public string Folder { get; set; } = "/opt/snet/monitor";
+
+    /// <summary>
+    /// 不含 .service 后缀的服务标识。
+    /// </summary>
+    public string Service { get; set; } = "snet-monitor";
+
+    /// <summary>
+    /// ZIP 根目录下的入口 DLL 文件名。
+    /// </summary>
+    public string Entry { get; set; } = "";
+
+    /// <summary>
+    /// 目标 .NET 主版本，默认 11。
+    /// </summary>
+    public int Net { get; set; } = 11;
+
+    /// <summary>
+    /// 是否在部署时启用服务开机自启。
+    /// </summary>
+    public bool Enable { get; set; } = true;
+
+    /// <summary>
+    /// 使用当前 SSH 用户的 systemd 管理器。未启用 linger 时服务只在用户会话期间可用。
+    /// </summary>
+    public bool UserService
+    {
+        get; set;
+    }
+
+    /// <summary>
+    /// Linux 发布目标的处理器架构。
+    /// </summary>
+    public string Arch { get; set; } = "x64";
+
+    /// <summary>
+    /// 可选的远端回环 HTTP 健康检查地址。
+    /// </summary>
+    public string HealthUrl { get; set; } = "";
+
+    /// <summary>远端 dotnet 绝对路径，留空自动定位。</summary>
+    public string DotnetPath { get; set; } = "";
+
+    /// <summary>传给程序集的普通参数，空格分隔。</summary>
+    public string Arguments { get; set; } = "";
+
+    /// <summary>可选 ASP.NET Core 监听地址。</summary>
+    public string ListenUrl { get; set; } = "";
+
+    /// <summary>逐行配置的非敏感 systemd 环境变量。</summary>
+    public string EnvironmentLines { get; set; } = "";
+
+    /// <summary>手动指定的版本，留空读取包清单。</summary>
+    public string ReleaseVersion { get; set; } = "";
+
+    /// <summary>服务说明，空值使用服务名。</summary>
+    public string UnitDescription { get; set; } = "";
+
+    /// <summary>服务重启间隔秒数。</summary>
+    public int RestartSeconds { get; set; } = 5;
+
+    /// <summary>服务异常退出时是否自动重启，兼容旧版默认策略。</summary>
+    public bool RestartOnFailure { get; set; } = true;
+
+    /// <summary>更新时沿用现有 appsettings.Production.json。</summary>
+    public bool PreserveProduction { get; set; } = true;
+
+    /// <summary>转换为 systemd 支持的重启策略。</summary>
+    [JsonIgnore] public string RestartPolicy => !RestartOnFailure ? "no" : AlwaysRestart ? "always" : "on-failure";
+
+    /// <summary>是否始终重启，关闭时仅失败重启。</summary>
+    public bool AlwaysRestart
+    {
+        get; set;
+    }
+
+    /// <summary>sudo 密码，仅由本机凭据存储加密持久化。</summary>
+    [JsonIgnore] public string SudoPassword { get; set; } = "";
+
+    /// <summary>服务启动命令预览。</summary>
+    [JsonIgnore] public string StartCommand => $"{(DotnetPath == "" ? "dotnet" : DotnetPath)} {Folder}/current/{Entry} {Arguments}".TrimEnd();
+
+    /// <summary>检查版本是否能作为发布目录标识。</summary>
+    public static bool ValidVersion(string version) => Regex.IsMatch(version, @"\A[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}\z");
+
+    /// <summary>
+    /// 已在本机核对的 SSH 主机指纹，跨机导入时须重新核对。
+    /// </summary>
+    [JsonIgnore] public string Pin { get; set; } = "";
+
+    /// <summary>
+    /// SSH 密码或私钥口令，不随目标导出。
+    /// </summary>
+    [JsonIgnore] public string Secret { get; set; } = "";
+
+    /// <summary>
+    /// 当前设备上的私钥路径，不进入导出文件。
+    /// </summary>
+    [JsonIgnore] public string Key { get; set; } = "";
+
+    /// <summary>本次连接的系统快照，仅在内存中保存。</summary>
+    [JsonIgnore] public HostSnapshot? Snapshot { get; set; }
+
+    /// <summary>当前进程中已验证此服务器的 SSH 身份，不随配置保存或导出。</summary>
+    [JsonIgnore] public bool SshVerified { get; set; }
+
+    /// <summary>列表展示的最近操作状态。</summary>
+    [JsonIgnore] public string State { get; set; } = "待连接";
+
+    /// <summary>本次发布到达的阶段，零表示尚未开始。</summary>
+    [JsonIgnore] public int Stage { get; set; }
+
+    /// <summary>记录最近一次发布中断的阶段，其他操作不清除。</summary>
+    [JsonIgnore] public bool Interrupted { get; set; }
+
+    /// <summary>
+    /// 最近一次预检的详细结果或操作错误。
+    /// </summary>
+    [JsonIgnore] public string Report { get; set; } = "尚未检查";
+
+    /// <summary>
+    /// 有序资源样本，切换真实服务器时重新采集。
+    /// </summary>
+    [JsonIgnore] public List<Sample> History { get; set; } = [];
+
+    /// <summary>
+    /// 本机用户是否已确认导入来源及部署参数。
+    /// </summary>
+    [JsonIgnore]
+    public bool Approved
+    {
+        get; set;
+    }
+
+    /// <summary>
+    /// 包含 .service 后缀的完整 systemd 单元名。
+    /// </summary>
+    [JsonIgnore] public string Unit => Service + ".service";
+
+    /// <summary>
+    /// 是否直接使用发布包并跳过本机构建。
+    /// </summary>
+    [JsonIgnore] public bool IsZip => Source.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 按主机名称和 SSH 端口判断是否为同一连接目标。
+    /// </summary>
+    /// <param name="b">用于比较的另一台服务器。</param>
+    /// <returns>满足上述条件时返回真。</returns>
+    public bool SameHost(Target b) => Port == b.Port && Host.Equals(b.Host, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 判断同一 SSH 目标上是否存在同名服务、相同目录或父子目录冲突。
+    /// </summary>
+    /// <param name="b">用于比较的另一台服务器。</param>
+    /// <returns>满足上述条件时返回真。</returns>
+    public bool Overlaps(Target b) => SameHost(b) && (Service == b.Service || Folder == b.Folder ||
+        Folder.StartsWith(b.Folder + "/", StringComparison.Ordinal) || b.Folder.StartsWith(Folder + "/", StringComparison.Ordinal));
+
+    /// <summary>
+    /// 检查 SSH 地址、部署用户、目录、服务名和健康检查参数，拒绝不符合规则的远程命令输入。
+    /// </summary>
+    public void Validate()
+    {
+        if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Project) || string.IsNullOrWhiteSpace(Source)
+            || !Match(Host, @"[a-zA-Z0-9.:_-]+") || Port is < 1 or > 65535 || !Match(User, "[a-z_][a-z0-9_-]*") || User == "root")
+            throw new InvalidDataException(Translate("请填写服务器、项目、路径、主机、有效端口和非 root 部署用户", "Enter name, project, source, host, valid port and non-root deploy user"));
+        if (!Match(Service, "[A-Za-z0-9][A-Za-z0-9_-]{0,120}") || !Match(Entry, @"[A-Za-z0-9_][A-Za-z0-9_.-]*\.dll"))
+            throw new InvalidDataException(Translate("服务名只含字母、数字、横线和下划线，入口示例为 Monitor.dll", "Use letters, numbers, underscores or hyphens for the service, and an entry such as Monitor.dll"));
+        if (!Match(Folder, "(/(opt|srv|home|var/www))(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+") || Arch is not ("x64" or "arm64") || Net is < 6 or > 30)
+            throw new InvalidDataException(Translate("请指定 /opt、/srv、/home、/var/www 下的独立子目录和有效运行环境", "Choose a dedicated subdirectory in /opt, /srv, /home or /var/www and a valid runtime"));
+        ValidateStartup();
+        if (HealthUrl != "" && !Match(HealthUrl, @"https?://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?(/[A-Za-z0-9_./-]*)?"))
+            throw new InvalidDataException(Translate("健康检查只支持 localhost 或 127.0.0.1 的 HTTP(S) 地址", "Health URL must use HTTP(S) on localhost or 127.0.0.1"));
+    }
+
+    /// <summary>验证单行部署参数，拒绝换行尾缀。</summary>
+    static bool Match(string? s, string pat) => s is { Length: > 0 and < 512 } && Regex.IsMatch(s, @"\A" + pat + @"\z");
+
+    /// <summary>验证启动字段，整段编辑时无需先填写 SSH 地址。</summary>
+    public void ValidateStartup()
+    {
+        if (UnitDescription == null || UnitDescription != "" && !Match(UnitDescription, @"[\p{L}\p{N} ._:/()-]+") ||
+            RestartSeconds is < 0 or > 86400 || !Match(Entry, @"[A-Za-z0-9_][A-Za-z0-9_.-]*\.dll"))
+            throw new InvalidDataException(Translate("请检查服务说明、入口 DLL 和重启间隔（0–86400 秒）", "Check description, DLL and restart delay (0–86400 s)"));
+        if (DotnetPath != "" && !Match(DotnetPath, @"(/[A-Za-z0-9_.-]+)*/dotnet") ||
+            ReleaseVersion != "" && !ValidVersion(ReleaseVersion) ||
+            Arguments != "" && !Match(Arguments, @"[A-Za-z0-9_:./=,+@ -]+"))
+            throw new InvalidDataException(Translate("请检查 dotnet 路径、版本和参数，不支持 shell 表达式", "Check runtime, version and arguments. No shell syntax."));
+        if (ListenUrl is not { Length: < 512 } || ListenUrl != "" && ListenUrl.Split(';').Any(address => !Match(address, @"https?://[A-Za-z0-9.-]+:[0-9]{1,5}") ||
+            !Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Port < 1))
+            throw new InvalidDataException(Translate("请填写有效监听地址和端口，如 http://0.0.0.0:7000，多个地址用分号分隔", "Use a URL and port, e.g. http://0.0.0.0:7000. Separate URLs with semicolons."));
+        if (EnvironmentLines is not { Length: <= 4096 } || EnvironmentLines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Any(line =>
+            !Match(line, @"[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_:/.,+=@ -]*") ||
+            Regex.IsMatch(line.Split('=')[0], "(?i)password|secret|token|privatekey|apikey|^ASPNETCORE_URLS$")))
+            throw new InvalidDataException(Translate("环境变量每行 NAME=value，仅限非敏感值。监听地址使用 ASPNETCORE_URLS。", "Use one non-secret NAME=value per line. Use ASPNETCORE_URLS for the listen URL."));
+    }
+
+    /// <summary>
+    /// 校验本地路径和文件类型，ZIP 来源还检查入口及目标框架。
+    /// </summary>
+    public void CheckSource()
+    {
+        Validate();
+        if (!Path.IsPathFullyQualified(Source) || (OperatingSystem.IsWindows() && Source.StartsWith(@"\\")) || !File.Exists(Source))
+            throw new FileNotFoundException(Translate("项目或 ZIP 不存在，请重新选择本机路径", "Project or ZIP missing. Select a local file."));
+        if (IsZip)
+            Package.Check(Source, Entry, Net);
+        else if (!Source.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(Translate("请选择 .csproj 或 .zip", "Choose a .csproj or .zip"));
+    }
+}

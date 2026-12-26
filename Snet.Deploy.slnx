@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Snet.Deploy/Snet.Deploy.csproj" />
+  <Project Path="tests/Snet.Deploy.Checks.csproj" />
+</Solution>

@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.5.20</Version>
+    <Authors>Shun</Authors>
+    <Product>Snet.Deploy</Product>
+    <RepositoryUrl>https://github.com/shunnet/Deploy</RepositoryUrl>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

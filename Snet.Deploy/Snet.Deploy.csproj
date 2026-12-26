@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>assets/icon.ico</ApplicationIcon>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <AssemblyName>Snet.Deploy</AssemblyName>
+    <RootNamespace>Snet.Deploy</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snet.Deploy.Checks" />
+    <EmbeddedResource Include="assets/icon.ico" LogicalName="Snet.Deploy.icon.ico" />
+    <None Update="config/registrie.ini" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+    <PackageReference Include="Snet.Windows.Controls" Version="26.357.1" />
+    <PackageReference Include="SSH.NET" Version="2026.0.1" />
+    <EmbeddedResource Include="services/*.sh" LogicalName="Snet.Deploy.%(Filename).sh" />
+  </ItemGroup>
+</Project>

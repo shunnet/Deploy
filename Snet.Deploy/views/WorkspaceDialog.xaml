@@ -1,0 +1,120 @@
+<snet:WindowBase
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:snet="https://snet.cn"
+    xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:Snet.Deploy"
+    x:Class="Snet.Deploy.WorkspaceDialog"
+    LoadAnimationEnabled="False"
+    LanguageEnabled="False"
+    SkinEnabled="False"
+    VerEnabled="False"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner"
+    MinWidth="510"
+    MinHeight="320">
+    <snet:WindowBase.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/resources/Workbench.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <DataTemplate DataType="{x:Type local:PackageEditorViewModel}">
+                <local:PackageEditor Margin="6,6,6,0"/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:ServerEditorViewModel}">
+                <local:ServerEditor Margin="6,6,6,0"/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:ImportViewModel}">
+                <ui:Card Style="{StaticResource Surface}">
+                    <Grid Margin="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="48"/>
+                        </Grid.RowDefinitions>
+                        <ui:ListView Style="{StaticResource FlatList}" ItemsSource="{Binding Rows}">
+                            <ui:ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <md:PackIcon Kind="Server" Width="17" Height="17" Margin="0,0,8,0"/>
+                                                <snet:TextBlockEx
+                                                Style="{StaticResource Heading}"
+                                                Text="{Binding Server.Name}"/>
+                                            </DockPanel>
+                                            <DockPanel>
+                                                <md:PackIcon Kind="LanConnect" Width="17" Height="17" Margin="0,0,8,0"/>
+                                                <snet:TextBlockEx
+                                                Style="{StaticResource Muted}"
+                                                Text="{Binding Server.Host}"/>
+                                            </DockPanel>
+                                            <DockPanel>
+                                                <md:PackIcon Kind="ClipboardCheckOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                                                <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Report}" TextWrapping="Wrap"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                        <ui:ToggleSwitch
+                                            Grid.Column="1"
+                                            IsEnabled="{Binding Allowed}"
+                                            IsChecked="{Binding Selected,Mode=TwoWay}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ui:ListView.ItemTemplate>
+                        </ui:ListView>
+                        <DockPanel
+                            Grid.Row="1">
+                            <md:PackIcon Kind="InformationOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                            <snet:TextBlockEx
+                            Text="{local:Text '冲突项禁止导入。离线记录可手动勾选，导入后须编辑确认。', 'Review offline items manually. Edit after import.'}"
+                            TextWrapping="Wrap"/>
+                        </DockPanel>
+                    </Grid>
+                </ui:Card>
+            </DataTemplate>
+        </ResourceDictionary>
+    </snet:WindowBase.Resources>
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto" MinHeight="50"/>
+        </Grid.RowDefinitions>
+        <ContentPresenter x:Name="Body" Content="{Binding}"/>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ContentPresenter x:Name="FooterNote" Content="{Binding}" VerticalAlignment="Center" Margin="8,6,12,6">
+                <ContentPresenter.Resources>
+                    <DataTemplate DataType="{x:Type local:PackageEditorViewModel}">
+                        <DockPanel>
+                            <md:PackIcon Kind="ShieldLockOutline" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                Text="{local:Text '部署包可复用。修改后影响所有绑定服务器的下次部署。环境变量会随清单导出，请勿填写机密。', 'Changes apply on the next deployment to all linked servers. Do not enter secrets in exported environment values.'}"/>
+                        </DockPanel>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:ServerEditorViewModel}">
+                        <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                            Text="{local:Text 'SSH 和 sudo 凭据由当前 Windows 账户加密保存。', 'SSH and sudo credentials are encrypted for this Windows account.'}"/>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:ImportViewModel}">
+                        <Grid/>
+                    </DataTemplate>
+                </ContentPresenter.Resources>
+            </ContentPresenter>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:Button Style="{StaticResource ActionButton}" IsCancel="True" ToolTip="{local:Text '取消', 'Cancel'}">
+                    <md:PackIcon Kind="Close"/>
+                </ui:Button>
+                <ui:Button x:Name="Accept" Style="{StaticResource ActionButton}" ToolTip="{local:Text '确认', 'Confirm'}">
+                    <md:PackIcon Kind="CheckBold"/>
+                </ui:Button>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</snet:WindowBase>

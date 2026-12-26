@@ -1,0 +1,61 @@
+using MaterialDesignThemes.Wpf;
+using Snet.Windows.Core.handler;
+using System.Windows.Media.Imaging;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace Snet.Deploy;
+
+/// <summary>工作台宿主，仅处理 WpfMUI 生命周期、主题和语言。</summary>
+public partial class MainWindow : WindowBase
+{
+    /// <summary>由 InjectionWpf 自动绑定的主窗口模型。</summary>
+    MainWindowModel Model => (MainWindowModel)DataContext;
+
+    /// <summary>初始化主窗口资源和会话，离线测试不读取实际服务器。</summary>
+    public MainWindow(StartupOptions options)
+    {
+        InitializeComponent();
+        AddHandler(DialogHost.DialogOpenedEvent, new DialogOpenedEventHandler(OnMessageOpened));
+        using var stream = typeof(App).Assembly.GetManifestResourceStream("Snet.Deploy.icon.ico")!;
+        Icon = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+
+        LanguageCommand = new AsyncRelayCommand(async () =>
+        {
+            await LanguageHandler.SetLanguageAsync(English ? Snet.Model.@enum.LanguageType.zh : Snet.Model.@enum.LanguageType.en);
+            Content = new Workbench();
+            Model.Relocalize();
+        });
+        Closing += (_, e) => e.Cancel = !Model.CanClose();
+        Closed += (_, _) => Model.Dispose();
+        if (options.Preview && options.Smoke)
+            Loaded += async (_, _) => await PreviewChecks.RunAsync(this, Model, options.Arguments);
+    }
+
+    /// <summary>限制 Snet 消息正文尺寸，让批量清单可滚动且保留确认和取消按钮。</summary>
+    void OnMessageOpened(object sender, DialogOpenedEventArgs e)
+    {
+        if (e.Session.Content is Snet.Windows.Controls.message.OKCancel message)
+            _ = Dispatcher.InvokeAsync(() => PrepareMessage(message), System.Windows.Threading.DispatcherPriority.ContextIdle);
+    }
+
+    /// <summary>在弹出层挂载后刷新按钮命令，并让长清单在正文内滚动。</summary>
+    void PrepareMessage(FrameworkElement message)
+    {
+        var pending = new Stack<DependencyObject>();
+        pending.Push(message);
+        while (pending.TryPop(out var node))
+        {
+            if (node is TextBox { IsReadOnly: true } body)
+            {
+                body.MaxWidth = Math.Min(780, ActualWidth * .7);
+                body.MaxHeight = Math.Min(460, ActualHeight * .55);
+                body.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+                System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+                break;
+            }
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(node); index++)
+                pending.Push(VisualTreeHelper.GetChild(node, index));
+        }
+    }
+}

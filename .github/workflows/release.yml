@@ -1,0 +1,92 @@
+name: Review and release
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact version in Directory.Build.props (no v prefix)
+        required: true
+        type: string
+permissions:
+  contents: read
+
+jobs:
+  ubuntu-scripts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          for file in Snet.Deploy/services/*.sh; do bash -n "$file"; done
+          bash tests/monitor.sh
+          bash tests/rollout.sh
+
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - shell: pwsh
+        run: ./tests/Check-Style.ps1
+      - run: dotnet restore Snet.Deploy.slnx
+      - run: dotnet build Snet.Deploy.slnx --no-restore -c Release -warnaserror
+      - run: dotnet run --project tests -c Release --no-build
+      - run: dotnet publish Snet.Deploy --no-restore -r win-x64 -c Release --self-contained true -o package
+      - name: WPF smoke checks
+        shell: pwsh
+        run: |
+          if (!(Test-Path ./package/config/registrie.ini)) { throw 'Missing WpfMUI preferences guard' }
+          $process = Start-Process ./package/Snet.Deploy.exe -ArgumentList '--preview','--smoke' -WindowStyle Hidden -PassThru -Wait
+          if ($process.ExitCode -ne 0 -or !(Test-Path win.png)) { throw 'Smoke test failed' }
+          Remove-Item -LiteralPath ./package/config/skin.json, ./package/config/language.json -ErrorAction SilentlyContinue
+      - name: Archive
+        shell: bash
+        run: |
+          if find package/config -iname "servers.json*" | grep -q .; then exit 1; fi
+          cp LICENSE README*.md RELEASING.md CHANGELOG.md package/
+          cp -r images package/
+          mkdir artifacts
+          (cd package && 7z a -tzip ../artifacts/Snet.Deploy-win-x64.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Snet.Deploy-win-x64
+          path: artifacts/*
+          if-no-files-found: error
+
+  draft:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [verify, ubuntu-scripts]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: snet-deploy-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Validate version and prepare draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          actual=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("Directory.Build.props").findtext("./PropertyGroup/Version"))')
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$VERSION" == "$actual" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          if gh release view "v$VERSION" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" >/dev/null 2>&1; then exit 1; fi
+          cd artifacts
+          sha256sum Snet.Deploy-win-x64.zip > SHA256SUMS
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "Snet.Deploy v$VERSION" --generate-notes Snet.Deploy-win-x64.zip SHA256SUMS

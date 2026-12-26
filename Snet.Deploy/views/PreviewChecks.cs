@@ -1,0 +1,646 @@
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Snet.Windows.Core.handler;
+using Snet.Windows.Core.@enum;
+using Snet.Windows.Controls.property;
+using Snet.Windows.Controls.property.wpf;
+
+namespace Snet.Deploy;
+
+/// <summary>只在显式离线演示模式下执行的 WPF 交互回归。</summary>
+internal static class PreviewChecks
+{
+    /// <summary>遍历已加载的模板以验证真正的输入控件。</summary>
+    static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (var nested in Descendants(child))
+                yield return nested;
+        }
+    }
+
+    /// <summary>保存实际呈现的窗口内容。</summary>
+    static void Capture(FrameworkElement window, string path)
+    {
+        window.UpdateLayout();
+        var bitmap = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(window);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+    }
+
+
+    /// <summary>待模板呈现后保存对话框截图并按取消关闭。</summary>
+    private static async Task CaptureDialogAsync(Window owner, string file)
+    {
+        await Task.Delay(400);
+        var dialog = owner.OwnedWindows.OfType<WorkspaceDialog>().Single();
+        try
+        {
+            if (file == "add-server.png" && dialog.DataContext is not ServerEditorViewModel)
+                throw new InvalidOperationException("Expected the server editor");
+            dialog.UpdateLayout();
+            if (dialog.DataContext is PackageEditorViewModel or ServerEditorViewModel)
+            {
+                var note = dialog.FooterNote;
+                var save = dialog.Accept;
+                if (note.ActualHeight == 0 || Math.Abs(note.TranslatePoint(new Point(0, note.ActualHeight / 2), save).Y - save.ActualHeight / 2) > 1)
+                    throw new InvalidOperationException("Editor footer alignment");
+            }
+            if (dialog.DataContext is PackageEditorViewModel)
+                CheckPackageEdges(dialog);
+            if (dialog.DataContext is ServerEditorViewModel)
+            {
+                var view = Descendants(dialog).OfType<ServerEditor>().Single();
+                var title = Descendants(view.ConnectionPanel).OfType<FrameworkElement>().Single(item => item.Name == "SectionHeader" && item.IsVisible);
+                var left = (FrameworkElement)VisualTreeHelper.GetParent(title);
+                var right = view.PackagesHeader;
+                double offset = left.TranslatePoint(new Point(), right).Y;
+                if (Math.Abs(offset) > 0.5 || Math.Abs(left.ActualHeight - right.ActualHeight) > 0.5)
+                    throw new InvalidOperationException($"Server headers: offset {offset}, heights {left.ActualHeight}/{right.ActualHeight}");
+            }
+            CheckSelectionColors(dialog);
+            Capture(dialog, file);
+        }
+        finally { dialog.Close(); }
+    }
+
+    /// <summary>在实际布局完成后检查部署包编辑区和服务预览的顶边与底边。</summary>
+    static void CheckPackageEdges(WorkspaceDialog dialog)
+    {
+        dialog.UpdateLayout();
+        CheckSelectionColors(dialog);
+        var view = Descendants(dialog).OfType<PackageEditor>().Single();
+        var group = new[] { view.EntryGroup, view.EnvironmentGroup, view.HealthGroup }.Single(item => item.IsVisible);
+        if (view.SettingsGroup.Style != view.UnitGroup.Style || !view.SectionTabs.IsVisible)
+            throw new InvalidOperationException("Package group header");
+        if (view.PublishPanel.IsVisible)
+        {
+            var startup = Descendants(view.PublishPanel).OfType<System.Windows.Controls.GroupBox>().Single(item => item.IsVisible);
+            var title = Descendants(startup).OfType<FrameworkElement>().Single(item => item.Name == "SectionHeader");
+            var content = (FrameworkElement)VisualTreeHelper.GetParent(title);
+            var upper = MaterialDesignThemes.Wpf.GroupBoxAssist.GetHeaderPadding(startup);
+            var lower = MaterialDesignThemes.Wpf.GroupBoxAssist.GetHeaderPadding(view.EnvironmentGroup);
+            double height = content.ActualHeight + upper.Top + upper.Bottom;
+            double expected = ((FrameworkElement)view.EnvironmentGroup.Header).ActualHeight + lower.Top + lower.Bottom;
+            if (Math.Abs(height - expected) > 1 || Math.Abs(view.PublishPanel.ActualHeight - group.ActualHeight) > 1)
+                throw new InvalidOperationException($"Startup and environment heights: {height}/{expected}, {view.PublishPanel.ActualHeight}/{group.ActualHeight}");
+        }
+        double top = view.SettingsGroup.TranslatePoint(new Point(), view.UnitGroup).Y;
+        double bottom = view.SettingsGroup.TranslatePoint(new Point(0, view.SettingsGroup.ActualHeight), view.UnitGroup).Y - view.UnitGroup.ActualHeight;
+        if (Math.Abs(top) > 1 || Math.Abs(bottom) > 1)
+            throw new InvalidOperationException($"{group.Name} edge offsets {top}, {bottom}");
+    }
+
+    /// <summary>通过 Snet 实际消息框按钮验证确认与取消两条分支，不调用远端操作。</summary>
+    static async Task CheckMessageBoxAsync(MainWindow window, IDesktopDialogs dialogs, bool confirm)
+    {
+        var title = Translate("核对 SSH 主机指纹", "Verify SSH host key");
+        var message = "192.0.2.1:22\nSHA256:DEMO000000000000000000000000000000000000000\n\n" +
+            Translate("请与服务器管理员提供的指纹核对，仅在一致时确认信任。", "Compare with the fingerprint supplied by the administrator. Trust only if they match.");
+        if (confirm)
+        {
+            title = Translate("确认批量部署", "Confirm batch deployment");
+            message = string.Join("\n", Enumerable.Range(1, 100).Select(i => $"Demo {i} · 192.0.2.{i} / monitor.service, worker.service"));
+        }
+        var pending = dialogs.ConfirmAsync(title, message);
+        // 首次加载模板以及缩放窗口之后，弹出层的正文可能晚于宿主挂载。
+        Snet.Windows.Controls.message.OKCancel? content = null;
+        var timeout = System.Diagnostics.Stopwatch.StartNew();
+        while (timeout.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            await Task.Delay(80);
+            if (pending.IsCompleted)
+                throw new InvalidOperationException($"Unexpected message close: {await pending}");
+            var host = Descendants(window).OfType<MaterialDesignThemes.Wpf.DialogHost>().SingleOrDefault(item => item.IsOpen);
+            if (host?.DialogContent is not Snet.Windows.Controls.message.OKCancel { IsLoaded: true } dialog)
+                continue;
+            var box = Descendants(dialog).OfType<System.Windows.Controls.TextBox>().FirstOrDefault(item => item.IsReadOnly);
+            if (box?.Text.ReplaceLineEndings("\n") != message || box.ActualHeight <= 0)
+                continue;
+            content = dialog;
+            break;
+        }
+        if (content == null)
+            throw new InvalidOperationException("Snet message text not ready");
+        await Task.Delay(300);
+        if (!confirm)
+            Capture(content, "confirmation.png");
+        var button = Descendants(content).OfType<System.Windows.Controls.Button>().Single(item => Equals(item.CommandParameter, confirm));
+        if (confirm)
+        {
+            Capture(content, "batch-confirm.png");
+            var body = Descendants(content).OfType<System.Windows.Controls.TextBox>().Single(box => box.IsReadOnly);
+            if (content.ActualHeight >= window.ActualHeight || body.ExtentHeight <= body.ViewportHeight)
+                throw new InvalidOperationException($"Batch message height {content.ActualHeight}, {body.ExtentHeight}/{body.ViewportHeight}");
+            body.ScrollToEnd();
+            await Task.Delay(100);
+            if (body.VerticalOffset <= 0 || body.GetLastVisibleLineIndex() < body.LineCount - 1)
+                throw new InvalidOperationException("Cannot review last server");
+        }
+        // 无鼠标输入的离线预览中，命令可执行状态可能晚于弹窗正文更新。
+        for (int attempt = 0; !button.IsEnabled && attempt < 20; attempt++)
+        {
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            await Task.Delay(100);
+        }
+        if (!button.IsEnabled)
+            throw new InvalidOperationException($"Disabled {confirm}, content {content.IsEnabled} {content.IsVisible}, route {MaterialDesignThemes.Wpf.DialogHost.CloseDialogCommand.CanExecute(confirm, button)}");
+        var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(button);
+        ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
+        if (await pending.WaitAsync(TimeSpan.FromSeconds(3)) != confirm)
+            throw new InvalidOperationException("Unexpected message result");
+        await Task.Delay(200);
+    }
+
+    /// <summary>确保工作台卡片、日志与编辑区同步使用 Snet 当前窗口画刷。</summary>
+    static void VerifyTheme(MainWindow window)
+    {
+        var background = (SolidColorBrush)window.FindResource("WindowBackgroundBrush");
+        var workbench = Descendants(window).OfType<Workbench>().Single();
+        var editor = workbench.OutputBox;
+        var details = workbench.ServerDetails;
+        window.UpdateLayout();
+        var headers = Descendants(workbench).OfType<System.Windows.Controls.Grid>()
+            .Where(grid => grid.IsVisible && grid.RowDefinitions.Count == 1 && grid.RowDefinitions[0].SharedSizeGroup == "WorkspaceHeader")
+            .Select(grid => grid.ActualHeight).ToArray();
+        if (details.IsVisible && (headers.Length != 4 || headers.Min() <= 0 || headers.Max() - headers.Min() > 0.5))
+            throw new InvalidOperationException("Workspace header heights: " + string.Join(", ", headers));
+        if (workbench.DataContext is MainWindowModel { HasServers: true } model &&
+            (!details.IsVisible || details.Style != workbench.FindResource("WorkspaceGroup") ||
+             details.Header is not FrameworkElement header ||
+             !Descendants(header).OfType<Ui.Button>().Any(button => button.IsVisible && button.Command == model.EditCommand)))
+            throw new InvalidOperationException("Server details group header");
+        if ((editor.Background as SolidColorBrush)?.Color != background.Color || (editor.TextArea.Background as SolidColorBrush)?.Color != background.Color ||
+            !Descendants(workbench).OfType<System.Windows.Controls.GroupBox>().Any(group => group.IsVisible && (group.Background as SolidColorBrush)?.Color == background.Color))
+            throw new InvalidOperationException($"Snet theme mismatch {background}, log {editor.Background}, text {editor.TextArea.Background}");
+    }
+
+    /// <summary>用离线记录复核无显卡、首帧、短历史和缩放，随后恢复演示数据。</summary>
+    static async Task CheckMetricLayoutAsync(MainWindow window, MainWindowModel model)
+    {
+        var history = model.Current!.History;
+        var saved = history.ToArray();
+        double width = window.Width, height = window.Height;
+        try
+        {
+            history.Add(Sample.Parse("24 51 64\n226492416 536870912\ngpu-error:124"));
+            model.TabCommand.Execute("1");
+            await Task.Delay(150);
+            if (model.Metrics.Count != 4 || !double.IsNaN(model.Metrics[2].Points[^1].Y))
+                throw new InvalidOperationException($"GPU timeout removed metrics: {model.Metrics.Count}");
+            Capture(window, "gpu-timeout.png");
+            history.Add(saved[^1] with { At = DateTime.Now });
+            model.TabCommand.Execute("1");
+            await Task.Delay(150);
+            if (model.Metrics.Count != 4 || double.IsNaN(model.Metrics[2].Points[^1].Y))
+                throw new InvalidOperationException("GPU recovery");
+            var gpu = new MetricViewModel("GPU 0", sample => sample.Gpus.FirstOrDefault()?.Load);
+            gpu.Update([saved[0], saved[1] with { Gpus = [] }, saved[2]]);
+            if (!double.IsNaN(gpu.Points[1].Y))
+                throw new InvalidOperationException("Missing GPU value");
+            history.Clear();
+            history.Add(new Sample(8.1, 10, 30.2, "19.2 / 467.3 GiB", [], DateTime.Now.AddSeconds(-8)));
+            model.TabCommand.Execute("1");
+            // 等待模板替换和布局完成，避免慢速机器仍显示上一帧的显卡容器。
+            for (int attempt = 0; ; attempt++)
+            {
+                await Task.Delay(100);
+                window.UpdateLayout();
+                var charts = Descendants(window).OfType<MetricChart>().Where(chart => chart.IsVisible).ToArray();
+                if (charts.Length == 2 && charts.All(chart => chart.Points?.Count == 1 && chart.ActualHeight >= 150))
+                    break;
+                if (attempt >= 24)
+                    throw new InvalidOperationException("First sample layout: " + string.Join(", ", charts.Select(chart => $"{chart.Points?.Count} points @ {chart.ActualHeight}px")));
+            }
+            Capture(window, "monitor-first.png");
+            foreach (double load in new[] { 15.6, 9.5, 12.7, 8.1 })
+                history.Add(history[^1] with { Cpu = load, Ram = 10 + (load - 8.1) / 5, At = history[^1].At.AddSeconds(2) });
+            model.TabCommand.Execute("1");
+            await Task.Delay(150);
+            if (model.Metrics.Any(metric => metric.Points.Count != 5 || metric.Points[0].X != 0 || metric.Points[^1].X != 1))
+                throw new InvalidOperationException("Short history does not use full width");
+            Capture(window, "monitor-cpu.png");
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            await Task.Delay(250);
+            Capture(window, "monitor-small.png");
+            var small = Descendants(window).OfType<MetricChart>().Where(chart => chart.IsVisible).ToArray();
+            if (small.Length != 2 || small.Any(chart => chart.ActualHeight <= 74 || chart.ActualWidth < 100))
+                throw new InvalidOperationException("Resized CPU layout");
+        }
+        finally
+        {
+            window.Width = width;
+            window.Height = height;
+            history.Clear();
+            history.AddRange(saved);
+            model.TabCommand.Execute("1");
+        }
+        await Task.Delay(200);
+    }
+
+    /// <summary>核对已加载模板里的图标、主要文本和开关颜色，保留状态图标的语义色。</summary>
+    static void CheckSelectionColors(FrameworkElement root)
+    {
+        var primary = (SolidColorBrush)root.FindResource("TextFillColorPrimaryBrush");
+        foreach (var element in Descendants(root).OfType<FrameworkElement>().Where(item => item.IsVisible))
+        {
+            if (element is MaterialDesignThemes.Wpf.PackIcon icon && icon.IsEnabled)
+            {
+                var expected = icon.DataContext is PackageChoice { Selected: true } && icon.Kind == MaterialDesignThemes.Wpf.PackIconKind.CheckCircleOutline
+                    ? (SolidColorBrush)root.FindResource("SystemFillColorSuccessBrush") : primary;
+                var source = DependencyPropertyHelper.GetValueSource(icon, System.Windows.Controls.Control.ForegroundProperty);
+                if (source.BaseValueSource == BaseValueSource.Inherited || (icon.Foreground as SolidColorBrush)?.Color != expected.Color)
+                    throw new InvalidOperationException($"Icon {icon.Kind}: {source.BaseValueSource} {icon.Foreground}, expected {expected}");
+            }
+            if (element is TextBlockEx text && text.Style != null && text.Style == text.TryFindResource("PrimaryText") &&
+                (text.Foreground as SolidColorBrush)?.Color != primary.Color)
+                throw new InvalidOperationException("Primary label color");
+            if (element is Ui.ToggleSwitch toggle && toggle.IsChecked == true &&
+                toggle.TryFindResource("ToggleSwitchFillOn") is SolidColorBrush track && track.Color != primary.Color)
+                throw new InvalidOperationException($"Checked switch color {track.Color}, expected {primary.Color}");
+        }
+    }
+
+    /// <summary>模拟选中版本记录后按钮前景色改变，检查时钟图标与同排文字是否独立取色。</summary>
+    static void CheckHistoryIcon(MainWindow window, MainWindowModel model)
+    {
+        var button = Descendants(window).OfType<Ui.Button>().Single(item => item.Command == model.TabCommand && Equals(item.CommandParameter, "4"));
+        var icon = Descendants(button).OfType<MaterialDesignThemes.Wpf.PackIcon>().Single();
+        var primary = (SolidColorBrush)window.FindResource("TextFillColorPrimaryBrush");
+        button.Focus();
+        button.Foreground = primary.Color.R > 128 ? Brushes.Black : Brushes.White;
+        try
+        {
+            window.UpdateLayout();
+            Capture(window, "history.png");
+            if ((icon.Foreground as SolidColorBrush)?.Color != primary.Color)
+                throw new InvalidOperationException($"History icon inherited {icon.Foreground}, expected {primary}");
+        }
+        finally
+        {
+            button.ClearValue(System.Windows.Controls.Control.ForegroundProperty);
+        }
+    }
+
+    /// <summary>在选中并聚焦部署包后核对列表文字，防止按钮状态覆盖主题前景色。</summary>
+    static async Task CheckSelectionAsync(MainWindow window, MainWindowModel model)
+    {
+        var list = Descendants(window).OfType<Ui.ListView>().First(item => item.ItemsSource == model.PackageRows);
+        list.SelectedIndex = 0;
+        var button = Descendants(list).OfType<Ui.Button>().First(item => item.Command == model.ActivatePackageCommand);
+        button.Focus();
+        await Task.Delay(180);
+        var title = Descendants(button).OfType<TextBlockEx>().First();
+        var expected = (SolidColorBrush)window.FindResource("TextFillColorPrimaryBrush");
+        // 模拟按钮交互时前景色改变，名称仍应从主题取色。
+        button.Foreground = expected.Color.R > 128 ? Brushes.Black : Brushes.White;
+        try
+        {
+            await Task.Delay(50);
+            if ((title.Foreground as SolidColorBrush)?.Color != expected.Color)
+                throw new InvalidOperationException($"Package name inherited {title.Foreground}, expected {expected}");
+        }
+        finally
+        {
+            button.ClearValue(System.Windows.Controls.Control.ForegroundProperty);
+        }
+        CheckSelectionColors(window);
+        Capture(window, "selected.png");
+        list.SelectedIndex = -1;
+    }
+
+    /// <summary>检查真实绑定、窗口载入和属性编辑器，不访问 SSH 或实际配置。</summary>
+    public static async Task RunAsync(MainWindow window, MainWindowModel model, string[] args)
+    {
+        try
+        {
+            await Task.Delay(400);
+            SkinHandler.SetSkin(args.Contains("--light") ? SkinType.Light : SkinType.Dark);
+            await Task.Delay(400);
+            VerifyTheme(window);
+            Capture(window, "win.png");
+            if (model.PackageRows.Count > 0)
+            {
+                model.TabCommand.Execute("4");
+                await Task.Delay(200);
+                CheckHistoryIcon(window, model);
+                model.TabCommand.Execute("1");
+                await CheckSelectionAsync(window, model);
+            }
+            if (Descendants(window).OfType<Workbench>().Single().ProjectPicker.Icon == null)
+                throw new InvalidOperationException("Project icon");
+            var addPackageDialog = CaptureDialogAsync(window, "add-package.png");
+            model.AddPackageCommand.Execute(null);
+            await addPackageDialog;
+            var addServer = Descendants(window).OfType<Ui.Button>().Single(button => button.Name == "AddServer");
+            if (!addServer.IsVisible || !addServer.IsEnabled || addServer.Command != model.AddCommand)
+                throw new InvalidOperationException("Add server button");
+            var addPackage = Descendants(window).OfType<Ui.Button>().Single(button => button.Name == "AddPackage");
+            if (addServer.Background?.ToString() != addPackage.Background?.ToString() ||
+                addServer.Foreground?.ToString() != addPackage.Foreground?.ToString() ||
+                addServer.RenderSize != addPackage.RenderSize)
+                throw new InvalidOperationException("List add buttons differ");
+            var addDialog = CaptureDialogAsync(window, "add-server.png");
+            addServer.Command.Execute(null);
+            await addDialog;
+            if (args.Contains("--empty"))
+            {
+                if (!model.FirstRun || model.PackageCount != 0)
+                    throw new InvalidOperationException("Empty workspace");
+                window.Close();
+                return;
+            }
+            // 离线节点也保留了演示历史，未连接时禁止呈现旧数据。
+            model.SelectedRow = model.Rows[^1];
+            await Task.Delay(150);
+            if (model.Current!.History.Count == 0 || model.Metrics.Count != 0 || !model.CanTestConnection ||
+                string.IsNullOrWhiteSpace(model.ConnectionPrompt) || !Descendants(window).OfType<Ui.Button>().Any(item =>
+                    item.IsVisible && item.Command == model.ConnectDetailsCommand))
+                throw new InvalidOperationException("Disconnected monitor must not display previous readings");
+            Capture(window, "disconnected.png");
+            foreach (var tab in new[] { "0", "2", "4" })
+            {
+                model.TabCommand.Execute(tab);
+                await Task.Delay(150);
+                if (model.InfoVisible || model.ReportVisible || model.VersionsVisible || model.VersionText.Length != 0 || !model.CanTestConnection ||
+                    !Descendants(window).OfType<Ui.Button>().Any(item => item.IsVisible && item.Command == model.ConnectDetailsCommand) ||
+                    Descendants(window).OfType<Ui.Button>().Any(item => item.IsVisible && item.Command == model.RollbackCommand))
+                    throw new InvalidOperationException("Offline details exposed " + tab);
+                Capture(window, tab switch { "0" => "offline-info.png", "2" => "offline-check.png", _ => "offline-versions.png" });
+                model.Current.State = "连接中";
+                model.TabCommand.Execute(tab);
+                if (model.CanTestConnection || model.ConnectionPrompt.Length == 0)
+                    throw new InvalidOperationException("Duplicate connection action");
+                model.Current.State = "离线";
+                model.Current.SshVerified = true;
+                model.TabCommand.Execute(tab);
+                window.UpdateLayout();
+                bool ready = tab switch
+                {
+                    "0" => model.InfoVisible,
+                    "2" => model.ReportVisible && model.StatusReport.Contains(model.Current.Unit),
+                    _ => model.VersionsVisible && model.VersionText.Contains("1.4.2") && model.VersionText.Contains("1.4.1")
+                };
+                if (!ready || model.ConnectionPrompt.Length != 0)
+                    throw new InvalidOperationException("Verified details unavailable " + tab);
+                model.Current.SshVerified = false;
+            }
+            model.Current.SshVerified = true;
+            model.TabCommand.Execute("1");
+            if (model.VersionText.Length != 0 || model.Metrics.Count != 4 || model.ConnectionPrompt.Length != 0 || model.CanTestConnection)
+                throw new InvalidOperationException("Connected monitor did not restore metrics");
+            model.Current.SshVerified = false;
+            model.SelectedRow = model.Rows[0];
+            if (model.PackageRows.Count(row => row.Selected) != 2)
+                throw new InvalidOperationException("Multiple packages");
+            await CheckMetricLayoutAsync(window, model);
+            var search = Descendants(window).OfType<TextBoxEx>().First(x => x.Name == "Search");
+            search.Text = "192.168.10.11";
+            await Task.Delay(150);
+            if (model.Rows.Count != 1)
+                throw new InvalidOperationException("Search");
+            search.Text = "";
+            await Task.Delay(150);
+            if (model.Rows.Count != 8)
+                throw new InvalidOperationException("Clear search");
+            model.Project = "Gateway";
+            await Task.Delay(100);
+            if (model.Rows.Count != 4 || model.Current?.Project != "Gateway")
+                throw new InvalidOperationException("Project selection");
+            model.Project = model.Projects[0];
+            await Task.Delay(100);
+            var servers = Descendants(window).OfType<Ui.ListView>().First(x => x.Name == "Servers");
+            servers.SelectedIndex = 1;
+            await Task.Delay(80);
+            if (model.Current != model.Rows[1].Server || model.PackageRows.Count(row => row.Selected) != 1)
+                throw new InvalidOperationException("Selection");
+            servers.SelectedIndex = 0;
+            model.Rows[0].MenuCommand.Execute(null);
+            await Task.Delay(250);
+            var popup = Descendants(window).OfType<Ui.Flyout>().First();
+            if (!popup.IsOpen || popup.Content is not FrameworkElement { IsVisible: true })
+                throw new InvalidOperationException("Menu");
+            CheckSelectionColors((FrameworkElement)popup.Content);
+            if (popup.Content is not Ui.ListView { Items.Count: > 10 })
+                throw new InvalidOperationException("Menu commands");
+            model.Current!.Report = "pending";
+            await model.Rows[0].Actions.Single(action => action.Glyph == "clipboard-check").Command.ExecuteAsync(null);
+            if (!model.ReportVisible || !model.StatusReport.Contains("Monitor") || model.Rows[0].MenuOpen)
+                throw new InvalidOperationException("Preflight menu did not start checks");
+            model.Current.Report = "preserve-report";
+            model.Relocalize();
+            if (model.Current.Report != "preserve-report")
+                throw new InvalidOperationException("Language refresh started another preflight");
+            for (int tab = 1; tab <= 4; tab++)
+            {
+                model.TabCommand.Execute(tab.ToString());
+                await Task.Delay(200);
+                CheckSelectionColors(window);
+                if (Descendants(window).OfType<Ui.Button>().Any(item => item.IsVisible && item.Command == model.RefreshSnapshotCommand))
+                    throw new InvalidOperationException("Server refresh outside information tab");
+                if (tab == 1)
+                    Capture(window, "resources.png");
+                if (tab == 2)
+                {
+                    if (!model.StatusReport.Contains("Monitor") || !model.StatusReport.Contains("Gateway"))
+                        throw new InvalidOperationException("Preflight did not run for both assigned packages");
+                    Capture(window, "preflight.png");
+                    model.SelectedRow = model.Rows[1];
+                    if (model.StatusReport.Contains("Monitor") || !model.StatusReport.Contains(model.Current!.Unit))
+                        throw new InvalidOperationException("Preflight did not follow server selection");
+                    model.SelectedRow = model.Rows[0];
+                }
+                if (tab == 3)
+                {
+                    Capture(window, "policy.png");
+                }
+            }
+            model.TabCommand.Execute("0");
+            await Task.Delay(180);
+            var originalSnapshot = model.Current!.Snapshot ?? throw new InvalidOperationException("Missing demo snapshot");
+            if (!model.InfoVisible || !model.SnapshotSystem.Contains(originalSnapshot.Host) || !model.SnapshotGpu.Contains("4090"))
+                throw new InvalidOperationException("Server snapshot fields");
+            var systemRows = Descendants(window).OfType<Workbench>().Single().SystemRows;
+            if (!systemRows.IsVisible || systemRows.Parent is not System.Windows.Controls.StackPanel ||
+                systemRows.ColumnDefinitions[0].ActualWidth != 145 || systemRows.RowDefinitions.Count != 6)
+                throw new InvalidOperationException("System readings must align with the server detail rows");
+            var details = Descendants(window).OfType<Workbench>().Single().ServerDetails;
+            var actions = Descendants((FrameworkElement)details.Header).OfType<Ui.Button>().Where(item => item.IsVisible).ToArray();
+            var refresh = actions.Single(item => item.Command == model.RefreshSnapshotCommand);
+            var edit = actions.Single(item => item.Command == model.EditCommand);
+            if (refresh.TranslatePoint(new Point(refresh.ActualWidth, 0), edit).X > 0 ||
+                Descendants(details).OfType<TextBlockEx>().Count(item => item.IsVisible && item.Text == model.CurrentName) != 1)
+                throw new InvalidOperationException("Expected one server title with refresh left of edit");
+            Capture(window, "snapshot.png");
+            await ((IAsyncRelayCommand)refresh.Command).ExecuteAsync(null);
+            if (model.Current.Snapshot?.Reading.At <= originalSnapshot.Reading.At || !model.InfoVisible)
+                throw new InvalidOperationException("Manual snapshot refresh");
+            model.SelectedRow = model.Rows[1];
+            if (model.SnapshotSystem.Contains(originalSnapshot.Host))
+                throw new InvalidOperationException("Snapshot leaked between hosts");
+            model.SelectedRow = model.Rows[0];
+            var capture = window.Dispatcher.InvokeAsync(async () =>
+            {
+                await Task.Delay(650);
+                var dialog = window.OwnedWindows.OfType<WorkspaceDialog>().Single();
+                try
+                {
+                    var editor = (PackageEditorViewModel)dialog.DataContext;
+                    var panel = Descendants(dialog).OfType<PackageEditor>().Single().ConnectionPanel;
+                    if (editor.Section != 0 || !panel.IsVisible || editor.Connection.Source != editor.Publish.Source)
+                        throw new InvalidOperationException("Unified publish settings");
+                    CheckPackageEdges(dialog);
+                    Capture(dialog, "connection.png");
+                    editor.SectionCommand.Execute("1");
+                    await Task.Delay(150);
+                    CheckPackageEdges(dialog);
+                    Capture(dialog, "editor.png");
+                    if (!editor.UnitText.Contains("[Service]"))
+                        throw new InvalidOperationException("Live preview");
+                    editor.Publish.RestartOnFailure = false;
+                    editor.UnitCommand.Execute(null);
+                    if (!editor.UnitText.Contains("Restart=no"))
+                        throw new InvalidOperationException("Disabled restart");
+                    editor.UnitCommand.Execute(null);
+                    editor.Publish.AlwaysRestart = true;
+                    if (!editor.Publish.RestartOnFailure)
+                        throw new InvalidOperationException("Always restart includes failure");
+                    editor.Publish.RestartOnFailure = false;
+                    if (editor.Publish.AlwaysRestart)
+                        throw new InvalidOperationException("Disabled restart includes success");
+                    editor.Publish.RestartOnFailure = true;
+                    editor.SectionCommand.Execute("0");
+                    await Task.Delay(120);
+                    editor.ManualSource = true;
+                    await Task.Delay(80);
+                    var controls = Descendants(dialog).OfType<TextBoxEx>().ToArray();
+                    var entry = controls.Single(field => field.Text == "Monitor.dll");
+                    entry.Text = "Changed.dll";
+                    var originalHeight = dialog.Height;
+                    dialog.Height += 32;
+                    await Task.Delay(150);
+                    CheckPackageEdges(dialog);
+                    dialog.Height = originalHeight - 20;
+                    await Task.Delay(150);
+                    CheckPackageEdges(dialog);
+                    dialog.Height = originalHeight;
+                    editor.SectionCommand.Execute("2");
+                    await Task.Delay(150);
+                    CheckPackageEdges(dialog);
+                    Capture(dialog, "health.png");
+                    await Task.Delay(100);
+                    editor.SectionCommand.Execute("1");
+                    await Task.Delay(100);
+                    var url = controls.Single(field => field.Name == "EnvironmentEditor");
+                    url.Clear();
+                    editor.AddEnvironmentCommand.Execute(null);
+                    await Task.Delay(100);
+                    url.Focus();
+                    url.Select(url.Text.IndexOf("127.0.0.1:7000", StringComparison.Ordinal), "127.0.0.1:7000".Length);
+                    url.SelectedText = "0.0.0.0:7011";
+                    url.Select(url.Text.IndexOf("localhost,127.0.0.1", StringComparison.Ordinal) + "localhost,127.0.0.1".Length, 0);
+                    url.SelectedText = ",0.0.0.0";
+                    await Task.Delay(100);
+                    if (!editor.CommandPreview.Contains("http://0.0.0.0:7011") || !editor.Publish.EnvironmentText.Contains("127.0.0.1,0.0.0.0"))
+                        throw new InvalidOperationException("Environment textbox editing");
+                    Capture(dialog, "environment.png");
+                    if (editor.Connection.StartIp != "0.0.0.0" || editor.Connection.StartPort != "7011")
+                        throw new InvalidOperationException("Address sync");
+                    if (!editor.CommandPreview.Contains("/Changed.dll"))
+                        throw new InvalidOperationException("Command preview");
+                    editor.UnitCommand.Execute(null);
+                    await Task.Delay(200);
+                    var unit = controls.Single(field => field.Name == "UnitEditor");
+                    if (!unit.IsVisible || !unit.Text.Contains("[Install]") || !unit.Text.Contains("Changed.dll"))
+                        throw new InvalidOperationException("Unit text preview");
+                    unit.SelectAll();
+                    unit.SelectedText = unit.Text.Replace(":7011", ":7033").Replace("RestartSec=5", "RestartSec=8");
+                    await Task.Delay(150);
+                    Capture(dialog, "unit.png");
+                    editor.UnitCommand.Execute(null);
+                    await Task.Delay(150);
+                    if (editor.EditingUnit || !editor.CommandPreview.Contains(":7033") || !url.Text.Contains(":7033"))
+                        throw new InvalidOperationException("Unit edit: " + editor.Error);
+                }
+                finally { dialog.Close(); }
+            });
+            model.EditPackageCommand.Execute(model.PackageRows[0]);
+            await capture.Task.Unwrap();
+            if (model.Current?.Entry != "Monitor.dll")
+                throw new InvalidOperationException("Edit isolation");
+            var serverDialog = CaptureDialogAsync(window, "server.png");
+            model.EditCommand.Execute(null);
+            await serverDialog;
+            var dialogs = InjectionWpf.GetService<IDesktopDialogs>();
+            await CheckMessageBoxAsync(window, dialogs, false);
+            await CheckMessageBoxAsync(window, dialogs, true);
+            using var import = new ImportViewModel([new Target { Name = "Demo" }], []);
+            var review = CaptureDialogAsync(window, "import.png");
+            dialogs.Review(import);
+            await review;
+            Target? saved = null;
+            var fresh = new PackageEditorViewModel(null, _ => { });
+            if (!fresh.Publish.EnvironmentText.Contains("NO_PROXY=localhost") || !fresh.Publish.EnvironmentText.Contains("ASPNETCORE_URLS=http://127.0.0.1:7000"))
+                throw new InvalidOperationException("New environment defaults");
+            fresh.Connection.StartIp = "0.0.0.0";
+            fresh.Connection.StartPort = "7123";
+            if (!fresh.Publish.EnvironmentText.Contains("ASPNETCORE_URLS=http://0.0.0.0:7123"))
+                throw new InvalidOperationException("Address controls");
+            Target? linked = null;
+            var binding = new ServerEditorViewModel(null, false, [model.PackageRows[0].Package], server => linked = server, () => model.PackageRows[1].Package);
+            binding.Connection.Name = "Test";
+            binding.Connection.Project = "Preview";
+            binding.Connection.Host = "localhost";
+            binding.AddPackageCommand.Execute(null);
+            binding.SaveCommand.Execute(null);
+            if (linked?.PackageIds.Length != 2 || linked.Host != "localhost")
+                throw new InvalidOperationException("Package selection: " + binding.Error);
+            model.ActivatePackageCommand.Execute(model.PackageRows[1]);
+            if (model.Current?.Service != "snet-gateway" || model.PackageRows.Count(row => row.Selected) != 2)
+                throw new InvalidOperationException("Switch package");
+            model.ActivatePackageCommand.Execute(model.PackageRows[0]);
+            var snapshot = new PackageEditorViewModel(model.PackageRows[0].Package, value => saved = value.Settings);
+            snapshot.Publish.UserService = true;
+
+            snapshot.Publish.EnvironmentText = "ASPNETCORE_URLS=http://localhost:99999";
+            snapshot.SaveCommand.Execute(null);
+            if (saved != null || snapshot.Error == "")
+                throw new InvalidOperationException("Validation");
+            snapshot.Publish.EnvironmentText = "NO_PROXY=localhost,127.0.0.1,0.0.0.0\nASPNETCORE_URLS=http://0.0.0.0:7022";
+            snapshot.SaveCommand.Execute(null);
+            if (saved is not { UserService: true, ListenUrl: "http://0.0.0.0:7022" } ||
+                Config.Export([saved]).Contains("preview-only") || model.Current.UserService)
+                throw new InvalidOperationException("Settings round trip");
+            var reopened = new PackageEditorViewModel(PackageProfile.From(saved, "Demo"), _ => { });
+            if (!reopened.Publish.EnvironmentText.Contains("NO_PROXY=localhost,127.0.0.1,0.0.0.0") ||
+                !reopened.Publish.EnvironmentText.Contains("ASPNETCORE_URLS=http://0.0.0.0:7022"))
+                throw new InvalidOperationException("Reopen environment");
+            bool wasEnglish = English;
+            await window.LanguageCommand.ExecuteAsync(null);
+            await Task.Delay(200);
+            if (English == wasEnglish || model.Rows.Count != 8)
+                throw new InvalidOperationException("Language");
+            await window.LanguageCommand.ExecuteAsync(null);
+            await window.SkinCommand.ExecuteAsync(null);
+            await Task.Delay(200);
+            VerifyTheme(window);
+            CheckSelectionColors(window);
+            await window.SkinCommand.ExecuteAsync(null);
+            await Task.Delay(200);
+            VerifyTheme(window);
+            window.Close();
+        }
+        catch (Exception error)
+        {
+            File.WriteAllText("smoke-error.txt", error.ToString());
+            Application.Current.Shutdown(1);
+        }
+    }
+}

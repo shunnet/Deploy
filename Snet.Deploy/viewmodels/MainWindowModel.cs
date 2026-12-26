@@ -1,0 +1,381 @@
+using Snet.Windows.Controls.handler;
+using Snet.Model.data;
+
+namespace Snet.Deploy;
+
+/// <summary>维护工作台的查询、分页、目标选择、日志及可取消的会话状态。</summary>
+internal sealed partial class MainWindowModel : BindNotify, IDisposable
+{
+    readonly IDesktopDialogs dialogs;
+    readonly List<Target> items = [];
+    readonly CancellationTokenSource lifetime = new();
+    readonly Dictionary<Target, CancellationTokenSource> active = new(ReferenceEqualityComparer.Instance);
+    readonly UiMessageHandler uiMessage = UiMessageHandler.Instance("Snet.Deploy.Console");
+    readonly bool preview;
+    readonly bool readOnly;
+    bool closing;
+    int page;
+    string project = "";
+    IReadOnlyList<ServerRowViewModel> rows = [];
+    int resultCount;
+
+    /// <summary>按项目过滤的服务器页，仅保留当前页二十个行模型。</summary>
+    public IReadOnlyList<ServerRowViewModel> Rows => rows;
+
+    /// <summary>当前页选中项，通过引用匹配，避免记录值发生变化时失选。</summary>
+    public ServerRowViewModel? SelectedRow
+    {
+        get => rows.FirstOrDefault(row => ReferenceEquals(row.Server, Current));
+        set
+        {
+            if (value != null && !ReferenceEquals(value.Server, Current))
+                Select(value.Server);
+        }
+    }
+
+    /// <summary>可选的项目名称。</summary>
+    public string[] Projects => items.Select(t => t.Project).Distinct().Prepend(AllProjects).ToArray();
+
+    /// <summary>全部项目筛选项的显示文本。</summary>
+    string AllProjects => Translate("全部项目", "All projects");
+
+    /// <summary>批量操作的项目范围，搜索不缩小批次。</summary>
+    public string Project
+    {
+        get => project.Length == 0 ? AllProjects : project;
+        set
+        {
+            if (value == null || value == Project)
+                return;
+            project = value == AllProjects ? "" : value;
+            page = 0;
+            Current = Filter().FirstOrDefault();
+            RefreshRows();
+            Select(Current);
+        }
+    }
+
+    /// <summary>搜索名称或地址时重置页码，保留批处理范围。</summary>
+    public string Query
+    {
+        get => GetProperty(() => Query) ?? "";
+        set
+        {
+            if (SetProperty(() => Query, value ?? ""))
+            {
+                page = 0;
+                RefreshRows();
+            }
+        }
+    }
+
+    /// <summary>有界的日志文本。</summary>
+    public string Output
+    {
+        get => GetProperty(() => Output) ?? "";
+        private set => SetProperty(() => Output, value[^Math.Min(value.Length, 24000)..]);
+    }
+
+    /// <summary>每批同时部署的服务器数。</summary>
+    public int ParallelLimit
+    {
+        get => GetProperty(() => ParallelLimit);
+        private set => SetProperty(() => ParallelLimit, value);
+    }
+
+    /// <summary>任一任务失败后是否取消后续批次。</summary>
+    public bool StopAfterFailure
+    {
+        get => GetProperty(() => StopAfterFailure);
+        set => SetProperty(() => StopAfterFailure, value);
+    }
+
+    /// <summary>当前目标的完整 SSH 地址。</summary>
+    public string Endpoint => Current == null ? "" : $"{Current.User}@{Current.Host}:{Current.Port}";
+
+    /// <summary>当前选中的服务器。</summary>
+    public Target? Current
+    {
+        get => GetProperty(() => Current);
+        private set => SetProperty(() => Current, value);
+    }
+
+    /// <summary>工作区标题。</summary>
+    public string CurrentName => Current?.Name ?? Translate("请选择服务器", "Select a server");
+
+    /// <summary>服务启动命令预览。</summary>
+    public string StartCommand => Current is { } target ? (target with { DotnetPath = "" }).StartCommand : "";
+
+    /// <summary>监听端口及地址。</summary>
+    public string Listen => string.IsNullOrEmpty(Current?.ListenUrl) ? Translate("沿用应用设置", "Application default") : Current.ListenUrl;
+
+    /// <summary>未配置 HTTP 探测时使用 systemd 状态。</summary>
+    public string HealthText => string.IsNullOrEmpty(Current?.HealthUrl) ? Translate("systemd 运行状态", "systemd status") : Current.HealthUrl;
+
+    /// <summary>未信任目标时说明首次核验要求。</summary>
+    public string Fingerprint => string.IsNullOrEmpty(Current?.Pin) ? Translate("待测试连接并核对 SHA256", "Test SSH to verify SHA256") : Current.Pin;
+
+    /// <summary>目标的预检报告。</summary>
+    public string StatusReport => pendingPreflight != null
+        ? Translate("当前任务结束后自动预检…", "Preflight will start when the current task finishes…")
+        : Display(Current?.Report ?? "尚未检查");
+
+    /// <summary>服务作用域和启动策略。</summary>
+    public string ServiceMode => (Current?.UserService == true ? Translate("用户级", "User") : Translate("系统级", "System")) + (Current?.Enable == true ? Translate("  ·  自启", "  ·  Enabled") : Translate("  ·  手动", "  ·  Manual"))
+        + (Current?.RestartPolicy switch
+        {
+            "always" => Translate("  ·  始终重启", "  ·  Always restart"),
+            "on-failure" => Translate("  ·  异常重启", "  ·  Restart on failure"),
+            _ => Translate("  ·  不自动重启", "  ·  No automatic restart")
+        });
+
+    /// <summary>当前页签序号。</summary>
+    public int Tab
+    {
+        get => GetProperty(() => Tab);
+        private set => SetProperty(() => Tab, value);
+    }
+
+    /// <summary>显示目标详情。</summary>
+    public bool InfoVisible => Tab == 0 && HasConnection(Current);
+
+    /// <summary>显示资源页。</summary>
+    public bool MonitorVisible => Tab == 1 && Current != null;
+
+    /// <summary>显示预检页。</summary>
+    public bool ReportVisible => Tab == 2 && HasConnection(Current);
+
+    /// <summary>显示部署策略。</summary>
+    public bool PolicyVisible => Tab == 3;
+
+    /// <summary>显示版本记录。</summary>
+    public bool VersionsVisible => Tab == 4 && HasConnection(Current);
+
+    /// <summary>显示未选择提示。</summary>
+    public bool NoTarget => Tab != 3 && Current == null;
+
+    /// <summary>是否有可操作目标。</summary>
+    public bool CanAct => Current != null;
+
+    /// <summary>是否没有匹配服务器。</summary>
+    public bool Empty => resultCount == 0;
+
+    /// <summary>页码和筛选数量。</summary>
+    public string PageText => Translate($"共 {resultCount} 台    ·    {page + 1} / {Math.Max(1, (resultCount + 19) / 20)} 页", $"{resultCount} servers    ·    {page + 1} / {Math.Max(1, (resultCount + 19) / 20)}");
+
+    /// <summary>本项目预计批数。</summary>
+    public string PolicyText
+    {
+        get
+        {
+            int count = Visible().Count();
+            int batches = (count + ParallelLimit - 1) / ParallelLimit;
+            return Translate($"部署范围 {count} 台    ·    预计 {batches} 批", $"{count} targets    ·    {batches} batches");
+        }
+    }
+
+    /// <summary>是否正在实时查看。</summary>
+    public bool Watching => watching.Count > 0;
+
+    /// <summary>实时查看停止按钮文本。</summary>
+    public string WatchText => Translate($"停止实时查看 · {watching.Count}", $"Stop watching · {watching.Count}");
+
+    /// <summary>窗口标题。</summary>
+    public string Caption => "Snet.Deploy    /    " + Translate("Ubuntu 部署工具", "Ubuntu deployment");
+
+    /// <summary>客户端版本。</summary>
+    public string Version => "Snet.Deploy   v" + typeof(MainWindowModel).Assembly.GetName().Version!.ToString(3);
+
+    /// <summary>当前会话模式。</summary>
+    public string Session => preview ? Translate("离线演示", "Offline preview") : "SSH   /   SFTP   /   systemd";
+
+    /// <summary>确定可部署的项目范围。</summary>
+    IEnumerable<Target> Visible() => items.Where(t => project.Length == 0 || t.Project == project);
+
+    /// <summary>仅对列表应用搜索。</summary>
+    private IEnumerable<Target> Filter()
+    {
+        string term = Query;
+        return term.Length == 0 ? Visible() : Visible().Where(target =>
+            target.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            target.Host.Contains(term, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>语言切换后重新生成本地化文本，保留运行任务。</summary>
+    public void Relocalize()
+    {
+        // 语言变化仅重建显示内容，不能因此再次发起远端预检。
+        if (Tab == 2)
+        {
+            RefreshRows();
+            SyncPackages();
+        }
+        else
+            Refresh();
+        OnPropertyChanged(string.Empty);
+    }
+
+    /// <summary>配置变化后同步项目、分页和选择。</summary>
+    void Refresh()
+    {
+        if (!items.Any(t => t.Project == project))
+            project = "";
+        OnPropertyChanged(nameof(FirstRun));
+        OnPropertyChanged(nameof(HasServers));
+        OnPropertyChanged(nameof(Projects));
+        OnPropertyChanged(nameof(Project));
+        RefreshRows();
+        Select(Current);
+    }
+
+    /// <summary>按需生成可见行，状态变化时保留行实例。</summary>
+    void RefreshRows()
+    {
+        var filtered = Filter().ToArray();
+        resultCount = filtered.Length;
+        page = Math.Clamp(page, 0, Math.Max(0, (resultCount - 1) / 20));
+        rows = filtered.Skip(page * 20).Take(20).Select(t => new ServerRowViewModel(t, this)).ToArray();
+        OnPropertyChanged(nameof(Rows));
+        OnPropertyChanged(nameof(SelectedRow));
+        OnPropertyChanged(nameof(PageText));
+        OnPropertyChanged(nameof(PolicyText));
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(Empty));
+    }
+
+    /// <summary>切换查询结果页。</summary>
+    void ChangePage(int delta)
+    {
+        page += delta;
+        RefreshRows();
+    }
+
+    /// <summary>调整并发上限并刷新预计批数。</summary>
+    void Adjust(int delta)
+    {
+        ParallelLimit = Math.Clamp(ParallelLimit + delta, 1, 12);
+        OnPropertyChanged(nameof(PolicyText));
+        OnPropertyChanged(nameof(Summary));
+    }
+
+    /// <summary>仅更新对应行的状态绑定。</summary>
+    void UpdateRow(Target t)
+    {
+        rows.FirstOrDefault(row => ReferenceEquals(t, row.Server))?.Update();
+        OnPropertyChanged(nameof(Summary));
+    }
+
+    /// <summary>更新实时查看的独立停止入口。</summary>
+    void UpdateWatching()
+    {
+        OnPropertyChanged(nameof(Watching));
+        OnPropertyChanged(nameof(WatchText));
+    }
+
+    /// <summary>选择服务器并同步采样生命周期。</summary>
+    void Select(Target? t, int? tab = null)
+    {
+        Current = t;
+        SyncPackages();
+        OnPropertyChanged(nameof(SelectedRow));
+        ShowTab(tab ?? Tab);
+    }
+
+    /// <summary>切换详情页签并释放之前的采样任务。</summary>
+    void ShowTab(int index)
+    {
+        CancelSnapshot();
+        pendingPreflight = null;
+        CancelVersionRead();
+        monitoring?.Cancel();
+        Tab = index;
+        OnPropertyChanged(nameof(PolicyVisible));
+        NotifyDetails();
+        if (ReportVisible)
+            StartPreflight(Current!);
+        if (VersionsVisible)
+            _ = LoadVersionsAsync(Current!);
+        if (InfoVisible && Current?.Snapshot == null)
+            _ = RefreshSnapshotAsync();
+        if (MonitorVisible)
+            _ = RunGuardedAsync(() => MonitorAsync(Current!));
+    }
+
+    /// <summary>更新依赖服务器选择的绑定。</summary>
+    void NotifyDetails()
+    {
+        OnPropertyChanged(nameof(CurrentStage));
+        OnPropertyChanged(nameof(HealthText));
+        OnPropertyChanged(nameof(Fingerprint));
+        OnPropertyChanged(nameof(Endpoint));
+        OnPropertyChanged(nameof(StartCommand));
+        OnPropertyChanged(nameof(Listen));
+        OnPropertyChanged(nameof(StatusReport));
+        OnPropertyChanged(nameof(VersionText));
+        OnPropertyChanged(nameof(ServiceMode));
+        OnPropertyChanged(nameof(CurrentName));
+        NotifySnapshot();
+        NotifyConnection();
+        OnPropertyChanged(nameof(InfoVisible));
+        OnPropertyChanged(nameof(NoTarget));
+        OnPropertyChanged(nameof(CanAct));
+        OnPropertyChanged(nameof(MonitorVisible));
+        OnPropertyChanged(nameof(ReportVisible));
+        OnPropertyChanged(nameof(VersionsVisible));
+    }
+
+    /// <summary>拒绝演示模式及读取失败后的写入。</summary>
+    bool Writable()
+    {
+        if (!preview && !readOnly)
+            return true;
+        Log(Translate("当前为只读模式", "Read-only mode"));
+        return false;
+    }
+
+    /// <summary>统一处理异步命令的异常。</summary>
+    async Task RunGuardedAsync(Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (OperationCanceledException) { Log(Translate("已取消", "Cancelled"), "Warn"); }
+        catch (Exception error) { Log(error.Message, "Error"); }
+    }
+
+    /// <summary>沿用 Daq 控制台的等级标签，统一交给 Snet 消息队列合批。</summary>
+    void Log(string message, string category = "Info")
+    {
+        if (!closing)
+            _ = uiMessage.ShowAsync($"[ {category} ] {DateTime.Now:HH:mm:ss} : {message}", withTime: false);
+    }
+
+    /// <summary>响应消息队列批量刷新和清空事件。</summary>
+    Task ReceiveLogAsync(object? sender, EventInfoResult e)
+    {
+        if (!closing)
+            Output = e.Message ?? "";
+        return Task.CompletedTask;
+    }
+
+    /// <summary>关闭前等待部署和管理命令完成取消。</summary>
+    public bool CanClose()
+    {
+        if (active.Count == 0 && batch == null)
+            return true;
+        StopAll();
+        Log(Translate("正在取消任务，请稍后关闭。", "Cancelling, close again shortly."));
+        return false;
+    }
+
+    /// <summary>取消采样并释放会话资源。</summary>
+    public void Dispose()
+    {
+        closing = true;
+        uiMessage.OnInfoEventAsync -= ReceiveLogAsync;
+        uiMessage.Dispose();
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

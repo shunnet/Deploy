@@ -1,0 +1,106 @@
+namespace Snet.Deploy;
+
+/// <summary>工作台菜单和工具栏的命令绑定。</summary>
+internal sealed partial class MainWindowModel
+{
+    /// <summary>添加服务器。</summary>
+    public IRelayCommand AddCommand => addCommand ??= new RelayCommand(() => EditServer(null));
+    private IRelayCommand? addCommand;
+
+    /// <summary>启动当前项目的批次。</summary>
+    public IAsyncRelayCommand DeployAllCommand => deployAllCommand ??= new AsyncRelayCommand(() => BatchAsync(false));
+    private IAsyncRelayCommand? deployAllCommand;
+
+    /// <summary>重新部署失败项目。</summary>
+    public IAsyncRelayCommand RetryCommand => retryCommand ??= new AsyncRelayCommand(() => BatchAsync(true));
+    private IAsyncRelayCommand? retryCommand;
+
+    /// <summary>停止所有批次及任务。</summary>
+    public IRelayCommand CancelAllCommand => cancelAllCommand ??= new RelayCommand(() => StopAll());
+    private IRelayCommand? cancelAllCommand;
+
+    /// <summary>仅结束实时查看。</summary>
+    public IRelayCommand StopWatchingCommand => stopWatchingCommand ??= new RelayCommand(() => StopWatching());
+    private IRelayCommand? stopWatchingCommand;
+
+    /// <summary>编辑当前目标。</summary>
+    public IRelayCommand EditCommand => editCommand ??= new RelayCommand(() => { if (Current != null) EditServer(Current); });
+    private IRelayCommand? editCommand;
+
+    /// <summary>请求恢复上一版。</summary>
+    public IAsyncRelayCommand RollbackCommand => rollbackCommand ??= new AsyncRelayCommand(() => Current == null ? Task.CompletedTask : RollbackAsync(Current));
+    private IAsyncRelayCommand? rollbackCommand;
+
+    /// <summary>导入配置并自检。</summary>
+    public IAsyncRelayCommand ImportCommand => importCommand ??= new AsyncRelayCommand(() => ImportAsync());
+    private IAsyncRelayCommand? importCommand;
+
+    /// <summary>导出全部目标。</summary>
+    public IAsyncRelayCommand ExportCommand => exportCommand ??= new AsyncRelayCommand(() => ExportAsync());
+    private IAsyncRelayCommand? exportCommand;
+
+    /// <summary>清空界面日志。</summary>
+    public IAsyncRelayCommand ClearCommand => clearCommand ??= new AsyncRelayCommand(uiMessage.ClearAsync);
+    private IAsyncRelayCommand? clearCommand;
+
+    /// <summary>复制全部日志。</summary>
+    public IAsyncRelayCommand CopyCommand => copyCommand ??= new AsyncRelayCommand(() => RunGuardedAsync(() => dialogs.CopyAsync(Output)));
+    private IAsyncRelayCommand? copyCommand;
+
+    /// <summary>切换下一页。</summary>
+    public IRelayCommand NextCommand => nextCommand ??= new RelayCommand(() => ChangePage(1));
+    private IRelayCommand? nextCommand;
+
+    /// <summary>返回上一页。</summary>
+    public IRelayCommand PreviousCommand => previousCommand ??= new RelayCommand(() => ChangePage(-1));
+    private IRelayCommand? previousCommand;
+
+    /// <summary>调高并发限制。</summary>
+    public IRelayCommand MoreCommand => moreCommand ??= new RelayCommand(() => Adjust(1));
+    private IRelayCommand? moreCommand;
+
+    /// <summary>调低并发限制。</summary>
+    public IRelayCommand LessCommand => lessCommand ??= new RelayCommand(() => Adjust(-1));
+    private IRelayCommand? lessCommand;
+
+    /// <summary>按页签编号切换详情。</summary>
+    public IRelayCommand<string> TabCommand => tabCommand ??= new RelayCommand<string>(value => ShowTab(int.Parse(value!)));
+    private IRelayCommand<string>? tabCommand;
+
+    /// <summary>创建工作台会话，演示模式完全跳过真实服务器存储。</summary>
+    public MainWindowModel(IDesktopDialogs dialogs, StartupOptions options)
+    {
+        this.dialogs = dialogs;
+        uiMessage.OnInfoEventAsync += ReceiveLogAsync;
+        _ = uiMessage.StartAsync(intervalMs: 120, maxLength: 24000);
+        preview = options.Preview;
+        ParallelLimit = 2;
+        StopAfterFailure = true;
+        if (preview && !options.Arguments.Contains("--empty"))
+        {
+            Demo();
+            packages.Add(PackageProfile.From(items[0] with { ReleaseVersion = "1.4.2" }, "Monitor"));
+            packages.Add(PackageProfile.From(items[0] with { Entry = "Gateway.dll", Source = @"D:\Publish\Gateway.zip", Folder = "/opt/snet/gateway", Service = "snet-gateway", ListenUrl = "http://0.0.0.0:7010", ReleaseVersion = "2.1.0" }, "Gateway"));
+            packages.Add(PackageProfile.From(items[0] with { Entry = "Worker.dll", Service = "snet-worker", Folder = "/opt/snet/worker", ListenUrl = "", ReleaseVersion = "1.2.4" }, "Worker"));
+            for (int i = 0; i < items.Count; i++)
+            {
+                items[i].PackageIds = i == 0 ? [packages[0].Id, packages[1].Id] : [packages[i % 3].Id];
+                items[i] = packages[i % 3].Bind(items[i]);
+            }
+        }
+        else if (!preview)
+        {
+            try
+            {
+                var workspace = Config.LoadWorkspace();
+                items.AddRange(workspace.Servers);
+                packages = workspace.Packages;
+            }
+            catch (Exception error) { readOnly = true; Log(error.Message, "Error"); }
+        }
+        Current = items.FirstOrDefault();
+        Tab = 1;
+        Refresh();
+        Log(preview ? Translate("离线演示 · 不连接服务器", "Offline demonstration") : Translate("就绪。首次连接请核对 SSH 主机指纹。", "Ready. Verify the SSH fingerprint on first connection."));
+    }
+}

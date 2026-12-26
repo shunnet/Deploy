@@ -1,0 +1,197 @@
+namespace Snet.Deploy;
+
+/// <summary>仅为当前可见的目标复用一个采样连接。</summary>
+internal sealed partial class MainWindowModel
+{
+    CancellationTokenSource? monitoring;
+
+    /// <summary>资源卡片列表，只有硬件信息变化时才重新生成。</summary>
+    public IReadOnlyList<MetricViewModel> Metrics
+    {
+        get => GetProperty(() => Metrics) ?? [];
+        private set => SetProperty(() => Metrics, value);
+    }
+
+    /// <summary>采样时间、磁盘容量或当前连接错误。</summary>
+    public string MonitorNote
+    {
+        get => GetProperty(() => MonitorNote) ?? "";
+        private set => SetProperty(() => MonitorNote, value);
+    }
+
+    /// <summary>创建 CPU、内存、所有显卡及显存的有界曲线。</summary>
+    void CreateMetrics(Sample sample, IEnumerable<Card> devices)
+    {
+        var list = new List<MetricViewModel>
+        {
+            new("CPU",s=>s.Cpu),
+            new($"RAM  ·  {sample.Total:F1} GiB",s=>s.Ram)
+        };
+        foreach (var gpu in devices)
+        {
+            Card? Find(Sample frame) => frame.Gpus.FirstOrDefault(card => card.Name == gpu.Name);
+            list.Add(new(gpu.Name, s => Find(s)?.Load, s => Find(s) is { Temp.Length: > 0 } card ? $"{card.Temp} °C" : ""));
+            list.Add(new(gpu.Total > 0 ? $"VRAM  ·  {gpu.Total:F1} GiB" : "VRAM", s => Find(s) is { Total: > 0 } card && double.IsFinite(card.Used) ? 100 * card.Used / card.Total : null,
+                s => Find(s) is { } card && double.IsFinite(card.Used) ? $"{card.Used:F1} GiB" : ""));
+        }
+        Metrics = list;
+    }
+
+    /// <summary>只缓存当前会话的显卡身份和容量，缺测时图表保留但数值留空。</summary>
+    static bool MergeDevices(Dictionary<string, Card> devices, Sample frame)
+    {
+        bool changed = false;
+        foreach (var card in frame.Gpus)
+        {
+            if (devices.TryGetValue(card.Name, out var known) && (!(card.Total > 0) || known.Total.Equals(card.Total)))
+                continue;
+            devices[card.Name] = card;
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>区分工具缺失、查询超时、部分字段不可用和驱动错误。</summary>
+    static string GpuStatus(Sample frame, int count, bool live = true) => frame.GpuIssue switch
+    {
+        "missing" => Translate("未找到 nvidia-smi", "nvidia-smi not found"),
+        "124" when !live => Translate("GPU 查询超时", "GPU query timed out"),
+        "124" => Translate("GPU 查询超时，正在重试", "GPU timeout, retrying"),
+        "partial" => Translate("部分 GPU 指标不可用", "Partial GPU readings"),
+        "invalid" => Translate("GPU 输出格式异常", "Invalid GPU output"),
+        "empty" => Translate("未检测到 GPU", "No GPU detected"),
+        "" when frame.Gpus.Count < count => Translate("部分显卡暂无读数", "Missing GPU readings"),
+        "" when count == 0 => Translate("暂无 GPU 读数", "No GPU data"),
+        "" => "",
+        var code => Translate($"nvidia-smi 退出码 {code}", $"nvidia-smi exit {code}")
+    };
+
+    /// <summary>仅本次会话验证过且仍受信任的目标可显示详情或执行预检。</summary>
+    bool HasConnection(Target? target) => target is { SshVerified: true } &&
+        (preview || (!readOnly && target.Approved && target.Pin.Length > 0));
+
+    /// <summary>服务器信息、监控、预检和版本记录共用的连接提示。</summary>
+    public string ConnectionPrompt
+    {
+        get
+        {
+            if (Current is not { } target || Tab is not (0 or 1 or 2 or 4))
+                return "";
+            if (HasConnection(target))
+                return MonitorVisible ? samplingError : "";
+            if (!preview && (readOnly || !target.Approved))
+                return readOnly ? Translate("配置只读，请先检查本地配置文件。", "Read-only configuration. Check the local configuration file.")
+                    : Translate("请先编辑并保存服务器，确认导入配置。", "Review and save the imported server first.");
+            if (target.State == "连接中")
+                return Translate("正在连接 SSH…", "Connecting to SSH…");
+            if (target.State == "操作失败")
+                return Translate("SSH 未连接，请查看运行日志并重试。", "SSH not connected. Check the log and retry.");
+            return Tab switch
+            {
+                0 => Translate("SSH 未连接，测试连接成功后将显示服务器信息。", "Test the SSH connection to view server information."),
+                4 => Translate("SSH 未连接，测试连接成功后将自动读取版本记录。", "Test the SSH connection to load the current and previous releases automatically."),
+                2 => Translate("SSH 未连接，点击下方插头，连接成功后自动执行预检。", "Use the plug below to connect via SSH and run preflight checks."),
+                _ => Translate("请先测试连接，连接成功后将自动开始资源监控。", "Test the connection to start monitoring automatically.")
+            };
+        }
+    }
+
+    string samplingError = "";
+
+    /// <summary>只有已确认配置并且目标空闲时才允许发起连接测试。</summary>
+    public bool CanTestConnection => ConnectionPrompt.Length > 0 && Current is { } target &&
+        (preview || (!readOnly && target.Approved)) && target.State != "连接中" && !active.ContainsKey(target);
+
+    /// <summary>复用服务器行的测试连接命令，完成后由当前页签决定是否继续读取。</summary>
+    public IAsyncRelayCommand ConnectDetailsCommand => connectDetailsCommand ??= new AsyncRelayCommand(() =>
+        Current is { } target && CanTestConnection ? TestAsync(target) : Task.CompletedTask);
+
+    IAsyncRelayCommand? connectDetailsCommand;
+
+    /// <summary>同步连接提示及操作入口。</summary>
+    void NotifyConnection()
+    {
+        OnPropertyChanged(nameof(ConnectionPrompt));
+        OnPropertyChanged(nameof(CanTestConnection));
+    }
+
+    /// <summary>取消旧会话并清除画面，避免把旧数据误判为当前实时读数。</summary>
+    void ResetMonitor(string note, string prompt = "")
+    {
+        var previous = monitoring;
+        monitoring = null;
+        previous?.Cancel();
+        Metrics = [];
+        MonitorNote = note;
+        samplingError = prompt;
+        NotifyConnection();
+    }
+
+    /// <summary>仅在本次会话验证成功后连接采样通道，切换目标时取消旧任务。</summary>
+    async Task MonitorAsync(Target target)
+    {
+        if (!HasConnection(target))
+        {
+            ResetMonitor(Translate("SSH 未连接", "SSH not connected"));
+            return;
+        }
+        ResetMonitor(Translate("正在连接监控通道…", "Connecting to monitoring session…"));
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        monitoring = source;
+        using var remote = new Remote(target);
+        bool connected = false;
+        try
+        {
+            if (!preview)
+                await remote.OpenShellAsync(source.Token);
+            source.Token.ThrowIfCancellationRequested();
+            connected = true;
+            MonitorNote = Translate("SSH 已连接，正在采样…", "SSH connected. Sampling…");
+            var script = Remote.Script("monitor", "export LC_ALL=C\n");
+            var devices = new Dictionary<string, Card>(StringComparer.Ordinal);
+            foreach (var past in target.History)
+                MergeDevices(devices, past);
+            while (true)
+            {
+                if (!preview)
+                {
+                    var sample = Sample.Parse(await remote.RunAsync(script, source.Token));
+                    source.Token.ThrowIfCancellationRequested();
+                    target.History.Add(sample);
+                    if (target.History.Count > 90)
+                        target.History.RemoveAt(0);
+                }
+                var frame = target.History[^1];
+                if (MergeDevices(devices, frame) || Metrics.Count == 0)
+                    CreateMetrics(frame, devices.Values);
+                var status = GpuStatus(frame, devices.Count);
+                foreach (var metric in Metrics)
+                    metric.Update(target.History);
+                MonitorNote = $"{target.Name}    ·    {frame.At:HH:mm:ss}    /    {Translate("磁盘", "Disk")}  {frame.Disk}" +
+                    (status.Length > 0 ? "    ·    " + status : "");
+                if (preview)
+                    return;
+                await Task.Delay(2000, source.Token);
+            }
+        }
+        catch (Exception) when (source.IsCancellationRequested) { }
+        catch (Exception error) when (monitoring == source)
+        {
+            var state = !connected ? Translate("SSH 连接失败", "SSH connection failed")
+                : !remote.IsConnected ? Translate("SSH 连接已断开", "SSH disconnected")
+                : Translate("资源采样失败", "Sampling failed");
+            if (!remote.IsConnected)
+            {
+                target.SshVerified = false;
+                if (target.State == "已连接")
+                {
+                    target.State = "离线";
+                    UpdateRow(target);
+                }
+            }
+            ResetMonitor(state, Translate("请重新测试连接。", "Test the connection again."));
+            Log($"{target.Name} · {state} · {error.Message}", "Error");
+        }
+        finally { if (monitoring == source) monitoring = null; }
+    }
+}

@@ -1,0 +1,78 @@
+using Snet.Windows.Controls.property.core.DataAnnotations;
+
+namespace Snet.Deploy;
+
+/// <summary>部署包的发布来源、服务身份和监听参数。</summary>
+internal sealed class PackageSettings : BindNotify
+{
+    readonly PublishSettings publish;
+
+    /// <summary>载入发布目标，不复制 SSH 数据。</summary>
+    public PackageSettings(Target draft, PublishSettings publish)
+    {
+        this.publish = publish;
+        Name = draft.Name;
+        Service = draft.Service;
+        Folder = draft.Folder;
+    }
+
+    /// <summary>以占位账户验证包，部署时由实际服务器提供账户。</summary>
+    public Target Apply(Target source) => source with
+    {
+        Name = Name, Folder = Folder, Service = Service, Host = "localhost", Project = "Package"
+    };
+
+    /// <summary>需要在本地验证的项目或已发布 ZIP 路径。</summary>
+    [Description("项目或 ZIP"), DisplayName("Project or ZIP")]
+    [InputFilePath("csproj", ".NET / ZIP|*.csproj;*.zip")]
+    public string Source
+    {
+        get => publish.Source;
+        set
+        {
+            publish.Source = value;
+            OnPropertyChanged(nameof(Source));
+        }
+    }
+
+    /// <summary>部署包名称。</summary>
+    [Description("部署包名称"), DisplayName("Package name")]
+    public string Name
+    {
+        get => GetProperty(() => Name) ?? "";
+        set => SetProperty(() => Name, value ?? "");
+    }
+
+    /// <summary>Ubuntu 目录。</summary>
+    [Description("Ubuntu 目录"), DisplayName("Ubuntu directory")]
+    public string Folder
+    {
+        get => GetProperty(() => Folder) ?? "";
+        set => SetProperty(() => Folder, value ?? "");
+    }
+
+    /// <summary>服务名。</summary>
+    [Description("服务名"), DisplayName("Service name")]
+    public string Service
+    {
+        get => GetProperty(() => Service) ?? "";
+        set => SetProperty(() => Service, value ?? "");
+    }
+
+    /// <summary>启动 IP。</summary>
+    [Description("启动 IP"), DisplayName("Listen IP")]
+    public string StartIp
+    {
+        get => GetProperty(() => StartIp) ?? "";
+        set => SetProperty(() => StartIp, value ?? "");
+    }
+
+    /// <summary>启动端口。</summary>
+    [Description("启动端口"), DisplayName("Listen port")]
+    public string StartPort
+    {
+        get => GetProperty(() => StartPort) ?? "";
+        set => SetProperty(() => StartPort, value ?? "");
+    }
+
+}

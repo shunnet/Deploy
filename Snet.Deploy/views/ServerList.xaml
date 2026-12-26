@@ -1,0 +1,366 @@
+<UserControl
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:snet="https://snet.cn"
+    xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:Snet.Deploy"
+    x:Class="Snet.Deploy.ServerList">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/resources/Workbench.xaml"/>
+    </UserControl.Resources>
+    <GroupBox Style="{StaticResource WorkspaceGroup}">
+        <GroupBox.Header>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" SharedSizeGroup="WorkspaceHeader"/>
+                </Grid.RowDefinitions>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <md:PackIcon Kind="ServerNetwork" Margin="0,0,10,0"/>
+                        <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '服务器列表', 'Servers'}"/>
+                    </StackPanel>
+                    <Border
+                        Grid.Column="1"
+                        CornerRadius="5"
+                        Margin="16,1,12,1" MinHeight="32" VerticalAlignment="Center"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="32"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <md:PackIcon Kind="Magnify" HorizontalAlignment="Center" Opacity=".7"/>
+                            <snet:TextBlockEx
+                                Grid.Column="1"
+                                Text="{local:Text '搜索名称 / IP', 'Search / IP'}"
+                                IsHitTestVisible="False">
+                                <snet:TextBlockEx.Style>
+                                    <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Query}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </snet:TextBlockEx.Style>
+                            </snet:TextBlockEx>
+                            <snet:TextBoxEx
+                                Grid.Column="1"
+                                x:Name="Search"
+                                BorderThickness="0"
+                                Padding="0"
+                                VerticalContentAlignment="Center"
+                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                CaretBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                Background="Transparent"
+                                Text="{Binding Query,UpdateSourceTrigger=PropertyChanged}"/>
+                        </Grid>
+                    </Border>
+                    <ui:Button x:Name="AddServer" Grid.Column="2"
+                        Style="{StaticResource ActionButton}"
+                        ToolTip="{local:Text '添加服务器', 'Add server'}"
+                        Command="{Binding AddCommand}">
+                        <md:PackIcon Kind="Plus"/>
+                    </ui:Button>
+                </Grid>
+            </Grid>
+        </GroupBox.Header>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="40"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="42"/>
+            </Grid.RowDefinitions>
+            <Grid Margin="20,0,16,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="105"/>
+                    <ColumnDefinition Width="152"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left">
+                    <md:PackIcon Kind="Server" Margin="0,0,6,0" Width="15" Height="15"/>
+                    <snet:TextBlockEx
+                        Text="{local:Text '服务器 / SSH', 'Server / SSH'}"
+                        FontWeight="SemiBold"
+                        FontSize="13"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Left">
+                    <md:PackIcon Kind="Pulse" Margin="0,0,6,0" Width="15" Height="15"/>
+                    <snet:TextBlockEx Text="{local:Text '状态', 'Status'}" FontWeight="SemiBold" FontSize="13"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center">
+                    <md:PackIcon Kind="CogOutline" Margin="0,0,6,0" Width="15" Height="15"/>
+                    <snet:TextBlockEx Text="{local:Text '操作', 'Actions'}" FontWeight="SemiBold" FontSize="13"/>
+                </StackPanel>
+            </Grid>
+            <ui:ListView
+                Grid.Row="1"
+                Margin="5,0"
+                x:Name="Servers"
+                Style="{StaticResource FlatList}"
+                ItemsSource="{Binding Rows}"
+                SelectedItem="{Binding SelectedRow,Mode=TwoWay}">
+                <ui:ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid MinHeight="42">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="105"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="5,0,0,0">
+                                <snet:TextBlockEx Style="{StaticResource PrimaryText}"
+                                    Text="{Binding Server.Name}"
+                                    FontWeight="SemiBold"
+                                    FontSize="15"
+                                    TextTrimming="CharacterEllipsis"/>
+                                <snet:TextBlockEx
+                                    Style="{StaticResource Muted}"
+                                    Margin="0,5,0,0"
+                                    Text="{Binding Connection}"
+                                    TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Grid Grid.Column="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Ellipse Height="7" Width="7" HorizontalAlignment="Left">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter
+                                                Property="Fill"
+                                                Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Failure}" Value="True">
+                                                    <Setter
+                                                        Property="Fill"
+                                                        Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Success}" Value="True">
+                                                    <Setter
+                                                        Property="Fill"
+                                                        Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <snet:TextBlockEx Style="{StaticResource PrimaryText}"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Text="{Binding Status}"
+                                    ToolTip="{Binding Status}"
+                                    TextTrimming="CharacterEllipsis"
+                                    FontSize="13"/>
+                            </Grid>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <ui:Button
+                                    Style="{StaticResource ActionButton}"
+                                    ToolTip="{local:Text '部署', 'Deploy'}"
+                                    Command="{Binding DeployCommand}">
+                                    <md:PackIcon Kind="PlayOutline"/>
+                                </ui:Button>
+                                <ui:Button
+                                    Style="{StaticResource ActionButton}"
+                                    ToolTip="{local:Text '取消任务', 'Cancel task'}"
+                                    Command="{Binding CancelCommand}">
+                                    <md:PackIcon Kind="Stop"/>
+                                </ui:Button>
+                                <ui:Button
+                                    Style="{StaticResource ActionButton}"
+                                    ToolTip="{local:Text '测试连接', 'Test SSH'}"
+                                    Command="{Binding TestCommand}">
+                                    <md:PackIcon Kind="Connection"/>
+                                </ui:Button>
+                                <Grid>
+                                    <ui:Flyout IsOpen="{Binding MenuOpen,Mode=TwoWay}">
+                                        <ui:ListView
+                                            Style="{StaticResource FlatList}"
+                                            MaxHeight="470"
+                                            ItemsSource="{Binding Actions}">
+                                            <ui:ListView.ItemTemplate>
+                                                <DataTemplate>
+                                                    <ui:Button
+                                                        Style="{StaticResource ActionButton}"
+                                                        Command="{Binding Command}"
+                                                        HorizontalContentAlignment="Left"
+                                                        HorizontalAlignment="Stretch"
+                                                        Margin="0,-6">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <md:PackIcon Margin="0,0,12,0">
+                                                                <md:PackIcon.Style>
+                                                                    <Style
+                                                                        TargetType="md:PackIcon"
+                                                                        BasedOn="{StaticResource {x:Type md:PackIcon}}">
+                                                                        <Setter
+                                                                            Property="Kind"
+                                                                            Value="InformationOutline"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="pencil">
+                                                                                <Setter
+                                                                                    Property="Kind"
+                                                                                    Value="PencilOutline"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="fingerprint">
+                                                                                <Setter
+                                                                                    Property="Kind"
+                                                                                    Value="Fingerprint"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="copy">
+                                                                                <Setter
+                                                                                    Property="Kind"
+                                                                                    Value="ContentCopy"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="clipboard-check">
+                                                                                <Setter
+                                                                                    Property="Kind"
+                                                                                    Value="ClipboardCheckOutline"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="play">
+                                                                                <Setter
+                                                                                    Property="Kind"
+                                                                                    Value="PlayOutline"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="square">
+                                                                                <Setter Property="Kind" Value="Stop"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="rotate-cw">
+                                                                                <Setter Property="Kind" Value="Restart"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="file-cog">
+                                                                                <Setter
+                                                                                    Property="Kind"
+                                                                                    Value="CogOutline"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="refresh-cw">
+                                                                                <Setter Property="Kind" Value="Refresh"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="toggle-right">
+                                                                                <Setter
+                                                                                    Property="Kind"
+                                                                                    Value="ToggleSwitch"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="toggle-left">
+                                                                                <Setter
+                                                                                    Property="Kind"
+                                                                                    Value="ToggleSwitchOff"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="activity">
+                                                                                <Setter Property="Kind" Value="Pulse"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="square-terminal">
+                                                                                <Setter Property="Kind" Value="Console"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="logs">
+                                                                                <Setter
+                                                                                    Property="Kind"
+                                                                                    Value="TextBoxOutline"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="undo-2">
+                                                                                <Setter Property="Kind" Value="Undo"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger
+                                                                                Binding="{Binding Glyph}"
+                                                                                Value="trash-2">
+                                                                                <Setter
+                                                                                    Property="Kind"
+                                                                                    Value="DeleteOutline"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </md:PackIcon.Style>
+                                                            </md:PackIcon>
+                                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Title}"/>
+                                                        </StackPanel>
+                                                    </ui:Button>
+                                                </DataTemplate>
+                                            </ui:ListView.ItemTemplate>
+                                        </ui:ListView>
+                                    </ui:Flyout>
+                                    <ui:Button
+                                        Style="{StaticResource ActionButton}"
+                                        ToolTip="{local:Text '更多操作', 'More actions'}"
+                                        Command="{Binding MenuCommand}">
+                                        <md:PackIcon Kind="DotsHorizontal"/>
+                                    </ui:Button>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ui:ListView.ItemTemplate>
+            </ui:ListView>
+            <DockPanel
+                HorizontalAlignment="Center"
+                Grid.Row="1"
+                Visibility="{Binding Empty,Converter={StaticResource Visible}}">
+                <md:PackIcon Kind="ServerOff" Width="17" Height="17" Margin="0,0,8,0"/>
+                <snet:TextBlockEx
+                Style="{StaticResource Muted}"
+                Text="{local:Text '暂无匹配服务器，点击搜索框右侧的 + 添加', 'No matches. Use + next to search to add a server.'}"/>
+            </DockPanel>
+            <Grid Grid.Row="2" Margin="16,0,8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <DockPanel>
+                    <md:PackIcon Kind="FileDocumentOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding PageText}"/>
+                </DockPanel>
+                <ui:Button
+                    Style="{StaticResource ActionButton}"
+                    ToolTip="{local:Text '上一页', 'Previous'}"
+                    Command="{Binding PreviousCommand}"
+                    Grid.Column="1">
+                    <md:PackIcon Kind="ChevronLeft"/>
+                </ui:Button>
+                <ui:Button
+                    Style="{StaticResource ActionButton}"
+                    ToolTip="{local:Text '下一页', 'Next'}"
+                    Command="{Binding NextCommand}"
+                    Grid.Column="2">
+                    <md:PackIcon Kind="ChevronRight"/>
+                </ui:Button>
+            </Grid>
+        </Grid>
+    </GroupBox>
+</UserControl>

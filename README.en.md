@@ -1,0 +1,122 @@
+<h1 align="center">🚀 Snet.Deploy</h1>
+
+<p align="center">
+  <img width="120" height="120" src="https://api.snet.cn/pic/nuget.png" alt="Snet Logo"/>
+</p>
+
+<p align="center"><b>Open source · Free · Deploy .NET services from Windows to Ubuntu</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/.NET-11.0-blue?logo=dotnet" alt=".NET 11"/>
+  <img src="https://img.shields.io/badge/WPF-Windows%20x64-success?logo=windows" alt="Windows x64"/>
+  <img src="https://img.shields.io/badge/Ubuntu-x64%20%2F%20ARM64-orange?logo=ubuntu" alt="Ubuntu x64 / ARM64"/>
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"/>
+  <img src="https://img.shields.io/github/stars/shunnet/Deploy?style=social" alt="GitHub stars"/>
+</p>
+
+<p align="center">
+  <a href="https://github.com/shunnet/Deploy/releases"><b>📥 Releases</b></a> ·
+  <a href="https://snet.cn">Snet.cn</a> ·
+  <a href="https://github.com/shunnet/Deploy">GitHub</a> ·
+  <a href="RELEASING.md">Release process</a> · <a href="LICENSE">MIT</a>
+</p>
+
+<p align="center">📖 <a href="README.md">简体中文</a> | English</p>
+
+## ✨ About Snet.Deploy
+
+**Snet.Deploy** is a Windows desktop tool for teams that build .NET applications on Windows and run them as systemd services on Ubuntu. Start with a local project or a published ZIP. The default target is .NET 11.
+
+### Why we built it
+
+Imagine updating a monitoring service on ten Ubuntu hosts. Three also run a gateway. Each host has its own production settings. Halfway through the rollout, one service fails to start. Which hosts already have the update? Can you retry just the failed host without overwriting its settings?
+
+Snet.Deploy separates **what to run** from **where to run it**. Define the monitoring service and gateway once, then assign both packages to the three hosts that need them. When only the monitoring service changes, update its shared package definition once. Before deploying, review the assignments because the play button on a server runs **all packages assigned to it**.
+
+## 🚀 Common deployment problems and solutions
+
+| What can go wrong | How Snet.Deploy helps |
+| --- | --- |
+| You copy the wrong build or repeat the same publish steps on every host. | Choose a trusted `.csproj` or ZIP. The tool builds local projects for the target architecture, transfers the package over SFTP and extracts it on Ubuntu. |
+| SSH works, but a missing runtime or conflicting service blocks deployment. | Connect and open [Preflight](images/wpf-preflight-en.png) to check every assigned package. Installing missing dependencies requires confirmation. |
+| A copied service file points to the wrong directory or port. | Set the listening address, environment and restart policy per package. Preview the [systemd unit](images/wpf-unit-en.png) before deployment. The tool detects the remote dotnet path. |
+| An update overwrites settings specific to a site. | By default, the new release keeps the host’s existing `appsettings.Production.json`. |
+| A bad build reaches every host before anyone notices. | Set the [batch size](images/wpf-policy-en.png), stop later batches on failure and retry failed targets. Add an HTTP health check to verify the application responds. |
+| After an update, it is unclear which version is running or why startup failed. | Open [Versions](images/wpf-history-en.png) to see the current and previous releases. Inspect service logs and restore the previous release if available. Rollback does not revert business data. |
+
+## 🖥️ Workspace
+
+![Windows WPF light theme with simulated data](images/wpf-en.png)
+
+[Windows WpfMUI desktop](images/wpf.png) · [Startup settings](images/wpf-editor-en.png)
+
+## 📦 Installation and requirements
+
+Extract the self-contained Windows x64 ZIP and start `Snet.Deploy.exe`. Ubuntu is the remote target. Local project publishing requires a compatible .NET SDK.
+
+On Windows, use the globe and palette in the WpfMUI title bar. Editors and import checks use workspace windows. Confirmation prompts use Snet MessageBox. Press Escape to cancel. File pickers use the operating system UI.
+
+[Server editor](images/wpf-server-en.png) · [Publish settings](images/wpf-address-en.png) · [Batch rollout](images/wpf-policy-en.png) · [Import checks](images/wpf-import-en.png) · [Confirmation](images/wpf-confirm-en.png)
+
+Both preferences persist in normal mode. Remote output and system exceptions retain their original language. Offline preview uses simulated targets and does not connect or load your server list.
+
+```bash
+dotnet run --project Snet.Deploy -- --preview
+```
+
+## 🛠️ First deployment
+
+Use **+** next to server search to open the server editor directly. Select existing packages or use **+** inside the editor to create a package. Saving a new package selects it and keeps your SSH draft. Cancelling the server editor leaves saved packages in the catalog.
+
+1. Use **+** in Packages and pick a trusted `.csproj` or a ZIP. Local builds execute `dotnet publish` for the selected framework and linux-x64 or linux-arm64. A ZIP must contain the entry DLL and matching `.runtimeconfig.json` at its root.
+2. Configure the package name, listen IP, port and restart policy. Set a dedicated destination such as `/opt/snet/monitor`, a service name without the suffix and startup policy. Optionally specify a loopback HTTP health endpoint.
+3. Select **+** next to server search or at the upper left and assign one or more packages. Set a project, server name, SSH endpoint and non-root account. Choose a password or private key. Windows DPAPI protects saved passwords and passphrases for the current account. Only the private key path is stored. Clearing and saving removes current credentials. The previous backup may retain encrypted data.
+4. Test SSH using the cable icon. Compare the SHA256 fingerprint with a value supplied by the administrator. If it changes, investigate before resetting trust from the menu.
+5. Opening **Preflight** or switching servers on that tab automatically checks all assigned packages. Review the source, SSH, architecture, runtime, directory and service conflicts. Select the row's play icon to deploy. Start with a test host.
+6. Review the selected project and target list before bulk deployment. Search only helps locate rows. The default batch size is two and a failed batch stops later batches. You can stop work or retry failed deployments.
+
+Selecting a server highlights all assigned packages. Click a linked package for service controls, logs and rollback. The row deploy action prepares all packages first and installs them sequentially. Failure stops subsequent packages on that host and keeps successful services. Shared edits apply on the next deployment. Unlink before deleting. Legacy targets migrate to individual packages.
+
+### Ubuntu requirements
+
+- SSH, SFTP, Bash, Python 3, systemd, flock, standard Linux utilities and a matching .NET runtime. Web applications need the ASP.NET Core runtime. HTTP checks use the Python standard library. Connection tests, preflight and deployment detect architecture and dotnet. Installation requires confirmation. Python, flock and curl use APT. Missing .NET triggers the official script from https://dot.net/v1/dotnet-install.sh with the package channel, by default `sudo ./dotnet-install.sh --version latest --install-dir /usr/share/dotnet --channel 11.0`. Import checks never install packages.
+- Optional user services run under systemctl --user with a writable directory under the deploy account. Startup depends on the user session and linger settings. The tool does not change linger.
+- System services require permission to install units and manage services. The sudo password is sent via SSH standard input. If blank, the client uses the SSH login password, never a private key passphrase. Passwordless authorization remains supported. Preflight checks restart permission. Other operations remain subject to server policy. No sudoers changes are made.
+- A ZIP is staged under `/tmp` and extracted into `releases/<id>`. The service uses `current`, with `previous` pointing to the prior release. Unmanaged nonempty directories and unrelated units are rejected.
+- Upgrades retain `appsettings.Production.json`. Keep persistent data, uploads and databases outside release directories and back them up independently. Distinct versions are retained.
+- Failed startup or health checks trigger a recovery attempt. **Releases** displays current and previous targets and can restore a compatible previous entry. Rollback does not restore business data. Verify remote state after cancellation or connection loss.
+
+## Startup and versions
+
+The editor detects the entry DLL and .NET version from the project or ZIP. Use manual settings for ambiguous sources. Paste NAME=value or Environment="NAME=value" lines in the environment field. [Advanced systemd editor](images/wpf-unit-en.png) supports whole-unit copy and paste for supported directives. User, deployment paths, dotnet and target follow server settings.
+
+Restart on failure is enabled by default. Also restart on success selects always. Turn both off to disable restarts. Keep production config carries appsettings.Production.json forward by default. Disable it to use only the new package.
+
+The editor builds ExecStart from the detected dotnet executable, entry DLL and arguments. Shell syntax and quoting are unsupported. New packages have editable NO_PROXY and ASPNETCORE_URLS defaults. Use + to fill missing examples on existing servers. Separate multiple URLs with semicolons. Set ASPNETCORE_URLS to e.g. `http://127.0.0.1:7000` or leave blank for application defaults. The configured URL does not guarantee that the application listens there. Health checks use a separate loopback URL. Arguments and NAME=value environment lines are saved, exported and written to the unit. Never include secrets. Restart defaults to on-failure with a five-second delay.
+
+The version field overrides the application version in the entry .deps.json. A matching current version is replaced after verification, preserving the previous distinct release. Unidentified packages use a unique release ID.
+
+## Monitoring and configuration
+
+The list renders 20 targets per page. Status changes update individual rows, log messages are batched and large transfers report progress and average speed.
+
+[Server details](images/wpf-snapshot-en.png), Resources, Preflight and [Versions](images/wpf-history-en.png) require a verified SSH connection. Versions loads the current and previous releases automatically on connection, tab entry or a change of server or package. A successful test collects one in-memory hardware and resource snapshot. System and resource readings appear below SSH. Use Refresh to the left of Edit in the header to update them. The plug on Preflight continues with checks after authentication. When [disconnected](images/wpf-disconnected-en.png), use the plug button to test SSH. A saved fingerprint alone does not start monitoring. After a successful test, preflight or deployment in this session, the active view authenticates a dedicated SSH connection, samples approximately every two seconds and retains 90 points. Charts scale to the available sample history and panel size. CPU, RAM, root disk, GPU and VRAM are displayed. Charts are shown for each NVIDIA device. GPU data requires `nvidia-smi`. If a query times out, known GPUs remain visible with gaps until readings resume. Switching servers or tabs cancels the previous sampler.
+
+Export writes packages, assignments and all projects to JSON without passwords, private key paths or trusted fingerprints. Protect the remaining addresses, usernames and paths. Confirm the source before import. Checks include conflicts, local paths and SSH reachability. Known endpoints with matching accounts can reuse local credentials for remote checks. New endpoints only return a fingerprint. Conflicts are skipped and offline targets can be selected manually. Review paths, edit and save imported targets, then verify SSH trust before deploying.
+
+Use a writable application folder. The `config` directory beside the executable contains `servers.json` (servers, packages and links), `servers.json.bak` (previous save), theme and language settings. When upgrading to another folder, copy your current `config` before launching. If both files are absent, the app validates and copies the legacy user configuration without deleting it. Credentials remain bound to the Windows account. Keep this directory private.
+
+Row menus provide service control, startup policy, status and journal views. Stop all live status and journal viewers from the log header or use a row’s stop icon for that viewer. This leaves the service running.
+
+## Build and verify
+
+```bash
+dotnet restore Snet.Deploy.slnx
+dotnet build Snet.Deploy.slnx -c Release --no-restore -warnaserror
+dotnet run --project tests -c Release --no-build
+dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.5.20/win-x64
+```
+
+Run `bash tests/rollout.sh` on Ubuntu for an isolated release switch and recovery test. It substitutes sudo, systemctl and dotnet. Validate real service management on an authorized staging server before production.
+
+Built with WPF, WpfMUI, MaterialDesignInXAML, WPF-UI, Snet.Core and SSH.NET. Uses InjectionWpf, BindNotify and PropertyControl. [Directory.Build.props](Directory.Build.props) controls the product version.

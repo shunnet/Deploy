@@ -60,7 +60,14 @@ jobs:
         run: |
           $root = Join-Path $env:RUNNER_TEMP 'dotnet-x86'
           Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile "$env:RUNNER_TEMP/install.ps1"
+          # The desktop ZIP only contains Microsoft.WindowsDesktop.App. Install the host and core runtime first.
+          & "$env:RUNNER_TEMP/install.ps1" -Runtime dotnet -Architecture x86 -Channel 11.0 -InstallDir $root -NoPath
           & "$env:RUNNER_TEMP/install.ps1" -Runtime windowsdesktop -Architecture x86 -Channel 11.0 -InstallDir $root -NoPath
+          $runtimes = & "$root/dotnet.exe" --list-runtimes
+          $runtimes
+          foreach ($framework in 'Microsoft.NETCore.App', 'Microsoft.WindowsDesktop.App') {
+            if (!($runtimes -like "$framework 11.*")) { throw "Missing x86 runtime: $framework" }
+          }
           "DOTNET_ROOT_X86=$root" >> $env:GITHUB_ENV
       - run: dotnet restore Snet.Deploy
       - name: Publish, archive and test the extracted WPF client

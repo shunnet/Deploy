@@ -34,9 +34,10 @@ foreach ($file in 'coreclr.dll','hostfxr.dll','PresentationFramework.dll') {
 }
 $arguments = @('--preview','--smoke')
 if (!$standalone) { $arguments += '--en','--light' }
-$process = Start-Process $exe -WorkingDirectory $work -ArgumentList $arguments -WindowStyle Hidden -PassThru
+$process = Start-Process $exe -Environment @{ DOTNET_DISABLE_GUI_ERRORS = '1' } -WorkingDirectory $work -ArgumentList $arguments -WindowStyle Hidden -PassThru
 if (!$process.WaitForExit(180000)) {
     $process.Kill($true)
+    Get-ChildItem "$work/*.png" -Name
     throw "WPF checks timed out for $base"
 }
 if ($process.ExitCode -ne 0 -or !(Test-Path "$work/win.png")) {

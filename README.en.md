@@ -54,7 +54,7 @@ Snet.Deploy separates **what to run** from **where to run it**. Define the monit
 
 ### 📥 Choose a Windows package
 
-> 📌 These downloads contain **v0.5.20**. The editor, log and rollback improvements below are available in **0.6.0** on the main branch.
+> 📌 These downloads contain **v0.5.20**. The interface, editor, log and rollback improvements below are available in **0.6.1** on the main branch.
 
 | Package | When to use it | Windows x64 | Windows x86 |
 | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ Row menus provide service control, startup policy, status and journal views. Sto
 dotnet restore Snet.Deploy.slnx
 dotnet build Snet.Deploy.slnx -c Release --no-restore -warnaserror
 dotnet run --project tests -c Release --no-build
-dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.0/win-x64
+dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.1/win-x64
 ```
 
 Run `bash tests/rollout.sh` on Ubuntu for an isolated release switch and recovery test. It substitutes sudo, systemctl and dotnet. Validate real service management on an authorized staging server before production.

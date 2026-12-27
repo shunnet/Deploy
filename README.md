@@ -56,7 +56,7 @@ Snet.Deploy 的初衷是让**第一次部署时确认过的配置，下次更新
 
 ### 📥 选择 Windows 安装包
 
-> 📌 安装包为已发布的 **v0.5.20**。下文的编辑器、日志和回滚改进包含在主分支 **0.6.0** 源码中。
+> 📌 安装包为已发布的 **v0.5.20**。下文的界面、编辑器、日志和回滚改进包含在主分支 **0.6.1** 源码中。
 
 | 部署方式 | 适用场景 | Windows x64 | Windows x86 |
 | --- | --- | --- | --- |
@@ -147,7 +147,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 dotnet restore Snet.Deploy.slnx
 dotnet build Snet.Deploy.slnx -c Release --no-restore -warnaserror
 dotnet run --project tests -c Release --no-build
-dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.0/win-x64
+dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.1/win-x64
 ```
 
 Ubuntu 下可运行 `bash tests/rollout.sh` 检查隔离目录中的版本切换和失败恢复。它使用模拟的 sudo、systemctl 和 dotnet，不能替代真实服务验收。界面截图来自离线演示模式。

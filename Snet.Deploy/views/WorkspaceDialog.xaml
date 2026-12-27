@@ -26,12 +26,8 @@
                 <local:ServerEditor Margin="6,6,6,0"/>
             </DataTemplate>
             <DataTemplate DataType="{x:Type local:ImportViewModel}">
-                <ui:Card Style="{StaticResource Surface}">
+                <ui:Card Style="{StaticResource Surface}" Margin="6,6,6,0">
                     <Grid Margin="12">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="48"/>
-                        </Grid.RowDefinitions>
                         <ui:ListView x:Name="ReviewRows" Style="{StaticResource FlatList}" ItemsSource="{Binding Rows}">
                             <ui:ListView.ItemTemplate>
                                 <DataTemplate>
@@ -40,26 +36,26 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <StackPanel>
+                                        <StackPanel Margin="0,0,12,0">
                                             <DockPanel>
-                                                <md:PackIcon Kind="{Binding Icon}" Width="17" Height="17" Margin="0,0,8,0"/>
-                                                <snet:TextBlockEx
-                                                Style="{StaticResource Heading}"
-                                                Text="{Binding Server.Name}"/>
+                                                <md:PackIcon Kind="{Binding Icon}" Margin="0,0,8,0"/>
+                                                <snet:TextBlockEx Style="{StaticResource Heading}" Text="{Binding Server.Name}"
+                                                                  TextTrimming="CharacterEllipsis" ToolTip="{Binding Server.Name}"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,4">
+                                                <md:PackIcon Kind="{Binding DetailIcon}" Margin="0,0,8,0"/>
+                                                <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Detail}"
+                                                                  TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
                                             </DockPanel>
                                             <DockPanel>
-                                                <md:PackIcon Kind="{Binding DetailIcon}" Width="17" Height="17" Margin="0,0,8,0"/>
-                                                <snet:TextBlockEx
-                                                Style="{StaticResource Muted}"
-                                                Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
-                                            </DockPanel>
-                                            <DockPanel>
-                                                <md:PackIcon Kind="ClipboardCheckOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                                                <md:PackIcon Kind="ClipboardCheckOutline" VerticalAlignment="Top" Margin="0,0,8,0"/>
                                                 <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Report}" TextWrapping="Wrap"/>
                                             </DockPanel>
                                         </StackPanel>
                                         <ui:ToggleSwitch
                                             Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="{Binding Server.Name}"
                                             IsEnabled="{Binding Allowed}"
                                             IsChecked="{Binding Selected,Mode=TwoWay}"/>
                                     </Grid>
@@ -79,12 +75,6 @@
                                 </Style>
                             </snet:TextBlockEx.Style>
                         </snet:TextBlockEx>
-                        <DockPanel Grid.Row="1" VerticalAlignment="Center">
-                            <md:PackIcon Kind="InformationOutline" Width="17" Height="17" Margin="0,0,8,0"/>
-                            <snet:TextBlockEx
-                                Text="{local:Text '冲突项禁止导入。离线记录可手动勾选，导入后须编辑确认。', 'Conflicting entries are blocked. Select offline entries manually and review them after import.'}"
-                                VerticalAlignment="Center" TextWrapping="Wrap"/>
-                        </DockPanel>
                     </Grid>
                 </ui:Card>
             </DataTemplate>
@@ -111,11 +101,18 @@
                         </DockPanel>
                     </DataTemplate>
                     <DataTemplate DataType="{x:Type local:ServerEditorViewModel}">
-                        <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                            Text="{local:Text 'SSH 和 sudo 凭据由当前 Windows 账户加密保存。', 'SSH and sudo credentials are encrypted for this Windows account.'}"/>
+                        <DockPanel>
+                            <md:PackIcon Kind="ShieldLockOutline" Margin="0,0,8,0"/>
+                            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                Text="{local:Text 'SSH 和 sudo 凭据由当前 Windows 账户加密保存。', 'SSH and sudo credentials are encrypted for this Windows account.'}"/>
+                        </DockPanel>
                     </DataTemplate>
                     <DataTemplate DataType="{x:Type local:ImportViewModel}">
-                        <Grid/>
+                        <DockPanel>
+                            <md:PackIcon Kind="InformationOutline" Margin="0,0,8,0"/>
+                            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                Text="{local:Text '冲突项禁止导入。离线记录可手动勾选，导入后须编辑确认。', 'Conflicting entries are blocked. Select offline entries manually and review them after import.'}"/>
+                        </DockPanel>
                     </DataTemplate>
                 </ContentPresenter.Resources>
             </ContentPresenter>

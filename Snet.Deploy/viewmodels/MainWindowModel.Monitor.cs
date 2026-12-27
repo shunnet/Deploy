@@ -37,7 +37,8 @@ internal sealed partial class MainWindowModel
         var source = monitoring;
         monitoring = null;
         source?.Cancel();
-        MonitorNote = Translate("已暂停采样", "Monitoring paused") + $"  ·  {target.Name}  {target.History.LastOrDefault()?.At:HH:mm:ss}";
+        MonitorNote = Translate("已暂停采样", "Monitoring paused") +
+            (target.History.LastOrDefault() is { } last ? $"  ·  {last.At:HH:mm:ss}" : "");
     });
 
     /// <summary>资源卡片列表，只有硬件信息变化时才重新生成。</summary>
@@ -219,8 +220,8 @@ internal sealed partial class MainWindowModel
                 var status = GpuStatus(frame, devices.Count);
                 foreach (var metric in Metrics)
                     metric.Update(target.History);
-                MonitorNote = $"{target.Name}    ·    {frame.At:HH:mm:ss}    /    {Translate("磁盘", "Disk")}  {frame.Disk}" +
-                    (status.Length > 0 ? "    ·    " + status : "");
+                MonitorNote = $"{frame.At:HH:mm:ss}  ·  {Translate("磁盘", "Disk")} {frame.Disk}" +
+                    (status.Length > 0 ? "  ·  " + status : "");
                 if (preview)
                     return;
             } while (await timer.WaitForNextTickAsync(source.Token));

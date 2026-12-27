@@ -114,6 +114,33 @@ internal static class EditorChecks
         Require(!editor.IsDetecting, "Source detection timed out");
     }
 
+    /// <summary>核对每个实际渲染的排序方向，以及所有版本号的右边缘。</summary>
+    /// <param name="view">服务器编辑器。</param>
+    /// <param name="editor">提供部署次序及排序命令的编辑副本。</param>
+    /// <param name="directions">各行预期显示的方向，U 表示上移，D 表示下移。</param>
+    static void CheckOrderButtons(ServerEditor view, ServerEditorViewModel editor, params string[] directions)
+    {
+        view.UpdateLayout();
+        Require(view.Packages.Items.Count == directions.Length, "Unexpected package count");
+        double? versionEdge = null;
+        for (int i = 0; i < directions.Length; i++)
+        {
+            var row = (FrameworkElement)view.Packages.ItemContainerGenerator.ContainerFromIndex(i);
+            PreviewChecks.CheckPackageRow(row);
+            var controls = PreviewChecks.Descendants(row).OfType<FrameworkElement>().ToArray();
+            var choice = (PackageChoice)row.DataContext;
+            Require(controls.OfType<Ui.ToggleSwitch>().Single().IsChecked == choice.Selected, "Package toggle out of sync");
+            var version = controls.Single(item => item.Name == "PackageVersion");
+            double edge = version.TranslatePoint(new Point(version.ActualWidth, 0), view).X;
+            versionEdge ??= edge;
+            Require(Math.Abs(versionEdge.Value - edge) < 1, "Package versions are not aligned");
+            var buttons = controls.OfType<Ui.Button>().Where(button => button.IsVisible).ToArray();
+            string actual = string.Concat(buttons.Select(button => button.Command == editor.MoveUpCommand ? "U" :
+                button.Command == editor.MoveDownCommand ? "D" : "?"));
+            Require(actual == directions[i], $"Order buttons on row {i}: expected '{directions[i]}', got '{actual}'");
+        }
+    }
+
     /// <summary>验证真实搜索框、密钥控件和部署次序，同时模拟异步写入以验证关窗保护。</summary>
     /// <param name="owner">离线预览窗口。</param>
     /// <param name="profiles">按目录顺序排列的演示包。</param>
@@ -133,16 +160,32 @@ internal static class EditorChecks
             var view = PreviewChecks.Descendants(dialog).OfType<ServerEditor>().Single();
             Require(!editor.TestCommand.CanExecute(null), "SSH must be unavailable in preview");
             Require(editor.Choices[0].Package.Id == profiles[1].Id, "Restore per-host package order");
+            CheckOrderButtons(view, editor, "D", "U", "");
+            editor.Choices[1].Selected = false;
+            // 等待开关过渡完成，截图中的滑块位置应与勾选数一致。
+            await Task.Delay(350);
+            CheckOrderButtons(view, editor, "", "", "");
+            PreviewChecks.Capture(dialog, "server-single.png");
+            editor.Choices[1].Selected = true;
+            editor.Choices[2].Selected = true;
+            await Task.Delay(350);
+            CheckOrderButtons(view, editor, "D", "UD", "U");
+            PreviewChecks.Capture(dialog, "server-order.png");
+            editor.Choices[2].Selected = false;
             editor.MoveDownCommand.Execute(editor.Choices[0]);
+            await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+            CheckOrderButtons(view, editor, "D", "U", "");
             Require(editor.Choices[0].Package.Id == profiles[0].Id, "Reorder packages");
             view.PackageSearch.Focus();
             view.PackageSearch.SelectedText = profiles[1].Settings.Service;
             await Dispatcher.Yield(DispatcherPriority.ContextIdle);
             Require(view.Packages.Items.Count == 1 && editor.Search == profiles[1].Settings.Service, "Live filtering before focus changes");
+            CheckOrderButtons(view, editor, "");
             foreach (bool useKey in new[] { true, false })
             {
                 editor.Connection.UsePrivateKey = useKey;
                 await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+                PreviewChecks.CheckFieldIcons(view.ConnectionPanel, useKey ? 9 : 8);
                 Require(PreviewChecks.Descendants(view.ConnectionPanel).OfType<FilePicker>().Any(input => input.IsVisible) == useKey,
                     "Private key picker visibility");
             }

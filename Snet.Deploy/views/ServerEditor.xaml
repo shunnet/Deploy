@@ -10,9 +10,12 @@
         <ResourceDictionary Source="/resources/Workbench.xaml"/>
     </UserControl.Resources>
     <Grid>
+        <Grid.Resources>
+            <Style TargetType="Label" BasedOn="{StaticResource PropertyLabel}"/>
+        </Grid.Resources>
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
-        <DockPanel Grid.Row="1" Margin="6,8,4,0">
+        <DockPanel Grid.Row="1" Margin="8,8,6,0">
             <ui:Button DockPanel.Dock="Right" Command="{Binding TestCommand}" ToolTip="{local:Text '测试 SSH 连接','Test SSH connection'}">
                 <ui:Button.Style>
                     <Style TargetType="ui:Button" BasedOn="{StaticResource ActionButton}">
@@ -29,6 +32,7 @@
                        Visibility="{Binding IsTesting,Converter={StaticResource Visible}}" ToolTip="{local:Text '取消连接测试','Cancel SSH test'}">
                 <md:PackIcon Kind="StopCircleOutline"/>
             </ui:Button>
+            <md:PackIcon Kind="Fingerprint" Style="{StaticResource FieldIcon}"/>
             <snet:TextBlockEx TextWrapping="Wrap">
                 <snet:TextBlockEx.Style>
                     <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
@@ -44,10 +48,14 @@
         </DockPanel>
         <snet:PropertyControl x:Name="ConnectionPanel" IsEnabled="{Binding CanEdit}"
             SectionTitle="{local:Text '服务器与 SSH', 'Server and SSH'}" BasicsData="{Binding Connection,Mode=OneWay}"/>
-        <snet:TextBlockEx Grid.Row="1" Grid.Column="2" Style="{StaticResource Muted}" Margin="8,8,8,0" TextWrapping="Wrap"
-            Text="{local:Text '按勾选项的列表顺序部署。清空搜索后可用箭头调整顺序。','Selected packages deploy in list order. Clear search to reorder.'}"/>
+        <DockPanel Grid.Row="1" Grid.Column="2" Margin="8,8,8,0">
+            <md:PackIcon Kind="SortVariant" Style="{StaticResource FieldIcon}"/>
+            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                Text="{local:Text '按列表顺序部署。勾选多个包并清空搜索后，可用箭头排序。','Deploy in list order. Select multiple packages and clear search to reorder.'}"/>
+        </DockPanel>
         <!-- 与 Snet PropertyControl 的 31 DIP 分组标题对齐，保留右侧添加按钮。 -->
-        <GroupBox Grid.Column="2" IsEnabled="{Binding CanEdit}" Margin="0,1,0,0" Style="{StaticResource WorkspaceGroup}" md:GroupBoxAssist.HeaderPadding="5,0">
+        <GroupBox Grid.Column="2" IsEnabled="{Binding CanEdit}" Margin="0,1,0,0" Style="{StaticResource WorkspaceGroup}"
+                  md:GroupBoxAssist.HeaderPadding="5,0" md:ElevationAssist.Elevation="Dp1">
             <GroupBox.Header>
                 <DockPanel x:Name="PackagesHeader" Height="31">
                     <ui:Button DockPanel.Dock="Right" Height="{Binding Height, ElementName=PackagesHeader}" Style="{StaticResource ActionButton}"
@@ -55,12 +63,13 @@
                         <md:PackIcon Kind="Plus"/>
                     </ui:Button>
                     <snet:TextBlockEx DockPanel.Dock="Right" Text="{Binding SelectionText}" Style="{StaticResource Muted}" Margin="0,0,10,0"/>
+                    <md:PackIcon DockPanel.Dock="Right" Kind="CheckboxMultipleMarkedOutline" Style="{StaticResource FieldIcon}"/>
                     <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,5,0"/>
                     <snet:TextBlockEx VerticalAlignment="Center" Text="{local:Text '选择部署包', 'Packages'}"/>
                 </DockPanel>
             </GroupBox.Header>
-            <DockPanel Margin="4">
-                <Border DockPanel.Dock="Top" Margin="10,8,10,4" CornerRadius="5" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Margin="8,8,8,4" CornerRadius="5" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
                     <DockPanel Height="32">
                         <md:PackIcon Kind="Magnify" Margin="8,0" Opacity=".7"/>
                         <ui:Button DockPanel.Dock="Right" Height="30" Style="{StaticResource ActionButton}" Command="{Binding ClearSearchCommand}"
@@ -88,10 +97,9 @@
                         </Grid>
                     </DockPanel>
                 </Border>
-                <snet:TextBlockEx DockPanel.Dock="Top" Margin="10,8" TextWrapping="Wrap"
-                    Text="{local:Text '暂无部署包。点击右上角 + 新建，保存后将自动勾选。','No packages yet. Use + above to create and select one.'}">
-                    <snet:TextBlockEx.Style>
-                        <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
+                <DockPanel DockPanel.Dock="Top" Margin="10,8">
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel">
                             <Setter Property="Visibility" Value="Collapsed"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Choices.Count}" Value="0">
@@ -99,11 +107,13 @@
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </snet:TextBlockEx.Style>
-                </snet:TextBlockEx>
-                <snet:TextBlockEx DockPanel.Dock="Top" Margin="10,8" Text="{local:Text '没有匹配的部署包', 'No matching packages'}">
-                    <snet:TextBlockEx.Style>
-                        <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
+                    </DockPanel.Style>
+                    <md:PackIcon Kind="PackageVariantClosed" Style="{StaticResource FieldIcon}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{local:Text '暂无部署包。点击右上角 + 新建，保存后将自动勾选。','No packages yet. Use + above to create and select one.'}"/>
+                </DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="10,8">
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel">
                             <Setter Property="Visibility" Value="Collapsed"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Items.Count,ElementName=Packages}" Value="0">
@@ -114,53 +124,84 @@
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </snet:TextBlockEx.Style>
-                </snet:TextBlockEx>
-                <ui:ListView x:Name="Packages" Style="{StaticResource FlatList}" ItemsSource="{Binding FilteredChoices}">
+                    </DockPanel.Style>
+                    <md:PackIcon Kind="Magnify" Style="{StaticResource FieldIcon}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{local:Text '没有匹配的部署包', 'No matching packages'}"/>
+                </DockPanel>
+                <ui:ListView x:Name="Packages" Style="{StaticResource PackageList}" Margin="4,0,4,4" ItemsSource="{Binding FilteredChoices}">
+                    <ui:ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource PackageRow}">
+                            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Selected}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:ListView.ItemContainerStyle>
                     <ui:ListView.ItemTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="6" Padding="12,10">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Selected}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <DockPanel>
-                                    <ui:ToggleSwitch DockPanel.Dock="Right" Margin="8,0,0,0" ToolTip="{Binding Package.Name}" AutomationProperties.Name="{Binding Package.Name}"
-                                        IsChecked="{Binding Selected,Mode=TwoWay}" VerticalAlignment="Center"/>
-                                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="{Binding Selected,Converter={StaticResource Visible}}">
-                                        <ui:Button Style="{StaticResource ActionButton}" Height="27" Padding="5,2"
-                                                   Command="{Binding DataContext.MoveUpCommand,RelativeSource={RelativeSource AncestorType={x:Type local:ServerEditor}}}"
-                                                   CommandParameter="{Binding}" ToolTip="{local:Text '提前部署','Move earlier'}">
-                                            <md:PackIcon Kind="ChevronUp"/>
-                                        </ui:Button>
-                                        <ui:Button Style="{StaticResource ActionButton}" Height="27" Padding="5,2"
-                                                   Command="{Binding DataContext.MoveDownCommand,RelativeSource={RelativeSource AncestorType={x:Type local:ServerEditor}}}"
-                                                   CommandParameter="{Binding}" ToolTip="{local:Text '推后部署','Move later'}">
-                                            <md:PackIcon Kind="ChevronDown"/>
-                                        </ui:Button>
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <DockPanel>
-                                            <snet:TextBlockEx DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="{Binding Version}" ToolTip="{Binding Version}" Margin="8,0,0,0" MaxWidth="90" TextTrimming="CharacterEllipsis"/>
-                                            <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,8,0"/>
-                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Package.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Name}"/>
-                                        </DockPanel>
-                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Package.Settings.Entry}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Settings.Entry}" Margin="0,6,0,0"/>
+                            <DockPanel>
+                                <ui:ToggleSwitch DockPanel.Dock="Right" Margin="8,0,0,0" ToolTip="{Binding Package.Name}" AutomationProperties.Name="{Binding Package.Name}"
+                                    IsChecked="{Binding Selected,Mode=TwoWay}" VerticalAlignment="Center"/>
+                                <!-- 固定排序列宽度，避免勾选或移动时版本号和开关左右跳动。 -->
+                                <StackPanel DockPanel.Dock="Right" Width="32" VerticalAlignment="Center" Margin="6,0,0,0">
+                                    <StackPanel.Resources>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource PackageAction}">
+                                            <Setter Property="Height" Value="26"/>
+                                            <Setter Property="Padding" Value="5,2"/>
+                                            <Setter Property="Margin" Value="2,1"/>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Resources>
+                                    <ui:Button
+                                               Command="{Binding DataContext.MoveUpCommand,RelativeSource={RelativeSource AncestorType={x:Type local:ServerEditor}}}"
+                                               CommandParameter="{Binding}" ToolTip="{local:Text '提前部署','Move earlier'}">
+                                        <md:PackIcon Kind="ChevronUp"/>
+                                    </ui:Button>
+                                    <ui:Button
+                                               Command="{Binding DataContext.MoveDownCommand,RelativeSource={RelativeSource AncestorType={x:Type local:ServerEditor}}}"
+                                               CommandParameter="{Binding}" ToolTip="{local:Text '推后部署','Move later'}">
+                                        <md:PackIcon Kind="ChevronDown"/>
+                                    </ui:Button>
+                                </StackPanel>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                            <md:PackIcon Kind="TagOutline" Style="{StaticResource FieldIcon}"/>
+                                            <snet:TextBlockEx x:Name="PackageVersion" Style="{StaticResource Muted}" Text="{Binding Version}" ToolTip="{Binding Version}" MaxWidth="90" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,8,0"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Package.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Name}"/>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,4,0,0">
+                                        <md:PackIcon Kind="FileCodeOutline" Style="{StaticResource FieldIcon}" Margin="1,0,9,0"/>
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Package.Settings.Entry}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Settings.Entry}"/>
+                                    </DockPanel>
+                                    <DockPanel>
+                                        <DockPanel.Style>
+                                            <Style TargetType="DockPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Package.Settings.ListenUrl}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DockPanel.Style>
+                                        <md:PackIcon Kind="Web" Style="{StaticResource FieldIcon}" Margin="1,0,9,0"/>
                                         <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Package.Settings.ListenUrl}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Settings.ListenUrl}"/>
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
+                                    </DockPanel>
+                                </StackPanel>
+                            </DockPanel>
                         </DataTemplate>
                     </ui:ListView.ItemTemplate>
                 </ui:ListView>
             </DockPanel>
         </GroupBox>
-        <snet:TextBlockEx Grid.Row="2" Grid.ColumnSpan="3" Text="{Binding Error}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap"/>
+        <snet:TextBlockEx Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource EditorError}" Text="{Binding Error}"/>
     </Grid>
 </UserControl>

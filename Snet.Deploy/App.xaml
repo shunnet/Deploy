@@ -8,6 +8,33 @@
                 <ResourceDictionary
                     Source="pack://application:,,,/Snet.Windows.Core;component/themes/DarkTheme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+            <!-- 覆盖列表、编辑器及独立弹窗中模板生成的原生滚动条，保留各自的滚动行为。 -->
+            <Style TargetType="ScrollViewer" BasedOn="{StaticResource UiScrollViewer}"/>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource UiScrollBar}"/>
+            <Style TargetType="ToolTip">
+                <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="Padding" Value="10,6"/>
+                <Setter Property="MaxWidth" Value="480"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToolTip">
+                            <ControlTemplate.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                </Style>
+                            </ControlTemplate.Resources>
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter/>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

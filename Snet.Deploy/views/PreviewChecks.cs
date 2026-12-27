@@ -27,15 +27,31 @@ internal static class PreviewChecks
     /// <summary>保存实际呈现的窗口内容。</summary>
     /// <param name="window">已完成布局的视图。</param>
     /// <param name="path">截图文件路径。</param>
-    static void Capture(FrameworkElement window, string path)
+    internal static void Capture(FrameworkElement window, string path)
     {
         window.UpdateLayout();
+        CheckScrollBars(window);
         var bitmap = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(window);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var stream = File.Create(path);
         encoder.Save(stream);
+    }
+
+    /// <summary>检查实际可滚动区域的横纵滑块，防止退回系统宽轨道或丢失拖动手柄。</summary>
+    /// <param name="root">工作台、弹窗或菜单的可视根节点。</param>
+    static void CheckScrollBars(FrameworkElement root)
+    {
+        foreach (var bar in Descendants(root).OfType<System.Windows.Controls.Primitives.ScrollBar>())
+        {
+            if (!bar.IsVisible || bar.Maximum <= bar.Minimum || bar.ActualWidth < 1 || bar.ActualHeight < 1)
+                continue;
+            bool vertical = bar.Orientation == System.Windows.Controls.Orientation.Vertical;
+            double thickness = vertical ? bar.ActualWidth : bar.ActualHeight;
+            if (thickness > 15 || bar.Style == null || !Descendants(bar).OfType<System.Windows.Controls.Primitives.Thumb>().Any())
+                throw new InvalidOperationException($"Unexpected {bar.Orientation} scrollbar in {bar.TemplatedParent?.GetType().Name}: {thickness}");
+        }
     }
 
 
@@ -63,7 +79,7 @@ internal static class PreviewChecks
                     list.ItemContainerGenerator.ContainerFromIndex(0) is not FrameworkElement { IsVisible: true, ActualHeight: > 0 })
                     throw new InvalidOperationException("Import review must show a disabled row for the invalid demo server");
             }
-            if (dialog.DataContext is PackageEditorViewModel or ServerEditorViewModel)
+            if (dialog.DataContext is PackageEditorViewModel or ServerEditorViewModel or ImportViewModel)
             {
                 var note = dialog.FooterNote;
                 var save = dialog.Accept;
@@ -75,6 +91,7 @@ internal static class PreviewChecks
             if (dialog.DataContext is ServerEditorViewModel)
             {
                 var view = Descendants(dialog).OfType<ServerEditor>().Single();
+                CheckFieldIcons(view.ConnectionPanel, 8);
                 var title = Descendants(view.ConnectionPanel).OfType<FrameworkElement>().Single(item => item.Name == "SectionHeader" && item.IsVisible);
                 var left = (FrameworkElement)VisualTreeHelper.GetParent(title);
                 var right = view.PackagesHeader;
@@ -84,6 +101,19 @@ internal static class PreviewChecks
             }
             CheckSelectionColors(dialog);
             Capture(dialog, file);
+            if (file is "add-package.png" or "add-server.png" or "import.png")
+            {
+                dialog.Width = dialog.MinWidth;
+                dialog.Height = dialog.MinHeight;
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+                dialog.UpdateLayout();
+                if (!dialog.Accept.IsVisible || dialog.FooterNote.ActualWidth < 100 ||
+                    dialog.FooterNote.TranslatePoint(new Point(dialog.FooterNote.ActualWidth, 0), dialog.CancelButton).X > 0)
+                    throw new InvalidOperationException("Narrow dialog footer overlap: " + file);
+                if (dialog.DataContext is PackageEditorViewModel)
+                    CheckPackageEdges(dialog);
+                Capture(dialog, Path.GetFileNameWithoutExtension(file) + "-small.png");
+            }
         }
         finally { dialog.Close(); }
     }
@@ -98,8 +128,29 @@ internal static class PreviewChecks
         var group = new[] { view.EntryGroup, view.EnvironmentGroup, view.HealthGroup }.Single(item => item.IsVisible);
         if (view.SettingsGroup.Style != view.UnitGroup.Style || !view.SectionTabs.IsVisible)
             throw new InvalidOperationException("Package group header");
+        var buttons = view.SectionTabs.Children.OfType<Ui.Button>().ToArray();
+        var settings = view.SettingsGroup;
+        double headerHeight = view.SettingsBody.TranslatePoint(new Point(), settings).Y - view.SettingsBody.Margin.Top;
+        double previous = 0;
+        foreach (var button in buttons)
+        {
+            var origin = button.TranslatePoint(new Point(), settings);
+            if (Math.Abs(origin.X - previous - 6) > 1 || Math.Abs(origin.Y - 6) > 1 ||
+                Math.Abs(headerHeight - origin.Y - button.ActualHeight - 6) > 1)
+                throw new InvalidOperationException($"Package tab spacing: {origin.X - previous}, {origin.Y}, {headerHeight - origin.Y - button.ActualHeight}");
+            previous = origin.X + button.ActualWidth;
+        }
+        if (buttons.Length != 3 || Math.Abs(settings.ActualWidth - previous - 6) > 1 ||
+            Math.Abs(view.SettingsBody.TranslatePoint(new Point(), view.UnitBody).Y) > 1)
+            throw new InvalidOperationException("Package tabs or panel alignment");
+        if (view.ConnectionPanel.IsVisible)
+            CheckFieldIcons(view.ConnectionPanel, 6);
+        if (view.EntryHint.IsVisible && dialog.ActualHeight >= 610 &&
+            view.EntryHint.TranslatePoint(new Point(0, view.EntryHint.ActualHeight), settings).Y > settings.ActualHeight + 1)
+            throw new InvalidOperationException("Entry hint clipped");
         if (view.PublishPanel.IsVisible)
         {
+            CheckFieldIcons(view.PublishPanel, 5);
             var startup = Descendants(view.PublishPanel).OfType<System.Windows.Controls.GroupBox>().Single(item => item.IsVisible);
             var title = Descendants(startup).OfType<FrameworkElement>().Single(item => item.Name == "SectionHeader");
             var content = (FrameworkElement)VisualTreeHelper.GetParent(title);
@@ -114,6 +165,23 @@ internal static class PreviewChecks
         double bottom = view.SettingsGroup.TranslatePoint(new Point(0, view.SettingsGroup.ActualHeight), view.UnitGroup).Y - view.UnitGroup.ActualHeight;
         if (Math.Abs(top) > 1 || Math.Abs(bottom) > 1)
             throw new InvalidOperationException($"{group.Name} edge offsets {top}, {bottom}");
+    }
+
+    /// <summary>检查 Snet 属性面板中每个可见字段都有独立且匹配的图标。</summary>
+    /// <param name="panel">正在显示的属性面板。</param>
+    /// <param name="minimum">当前编辑模式至少需要呈现的属性数量。</param>
+    internal static void CheckFieldIcons(FrameworkElement panel, int minimum)
+    {
+        var labels = Descendants(panel).OfType<System.Windows.Controls.Label>().Where(label => label.IsVisible &&
+            System.Windows.Data.BindingOperations.GetBinding(label, System.Windows.Controls.ContentControl.ContentProperty)?.Source is PropertyItem).ToArray();
+        if (labels.Length < minimum)
+            throw new InvalidOperationException($"Only {labels.Length} field labels, expected at least {minimum}");
+        foreach (var label in labels)
+        {
+            var glyph = Descendants(label).OfType<MaterialDesignThemes.Wpf.PackIcon>().Single();
+            if (!glyph.IsVisible || glyph.ActualWidth <= 0 || glyph.Kind == MaterialDesignThemes.Wpf.PackIconKind.Tune)
+                throw new InvalidOperationException($"Missing field icon: {label.Content}");
+        }
     }
 
     /// <summary>通过 Snet 实际消息框按钮验证确认与取消两条分支，不调用远端操作。</summary>
@@ -202,6 +270,14 @@ internal static class PreviewChecks
             .Select(grid => grid.ActualHeight).ToArray();
         if (details.IsVisible && (headers.Length != 4 || headers.Min() <= 0 || headers.Max() - headers.Min() > 0.5))
             throw new InvalidOperationException("Workspace header heights: " + string.Join(", ", headers));
+        if (details.IsVisible)
+        {
+            var bar = workbench.NavigationBar;
+            var first = Descendants(bar).OfType<Ui.Button>().First();
+            var origin = first.TranslatePoint(new Point(), bar);
+            if (Math.Abs(origin.X - 6) > 1 || Math.Abs(origin.Y - 6) > 1)
+                throw new InvalidOperationException($"Workspace tab spacing: {origin}");
+        }
         if (workbench.DataContext is MainWindowModel { HasServers: true } model &&
             (!details.IsVisible || details.Style != workbench.FindResource("WorkspaceGroup") ||
              details.Header is not FrameworkElement header ||
@@ -270,6 +346,13 @@ internal static class PreviewChecks
             var small = Descendants(window).OfType<MetricChart>().Where(chart => chart.IsVisible).ToArray();
             if (small.Length != 2 || small.Any(chart => chart.ActualHeight <= 74 || chart.ActualWidth < 100))
                 throw new InvalidOperationException("Resized CPU layout");
+            model.TabCommand.Execute("3");
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+            var rollout = Descendants(window).OfType<Workbench>().Single().RolloutPanel;
+            if (!rollout.IsVisible || rollout.ViewportHeight <= 0 || (rollout.ExtentHeight > rollout.ViewportHeight + 1 &&
+                rollout.ComputedVerticalScrollBarVisibility != Visibility.Visible))
+                throw new InvalidOperationException("Small rollout panel clips its contents");
+            Capture(window, "policy-small.png");
         }
         finally
         {
@@ -291,8 +374,14 @@ internal static class PreviewChecks
         {
             if (element is MaterialDesignThemes.Wpf.PackIcon icon && icon.IsEnabled)
             {
-                var expected = icon.DataContext is PackageChoice { Selected: true } && icon.Kind == MaterialDesignThemes.Wpf.PackIconKind.CheckCircleOutline
-                    ? (SolidColorBrush)root.FindResource("SystemFillColorSuccessBrush") : primary;
+                var expected = icon.Kind switch
+                {
+                    MaterialDesignThemes.Wpf.PackIconKind.CheckCircleOutline when icon.DataContext is PackageChoice { Selected: true } or ServerRowViewModel { Success: true }
+                        => (SolidColorBrush)root.FindResource("SystemFillColorSuccessBrush"),
+                    MaterialDesignThemes.Wpf.PackIconKind.AlertCircleOutline when icon.DataContext is ServerRowViewModel { Failure: true }
+                        => (SolidColorBrush)root.FindResource("SystemFillColorCriticalBrush"),
+                    _ => primary
+                };
                 var source = DependencyPropertyHelper.GetValueSource(icon, System.Windows.Controls.Control.ForegroundProperty);
                 if (source.BaseValueSource == BaseValueSource.Inherited || (icon.Foreground as SolidColorBrush)?.Color != expected.Color)
                     throw new InvalidOperationException($"Icon {icon.Kind}: {source.BaseValueSource} {icon.Foreground}, expected {expected}");
@@ -329,6 +418,25 @@ internal static class PreviewChecks
         }
     }
 
+    /// <summary>校验部署包行的四边内距以及独立按钮命中区域，避免行内再画一层背景。</summary>
+    /// <param name="row">工作台或服务器编辑器中已完成布局的部署包行。</param>
+    internal static void CheckPackageRow(FrameworkElement row)
+    {
+        var surface = Descendants(row).OfType<System.Windows.Controls.Border>().Single(item => item.Name == "RowSurface");
+        var content = surface.Child;
+        var bounds = content.TransformToAncestor(surface).TransformBounds(new Rect(content.RenderSize));
+        double[] padding = [bounds.Left, bounds.Top, surface.ActualWidth - bounds.Right, surface.ActualHeight - bounds.Bottom];
+        if (padding.Min() <= 0 || padding.Max() - padding.Min() > 1 || row.Margin != new Thickness(4))
+            throw new InvalidOperationException("Uneven package row spacing: " + string.Join(", ", padding));
+        foreach (var button in Descendants(row).OfType<Ui.Button>().Where(item => item.IsVisible && item.IsEnabled))
+        {
+            var center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2), row);
+            if (row.InputHitTest(center) is not DependencyObject hit || (hit != button && !button.IsAncestorOf(hit)) ||
+                VisualTreeHelper.GetChild(button, 0) is not System.Windows.Controls.Grid { Background: SolidColorBrush { Color.A: 0 } })
+                throw new InvalidOperationException($"Nested background or blocked package action: {button.ToolTip}");
+        }
+    }
+
     /// <summary>在选中并聚焦部署包后核对列表文字，防止按钮状态覆盖主题前景色。</summary>
     /// <param name="window">演示窗口。</param>
     /// <param name="model">当前演示包的绑定源。</param>
@@ -340,6 +448,11 @@ internal static class PreviewChecks
         var button = Descendants(list).OfType<Ui.Button>().First(item => item.Command == model.ActivatePackageCommand);
         button.Focus();
         await Task.Delay(180);
+        var row = (FrameworkElement)list.ItemContainerGenerator.ContainerFromIndex(0);
+        CheckPackageRow(row);
+        if (!Descendants(row).OfType<Ui.Button>().Select(item => item.Command).ToHashSet()
+                .SetEquals([model.ActivatePackageCommand, model.EditPackageCommand, model.RemovePackageCommand]))
+            throw new InvalidOperationException("Package commands must remain independent");
         var title = Descendants(button).OfType<TextBlockEx>().Single(text => text.Text == model.PackageRows[0].Package.Name);
         var expected = (SolidColorBrush)window.FindResource("TextFillColorPrimaryBrush");
         // 模拟按钮交互时前景色改变，名称仍应从主题取色。
@@ -391,6 +504,7 @@ internal static class PreviewChecks
             await Task.Delay(400);
             VerifyTheme(window);
             Capture(window, "win.png");
+            var monitorPanel = Descendants(window).OfType<Workbench>().Single().MonitorPanel;
             if (model.PackageRows.Count > 0)
             {
                 model.TabCommand.Execute("4");
@@ -404,7 +518,7 @@ internal static class PreviewChecks
                     model.PackageRows.Count(row => row.IsActive) != 1 || !model.PackageRows[0].IsActive)
                     throw new InvalidOperationException("Repeated activation detached current host");
                 model.ToggleMonitorCommand.Execute(null);
-                if (!model.MonitorPaused || model.Tab != 1 || model.Metrics.Count != 4)
+                if (!model.MonitorPaused || !monitorPanel.IsVisible || model.Tab != 1 || model.Metrics.Count != 4)
                     throw new InvalidOperationException("Pause lost monitoring data");
                 model.ToggleMonitorCommand.Execute(null);
                 if (model.MonitorPaused || model.Tab != 1 || model.Metrics.Count != 4)
@@ -444,11 +558,18 @@ internal static class PreviewChecks
             // 离线节点也保留了演示历史，未连接时禁止呈现旧数据。
             model.SelectedRow = model.Rows[^1];
             await Task.Delay(150);
-            if (model.Current!.History.Count == 0 || model.Metrics.Count != 0 || !model.CanTestConnection ||
+            if (monitorPanel.IsVisible || model.Current!.History.Count == 0 || model.Metrics.Count != 0 || !model.CanTestConnection ||
                 string.IsNullOrWhiteSpace(model.ConnectionPrompt) || !Descendants(window).OfType<Ui.Button>().Any(item =>
                     item.IsVisible && item.Command == model.ConnectDetailsCommand))
                 throw new InvalidOperationException("Disconnected monitor must not display previous readings");
             Capture(window, "disconnected.png");
+            model.Current.State = "操作失败";
+            model.TabCommand.Execute("1");
+            window.UpdateLayout();
+            if (monitorPanel.IsVisible || !model.CanTestConnection || model.ConnectionPrompt.Length == 0)
+                throw new InvalidOperationException("Failed SSH test must leave only the centered retry prompt");
+            Capture(window, "monitor-retry.png");
+            model.Current.State = "离线";
             foreach (var tab in new[] { "0", "2", "4" })
             {
                 model.TabCommand.Execute(tab);
@@ -478,7 +599,8 @@ internal static class PreviewChecks
             }
             model.Current.SshVerified = true;
             model.TabCommand.Execute("1");
-            if (model.VersionText.Length != 0 || model.Metrics.Count != 4 || model.ConnectionPrompt.Length != 0 || model.CanTestConnection)
+            window.UpdateLayout();
+            if (!monitorPanel.IsVisible || model.VersionText.Length != 0 || model.Metrics.Count != 4 || model.ConnectionPrompt.Length != 0 || model.CanTestConnection)
                 throw new InvalidOperationException("Connected monitor did not restore metrics");
             model.Current.SshVerified = false;
             model.SelectedRow = model.Rows[0];
@@ -513,6 +635,7 @@ internal static class PreviewChecks
                 !Descendants((FrameworkElement)popup.Content).OfType<TextBlockEx>().Any(label => label.Text.Contains(model.Current!.Unit)))
                 throw new InvalidOperationException("Menu");
             CheckSelectionColors((FrameworkElement)popup.Content);
+            Capture((FrameworkElement)popup.Content, "service-menu.png");
             if (!Descendants((FrameworkElement)popup.Content).OfType<Ui.ListView>().Any(list => list.Items.Count > 10))
                 throw new InvalidOperationException("Menu commands");
             model.Current!.Report = "pending";

@@ -1,3 +1,5 @@
+using MaterialDesignThemes.Wpf;
+
 namespace Snet.Deploy;
 
 /// <summary>服务器列表行，操作菜单仅在打开时构建。</summary>
@@ -61,6 +63,19 @@ internal sealed class ServerRowViewModel : BindNotify
 
     /// <summary>本地化状态。</summary>
     public string Status => Display(DeploymentFailed ? "部署失败" : Server.State);
+
+    /// <summary>使用原始操作状态选择图标，保留历史部署失败的优先级。</summary>
+    public PackIconKind StatusIcon => Server.State switch
+    {
+        _ when Failure => PackIconKind.AlertCircleOutline,
+        _ when Success => PackIconKind.CheckCircleOutline,
+        "部署中" => PackIconKind.CloudUploadOutline,
+        "连接中" => PackIconKind.LanConnect,
+        "预检中" => PackIconKind.ClipboardCheckOutline,
+        "回滚中" => PackIconKind.Undo,
+        _ when Busy => PackIconKind.ProgressClock,
+        _ => PackIconKind.ClockOutline
+    };
 
     /// <summary>显示最新诊断状态及保留的部署错误。</summary>
     public string StatusDetail => string.Join("\n", new[] { Display(Server.State), Server.LastDeploymentError }.Where(text => text.Length > 0));

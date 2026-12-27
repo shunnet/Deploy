@@ -54,12 +54,12 @@ Snet.Deploy separates **what to run** from **where to run it**. Define the monit
 
 ### 📥 Choose a Windows package
 
-> 📌 These downloads contain **v0.5.20**. The interface, editor, log and rollback improvements below are available in **0.6.1** on the main branch.
+> 📌 [**v0.6.1 release notes**](https://github.com/shunnet/Deploy/releases/tag/v0.6.1) · [SHA256SUMS](https://github.com/shunnet/Deploy/releases/download/v0.6.1/SHA256SUMS)
 
 | Package | When to use it | Windows x64 | Windows x86 |
 | --- | --- | --- | --- |
-| 📦 Self-contained | Includes the desktop runtime. Recommended if unsure. | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.5.20/Snet.Deploy-v0.5.20-win-x64-self-contained.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.5.20/Snet.Deploy-v0.5.20-win-x86-self-contained.zip) |
-| 🧩 Framework-dependent | Smaller download. Requires the matching .NET 11 Desktop Runtime. | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.5.20/Snet.Deploy-v0.5.20-win-x64.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.5.20/Snet.Deploy-v0.5.20-win-x86.zip) |
+| 📦 Self-contained | Includes the desktop runtime. Recommended if unsure. | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64-self-contained.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86-self-contained.zip) |
+| 🧩 Framework-dependent | Smaller download. Requires the matching .NET 11 Desktop Runtime. | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86.zip) |
 
 Choose the architecture of your Windows client. Ubuntu targets are detected separately. Extract the entire ZIP and run `Snet.Deploy.exe`. Publishing a local project still requires a compatible .NET SDK.
 

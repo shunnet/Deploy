@@ -56,12 +56,12 @@ Snet.Deploy 的初衷是让**第一次部署时确认过的配置，下次更新
 
 ### 📥 选择 Windows 安装包
 
-> 📌 安装包为已发布的 **v0.5.20**。下文的界面、编辑器、日志和回滚改进包含在主分支 **0.6.1** 源码中。
+> 📌 [**v0.6.1 发布说明**](https://github.com/shunnet/Deploy/releases/tag/v0.6.1) · [SHA256SUMS 校验文件](https://github.com/shunnet/Deploy/releases/download/v0.6.1/SHA256SUMS)
 
 | 部署方式 | 适用场景 | Windows x64 | Windows x86 |
 | --- | --- | --- | --- |
-| 📦 独立版 | 自带桌面运行时。不确定本机环境时推荐此版。 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.5.20/Snet.Deploy-v0.5.20-win-x64-self-contained.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.5.20/Snet.Deploy-v0.5.20-win-x86-self-contained.zip) |
-| 🧩 依赖框架版 | 体积较小，需预装同架构的 .NET 11 桌面运行时。 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.5.20/Snet.Deploy-v0.5.20-win-x64.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.5.20/Snet.Deploy-v0.5.20-win-x86.zip) |
+| 📦 独立版 | 自带桌面运行时。不确定本机环境时推荐此版。 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64-self-contained.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86-self-contained.zip) |
+| 🧩 依赖框架版 | 体积较小，需预装同架构的 .NET 11 桌面运行时。 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86.zip) |
 
 按运行客户端的 Windows 电脑选择架构，Ubuntu 目标架构由工具另行检测。完整解压 ZIP 后运行 `Snet.Deploy.exe`。
 

@@ -11,62 +11,56 @@
         <ResourceDictionary Source="/resources/Workbench.xaml"/>
     </UserControl.Resources>
     <Border Background="{DynamicResource WindowBackgroundBrush}">
-    <Grid Margin="12,0" Grid.IsSharedSizeScope="True">
+    <!-- 外层和各卡片各留 5，窗口四边与相邻卡片之间均为 10 DIP。 -->
+    <Grid Margin="5" Grid.IsSharedSizeScope="True">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="1.43*"/>
-            <ColumnDefinition Width="*" MinWidth="454"/>
+            <!-- 为服务器图标及两行说明保留位置，避免窄窗口挤掉 SSH 端口。 -->
+            <ColumnDefinition Width="*" MinWidth="484"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="64"/>
+            <RowDefinition Height="56"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="32"/>
+            <RowDefinition Height="40"/>
         </Grid.RowDefinitions>
-        <Grid Grid.ColumnSpan="2" Margin="5,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="198"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal">
-                <ui:Button
-                    Style="{StaticResource ActionButton}"
-                    ToolTip="{local:Text '全部部署', 'Deploy project'}"
-                    Command="{Binding DeployAllCommand}">
-                    <md:PackIcon Kind="PlayCircleOutline"/>
-                </ui:Button>
-                <ui:Button
-                    Style="{StaticResource ActionButton}"
-                    ToolTip="{local:Text '停止全部任务', 'Stop all tasks'}"
-                    Command="{Binding CancelAllCommand}">
-                    <md:PackIcon Kind="StopCircleOutline"/>
-                </ui:Button>
-                <ui:Button
-                    Style="{StaticResource ActionButton}"
-                    ToolTip="{local:Text '重试失败项', 'Retry failures'}"
-                    Command="{Binding RetryCommand}">
-                    <md:PackIcon Kind="Refresh"/>
-                </ui:Button>
-            </StackPanel>
-            <snet:ComboBoxControl
-                x:Name="ProjectPicker"
-                Grid.Column="2"
-                Icon="{DynamicResource ObjectsFolder}"
-                ToolTip="{local:Text '项目范围', 'Project scope'}"
-                DisplayMemberPath="Label"
-                ItemsSource="{Binding Projects}"
-                SelectedItem="{Binding Project,Mode=TwoWay}"
-                Height="34"
-                VerticalAlignment="Center"/>
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="10,0,0,0">
-                <ui:Button Style="{StaticResource ActionButton}" Command="{Binding ImportCommand}" ToolTip="{local:Text '导入并自检','Import and check'}"><md:PackIcon Kind="FileImportOutline"/></ui:Button>
-                <ui:Button Style="{StaticResource ActionButton}" Command="{Binding ExportCommand}" ToolTip="{local:Text '导出','Export'}"><md:PackIcon Kind="FileExportOutline"/></ui:Button>
-            </StackPanel>
-        </Grid>
+        <md:Card x:Name="CommandBar" Grid.ColumnSpan="2" Style="{StaticResource WorkbenchBar}">
+            <DockPanel Margin="9,0,3,0">
+                <StackPanel Orientation="Horizontal">
+                    <md:PackIcon Kind="LayersOutline" Margin="0,0,8,0"/>
+                    <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '批量操作','Batch actions'}"/>
+                    <Border Style="{StaticResource BarSeparator}" Margin="14,0,10,0"/>
+                    <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '全部部署', 'Deploy project'}"
+                               Command="{Binding DeployAllCommand}">
+                        <md:PackIcon Kind="PlayCircleOutline"/>
+                    </ui:Button>
+                    <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '停止全部任务', 'Stop all tasks'}"
+                               Command="{Binding CancelAllCommand}">
+                        <md:PackIcon Kind="StopCircleOutline"/>
+                    </ui:Button>
+                    <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '重试失败项', 'Retry failures'}"
+                               Command="{Binding RetryCommand}">
+                        <md:PackIcon Kind="Refresh"/>
+                    </ui:Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="0,0,10,0" Text="{local:Text '项目范围', 'Project scope'}"/>
+                    <snet:ComboBoxControl x:Name="ProjectPicker" Width="198" Height="34" VerticalAlignment="Center"
+                        Icon="{DynamicResource ObjectsFolder}" ToolTip="{local:Text '项目范围', 'Project scope'}"
+                        DisplayMemberPath="Label" ItemsSource="{Binding Projects}" SelectedItem="{Binding Project,Mode=TwoWay}"/>
+                    <Border Style="{StaticResource BarSeparator}" Margin="14,0,10,0"/>
+                    <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding ImportCommand}" ToolTip="{local:Text '导入并自检','Import and check'}">
+                        <md:PackIcon Kind="FileImportOutline"/>
+                    </ui:Button>
+                    <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding ExportCommand}" ToolTip="{local:Text '导出','Export'}">
+                        <md:PackIcon Kind="FileExportOutline"/>
+                    </ui:Button>
+                </StackPanel>
+            </DockPanel>
+        </md:Card>
         <Grid Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="2.65*"/>
-                <RowDefinition Height="*" MinHeight="118"/>
+                <RowDefinition Height="*" MinHeight="112"/>
             </Grid.RowDefinitions>
             <GroupBox x:Name="ServerDetails" Style="{StaticResource WorkspaceGroup}"
                 Visibility="{Binding HasServers,Converter={StaticResource Visible}}">
@@ -76,13 +70,13 @@
                             <RowDefinition Height="Auto" MinHeight="40" SharedSizeGroup="WorkspaceHeader"/>
                         </Grid.RowDefinitions>
                         <DockPanel>
-                            <ui:Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}"
+                            <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}"
                                 Visibility="{Binding CanAct,Converter={StaticResource Visible}}"
                                 Command="{Binding EditCommand}" ToolTip="{local:Text '编辑服务器','Edit server'}">
                                 <md:PackIcon Kind="PencilOutline"/>
                             </ui:Button>
                             <ui:Button DockPanel.Dock="Right" Visibility="{Binding InfoVisible,Converter={StaticResource Visible}}"
-                                       Style="{StaticResource ActionButton}" Command="{Binding RefreshSnapshotCommand}"
+                                       Style="{StaticResource ToolbarButton}" Command="{Binding RefreshSnapshotCommand}"
                                        AutomationProperties.Name="{local:Text '刷新服务器信息', 'Refresh server information'}">
                                 <ui:Button.ToolTip>
                                     <StackPanel>
@@ -530,7 +524,7 @@
                         </ui:DynamicScrollViewer>
                         <Grid x:Name="MonitorPanel" Visibility="{Binding CanMonitor,Converter={StaticResource Visible}}">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="40"/>
+                                <RowDefinition Height="36"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <Grid>
@@ -585,7 +579,7 @@
                                 </ui:ListView.ItemsPanel>
                                 <ui:ListView.ItemTemplate>
                                     <DataTemplate>
-                                        <GroupBox Style="{StaticResource WorkspaceGroup}" Margin="4" md:ElevationAssist.Elevation="Dp1">
+                                        <GroupBox Style="{StaticResource WorkspaceGroup}" Margin="4" md:ElevationAssist.Elevation="Dp1" md:GroupBoxAssist.HeaderPadding="6">
                                             <GroupBox.Header>
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
@@ -593,7 +587,7 @@
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
                                                     <DockPanel>
-                                                        <md:PackIcon Kind="{Binding Icon}" Width="17" Height="17" Margin="0,0,8,0"/>
+                                                        <md:PackIcon Kind="{Binding Icon}" Width="16" Height="16" Margin="0,0,6,0"/>
                                                         <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
                                                     </DockPanel>
                                                     <snet:TextBlockEx
@@ -695,7 +689,7 @@
                     <ui:Button Command="{Binding WelcomeCommand}" Style="{StaticResource ActionButton}" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" HorizontalAlignment="Center" Margin="0,20,0,0" ToolTip="{Binding Welcome}"><md:PackIcon Kind="Plus"/></ui:Button>
                 </StackPanel>
             </ui:Card>
-            <GroupBox Grid.Row="1" Style="{StaticResource WorkspaceGroup}">
+            <GroupBox x:Name="ActivityGroup" Grid.Row="1" Style="{StaticResource WorkspaceGroup}">
                 <GroupBox.Header>
                     <Grid>
                         <Grid.RowDefinitions>
@@ -716,7 +710,7 @@
                                     Text="{local:Text '运行日志', 'Activity log'}"/>
                             </StackPanel>
                             <ui:Button
-                                Style="{StaticResource ActionButton}"
+                                Style="{StaticResource ToolbarButton}"
                                 Grid.Column="1"
                                 Visibility="{Binding Watching,Converter={StaticResource Visible}}"
                                 Margin="8,0"
@@ -725,25 +719,25 @@
                                 <md:PackIcon Kind="StopCircleOutline" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
                             </ui:Button>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <ui:Button Style="{StaticResource ActionButton}" Command="{Binding FilterLogCommand}" ToolTip="{Binding LogFilterHint}">
+                                <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding FilterLogCommand}" ToolTip="{Binding LogFilterHint}">
                                     <md:PackIcon Kind="{Binding LogFilterIcon}"/>
                                 </ui:Button>
-                                <ui:Button Style="{StaticResource ActionButton}" Command="{Binding FollowLogCommand}" ToolTip="{Binding LogFollowHint}">
+                                <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding FollowLogCommand}" ToolTip="{Binding LogFollowHint}">
                                     <md:PackIcon Kind="{Binding LogFollowIcon}"/>
                                 </ui:Button>
-                                <ui:Button Style="{StaticResource ActionButton}" Command="{Binding SaveLogCommand}" ToolTip="{local:Text '导出所示日志','Export visible log'}">
+                                <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding SaveLogCommand}" ToolTip="{local:Text '导出所示日志','Export visible log'}">
                                     <md:PackIcon Kind="ContentSaveOutline"/>
                                 </ui:Button>
                             </StackPanel>
                             <ui:Button
-                                Style="{StaticResource ActionButton}"
+                                Style="{StaticResource ToolbarButton}"
                                 ToolTip="{local:Text '复制所示日志', 'Copy visible log'}"
                                 Command="{Binding CopyCommand}"
                                 Grid.Column="3">
                                 <md:PackIcon Kind="ContentCopy"/>
                             </ui:Button>
                             <ui:Button
-                                Style="{StaticResource ActionButton}"
+                                Style="{StaticResource ToolbarButton}"
                                 ToolTip="{local:Text '清空日志', 'Clear log'}"
                                 Command="{Binding ClearCommand}"
                                 Grid.Column="4">
@@ -758,17 +752,17 @@
         </Grid>
         <Grid Grid.Column="1" Grid.Row="1">
             <Grid.RowDefinitions>
-                <RowDefinition Height="0.55*" MinHeight="138"/>
+                <RowDefinition Height="0.56*" MinHeight="138"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <GroupBox Style="{StaticResource WorkspaceGroup}">
+            <GroupBox x:Name="PackagesGroup" Style="{StaticResource WorkspaceGroup}">
                 <GroupBox.Header>
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" MinHeight="40" SharedSizeGroup="WorkspaceHeader"/>
                         </Grid.RowDefinitions>
                         <DockPanel>
-                            <ui:Button x:Name="AddPackage" DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Command="{Binding AddPackageCommand}" ToolTip="{local:Text '添加部署包','Add package'}"><md:PackIcon Kind="Plus"/></ui:Button>
+                            <ui:Button x:Name="AddPackage" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Command="{Binding AddPackageCommand}" ToolTip="{local:Text '添加部署包','Add package'}"><md:PackIcon Kind="Plus"/></ui:Button>
                             <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,10,0"/>
                             <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '部署包','Packages'}"/>
                             <snet:TextBlockEx Text="{Binding PackageCount}" Margin="10,0,0,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -800,9 +794,9 @@
                                     </StackPanel>
                                     <ui:Button Style="{StaticResource FlatAction}" Height="Auto" MinHeight="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding DataContext.ActivatePackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{local:Text '切换当前服务，在服务器编辑中修改关联','Switch active service. Edit server to change assignments.'}">
                                         <DockPanel>
-                                            <md:PackIcon Margin="0,0,12,0">
+                                            <md:PackIcon>
                                                 <md:PackIcon.Style>
-                                                    <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
+                                                    <Style TargetType="md:PackIcon" BasedOn="{StaticResource ListRowIcon}">
                                                         <Setter Property="Kind" Value="PackageVariantClosed"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding Selected}" Value="True"><Setter Property="Kind" Value="CheckCircleOutline"/><Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/></DataTrigger>
@@ -825,24 +819,41 @@
                     </ui:ListView>
                 </Grid>
             </GroupBox>
-            <local:ServerList Grid.Row="1"/>
+            <local:ServerList x:Name="ServerPane" Grid.Row="1"/>
         </Grid>
-        <DockPanel Grid.Row="2" Margin="7,0">
-            <md:PackIcon Kind="AccountCircleOutline" Width="17" Height="17" Margin="0,0,8,0"/>
-            <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Session}"/>
-            <md:PackIcon Kind="ServerNetwork" Margin="20,0,8,0" Width="17" Height="17"/>
-            <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis"/>
-        </DockPanel>
-        <DockPanel
-            Grid.Row="2"
-            Grid.Column="1"
-            HorizontalAlignment="Right"
-            Margin="7,0">
-            <md:PackIcon Kind="TagOutline" Width="17" Height="17" Margin="0,0,8,0"/>
-            <snet:TextBlockEx
-            Style="{StaticResource Muted}"
-            Text="{Binding Version}"/>
-        </DockPanel>
+        <md:Card x:Name="StatusBar" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource WorkbenchBar}">
+            <DockPanel Margin="9,0">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <md:PackIcon Kind="TagOutline" Style="{StaticResource FieldIcon}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Version}"/>
+                </StackPanel>
+                <md:PackIcon Kind="AccountCircleOutline" Style="{StaticResource FieldIcon}"/>
+                <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Session}"/>
+                <Border Style="{StaticResource BarSeparator}"/>
+                <StackPanel x:Name="ProjectTotals" Orientation="Horizontal" DataContext="{Binding Summary}">
+                    <md:PackIcon Kind="ServerNetwork" Style="{StaticResource FieldIcon}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '服务器', 'Servers'}"/>
+                    <snet:TextBlockEx Style="{StaticResource StatusValue}" Text="{Binding Total}"/>
+                    <md:PackIcon Kind="CloudUploadOutline" Style="{StaticResource FieldIcon}" Margin="20,0,6,0"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '部署中', 'Deploying'}"/>
+                    <snet:TextBlockEx Style="{StaticResource StatusValue}" Text="{Binding Running}"/>
+                    <md:PackIcon Kind="AlertCircleOutline" Style="{StaticResource FieldIcon}" Margin="20,0,6,0"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '失败', 'Failed'}"/>
+                    <snet:TextBlockEx Text="{Binding Failed}">
+                        <snet:TextBlockEx.Style>
+                            <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource StatusValue}">
+                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Failed}" Value="0">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </snet:TextBlockEx.Style>
+                    </snet:TextBlockEx>
+                </StackPanel>
+            </DockPanel>
+        </md:Card>
     </Grid>
     </Border>
 </UserControl>

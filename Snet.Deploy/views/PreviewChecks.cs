@@ -79,13 +79,7 @@ internal static class PreviewChecks
                     list.ItemContainerGenerator.ContainerFromIndex(0) is not FrameworkElement { IsVisible: true, ActualHeight: > 0 })
                     throw new InvalidOperationException("Import review must show a disabled row for the invalid demo server");
             }
-            if (dialog.DataContext is PackageEditorViewModel or ServerEditorViewModel or ImportViewModel)
-            {
-                var note = dialog.FooterNote;
-                var save = dialog.Accept;
-                if (note.ActualHeight == 0 || Math.Abs(note.TranslatePoint(new Point(0, note.ActualHeight / 2), save).Y - save.ActualHeight / 2) > 1)
-                    throw new InvalidOperationException("Editor footer alignment");
-            }
+            CheckDialogEdges(dialog);
             if (dialog.DataContext is PackageEditorViewModel)
                 CheckPackageEdges(dialog);
             if (dialog.DataContext is ServerEditorViewModel)
@@ -107,6 +101,7 @@ internal static class PreviewChecks
                 dialog.Height = dialog.MinHeight;
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
                 dialog.UpdateLayout();
+                CheckDialogEdges(dialog);
                 if (!dialog.Accept.IsVisible || dialog.FooterNote.ActualWidth < 100 ||
                     dialog.FooterNote.TranslatePoint(new Point(dialog.FooterNote.ActualWidth, 0), dialog.CancelButton).X > 0)
                     throw new InvalidOperationException("Narrow dialog footer overlap: " + file);
@@ -118,6 +113,56 @@ internal static class PreviewChecks
         finally { dialog.Close(); }
     }
 
+    /// <summary>按实际按钮矩形验证标题栏末端留白，包含按钮自身的外边距。</summary>
+    /// <param name="group">含右侧操作按钮的分组。</param>
+    /// <param name="inset">顶部、右侧和底部的预期留白。</param>
+    static void CheckHeaderEdges(System.Windows.Controls.GroupBox group, double inset)
+    {
+        var header = (FrameworkElement)group.Header;
+        var button = Descendants(header).OfType<Ui.Button>().Where(item => item.IsVisible)
+            .MaxBy(item => item.TranslatePoint(new Point(item.ActualWidth, 0), group).X)
+            ?? throw new InvalidOperationException("Missing header action: " + group.Name);
+        var padding = MaterialDesignThemes.Wpf.GroupBoxAssist.GetHeaderPadding(group);
+        var origin = button.TranslatePoint(new Point(), group);
+        double right = group.ActualWidth - origin.X - button.ActualWidth;
+        double bottom = header.ActualHeight + padding.Top + padding.Bottom - origin.Y - button.ActualHeight;
+        if (Math.Abs(button.ActualHeight - button.ActualWidth) > 1 || Math.Abs(origin.Y - inset) > 1 ||
+            Math.Abs(right - inset) > 1 || Math.Abs(bottom - inset) > 1)
+            throw new InvalidOperationException($"{button.ToolTip} insets: {origin.Y}, {right}, {bottom}");
+    }
+
+    /// <summary>检查正文与底栏边距，说明换行或显示保存进度时仍与操作按钮垂直居中。</summary>
+    /// <param name="dialog">已完成布局的编辑或导入窗口。</param>
+    internal static void CheckDialogEdges(WorkspaceDialog dialog)
+    {
+        var bar = dialog.FooterBar;
+        var note = dialog.FooterNote;
+        var save = dialog.Accept;
+        var cancel = dialog.CancelButton;
+        var start = bar.TranslatePoint(new Point(), dialog);
+        var bodyEnd = dialog.Body.TranslatePoint(new Point(0, dialog.Body.ActualHeight), bar);
+        double right = dialog.ActualWidth - start.X - bar.ActualWidth;
+        double bottom = dialog.ActualHeight - start.Y - bar.ActualHeight;
+        if (Math.Abs(start.X - 10) > 1 || Math.Abs(right - 10) > 1 || Math.Abs(bottom - 10) > 1 ||
+            Math.Abs(bodyEnd.Y + 10) > 1 || Math.Abs(bodyEnd.X) > 1 || Math.Abs(bar.ActualWidth - dialog.Body.ActualWidth) > 1)
+            throw new InvalidOperationException($"Dialog bar insets: {start.X}, {-bodyEnd.Y}, {right}, {bottom}");
+
+        var origin = save.TranslatePoint(new Point(), bar);
+        double inset = bar.ActualWidth - origin.X - save.ActualWidth;
+        double gap = origin.X - cancel.TranslatePoint(new Point(cancel.ActualWidth, 0), bar).X;
+        if (Math.Abs(inset - 6) > 1 || Math.Abs(gap - 6) > 1 || origin.Y < 5 ||
+            note.TranslatePoint(new Point(note.ActualWidth, 0), cancel).X > 0)
+            throw new InvalidOperationException($"Dialog actions: top {origin.Y}, right {inset}, gap {gap}");
+        foreach (var item in new FrameworkElement[] { note, cancel, save, dialog.SavingNote }.Where(item => item.IsVisible))
+        {
+            double center = item.TranslatePoint(new Point(0, item.ActualHeight / 2), bar).Y;
+            if (item.ActualHeight <= 0 || Math.Abs(center - bar.ActualHeight / 2) > 1)
+                throw new InvalidOperationException($"Dialog center: {item.Name} {center} / {bar.ActualHeight}");
+        }
+        if (dialog.DataContext is ServerEditorViewModel)
+            CheckHeaderEdges(Descendants(dialog).OfType<ServerEditor>().Single().SelectionGroup, 3);
+    }
+
     /// <summary>在实际布局完成后检查部署包编辑区和服务预览的顶边与底边。</summary>
     /// <param name="dialog">正在显示的部署包编辑窗口。</param>
     static void CheckPackageEdges(WorkspaceDialog dialog)
@@ -125,6 +170,9 @@ internal static class PreviewChecks
         dialog.UpdateLayout();
         CheckSelectionColors(dialog);
         var view = Descendants(dialog).OfType<PackageEditor>().Single();
+        CheckHeaderEdges(view.UnitGroup, 6);
+        if (view.EnvironmentGroup.IsVisible)
+            CheckHeaderEdges(view.EnvironmentGroup, 3);
         var group = new[] { view.EntryGroup, view.EnvironmentGroup, view.HealthGroup }.Single(item => item.IsVisible);
         if (view.SettingsGroup.Style != view.UnitGroup.Style || !view.SectionTabs.IsVisible)
             throw new InvalidOperationException("Package group header");
@@ -265,6 +313,7 @@ internal static class PreviewChecks
         var editor = workbench.OutputBox;
         var details = workbench.ServerDetails;
         window.UpdateLayout();
+        CheckWorkspaceEdges(workbench);
         var headers = Descendants(workbench).OfType<System.Windows.Controls.Grid>()
             .Where(grid => grid.IsVisible && grid.RowDefinitions.Count == 1 && grid.RowDefinitions[0].SharedSizeGroup == "WorkspaceHeader")
             .Select(grid => grid.ActualHeight).ToArray();
@@ -272,6 +321,10 @@ internal static class PreviewChecks
             throw new InvalidOperationException("Workspace header heights: " + string.Join(", ", headers));
         if (details.IsVisible)
         {
+            foreach (var group in Descendants(workbench).OfType<System.Windows.Controls.GroupBox>().Where(group =>
+                group.IsVisible && group.Header is System.Windows.Controls.Grid grid &&
+                grid.RowDefinitions.Count == 1 && grid.RowDefinitions[0].SharedSizeGroup == "WorkspaceHeader"))
+                CheckHeaderEdges(group, 9);
             var bar = workbench.NavigationBar;
             var first = Descendants(bar).OfType<Ui.Button>().First();
             var origin = first.TranslatePoint(new Point(), bar);
@@ -286,6 +339,61 @@ internal static class PreviewChecks
         if ((editor.Background as SolidColorBrush)?.Color != background.Color || (editor.TextArea.Background as SolidColorBrush)?.Color != background.Color ||
             !Descendants(workbench).OfType<System.Windows.Controls.GroupBox>().Any(group => group.IsVisible && (group.Background as SolidColorBrush)?.Color == background.Color))
             throw new InvalidOperationException($"Snet theme mismatch {background}, log {editor.Background}, text {editor.TextArea.Background}");
+    }
+
+    /// <summary>核对上下栏、正文卡片及工作区四周的实际间距，避免局部修改挤压相邻区域。</summary>
+    /// <param name="view">已完成度量和排列的工作台。</param>
+    static void CheckWorkspaceEdges(Workbench view)
+    {
+        Rect Bounds(FrameworkElement element) => new(element.TranslatePoint(new Point(), view), element.RenderSize);
+        var top = Bounds(view.CommandBar);
+        var bottom = Bounds(view.StatusBar);
+        var log = Bounds(view.ActivityGroup);
+        var packages = Bounds(view.PackagesGroup);
+        var servers = Bounds(view.ServerPane.ServersGroup);
+        double[] gaps =
+        [
+            top.Left, top.Top, view.ActualWidth - top.Right,
+            bottom.Left, view.ActualHeight - bottom.Bottom, view.ActualWidth - bottom.Right,
+            log.Left, packages.Top - top.Bottom, packages.Left - log.Right, view.ActualWidth - packages.Right,
+            servers.Top - packages.Bottom, bottom.Top - log.Bottom, bottom.Top - servers.Bottom
+        ];
+        if (gaps.Any(gap => Math.Abs(gap - 10) > 1))
+            throw new InvalidOperationException("Workspace gaps: " + string.Join(", ", gaps));
+        if (view.ServerDetails.IsVisible)
+        {
+            var details = Bounds(view.ServerDetails);
+            if (Math.Abs(details.Top - top.Bottom - 10) > 1 || Math.Abs(log.Top - details.Bottom - 10) > 1 ||
+                Math.Abs(details.Left - top.Left) > 1 || Math.Abs(packages.Left - details.Right - 10) > 1)
+                throw new InvalidOperationException("Details card edges: " + details);
+        }
+        var export = Descendants(view.CommandBar).OfType<Ui.Button>().Last();
+        var end = Bounds(export);
+        if (Math.Abs(top.Right - end.Right - 6) > 1 || Math.Abs(end.Top - top.Top - 6) > 1 ||
+            Math.Abs(top.Bottom - end.Bottom - 6) > 1 || Bounds(view.ProjectPicker).Height != end.Height)
+            throw new InvalidOperationException("Command bar alignment");
+    }
+
+    /// <summary>以实际文字边界核对服务器行图标，防止退回仅与首行对齐。</summary>
+    /// <param name="window">包含演示服务器的主窗口。</param>
+    static void CheckServerIcon(MainWindow window)
+    {
+        var list = Descendants(window).OfType<Workbench>().Single().ServerPane.Servers;
+        var container = (FrameworkElement)list.Parent;
+        if (Math.Abs(list.TranslatePoint(new Point(), container).Y - list.Margin.Top) > 1)
+            throw new InvalidOperationException("Unexpected gap above the server list");
+        var row = (FrameworkElement)list.ItemContainerGenerator.ContainerFromIndex(0);
+        var model = (ServerRowViewModel)row.DataContext;
+        var icon = Descendants(row).OfType<MaterialDesignThemes.Wpf.PackIcon>()
+            .Single(item => item.Kind == MaterialDesignThemes.Wpf.PackIconKind.Server);
+        var labels = Descendants(row).OfType<TextBlockEx>().Where(item => item.IsVisible).ToArray();
+        var top = labels.Single(item => item.Text == model.Server.Name).TranslatePoint(new Point(), row);
+        var address = labels.Single(item => item.Text == model.Connection);
+        var bottom = address.TranslatePoint(new Point(0, address.ActualHeight), row);
+        var center = icon.TranslatePoint(new Point(icon.ActualWidth, icon.ActualHeight / 2), row);
+        if (!icon.IsVisible || Math.Abs(center.Y - (top.Y + bottom.Y) / 2) > 1 ||
+            Math.Abs(top.X - bottom.X) > 1 || Math.Abs(top.X - center.X - 12) > 1)
+            throw new InvalidOperationException($"Server row alignment: {top}, {center}, {bottom}");
     }
 
     /// <summary>用离线记录复核无显卡、首帧、短历史和缩放，随后恢复演示数据。</summary>
@@ -342,6 +450,8 @@ internal static class PreviewChecks
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             await Task.Delay(250);
+            CheckServerIcon(window);
+            CheckWorkspaceEdges(Descendants(window).OfType<Workbench>().Single());
             Capture(window, "monitor-small.png");
             var small = Descendants(window).OfType<MetricChart>().Where(chart => chart.IsVisible).ToArray();
             if (small.Length != 2 || small.Any(chart => chart.ActualHeight <= 74 || chart.ActualWidth < 100))
@@ -450,6 +560,7 @@ internal static class PreviewChecks
         await Task.Delay(180);
         var row = (FrameworkElement)list.ItemContainerGenerator.ContainerFromIndex(0);
         CheckPackageRow(row);
+        CheckServerIcon(window);
         if (!Descendants(row).OfType<Ui.Button>().Select(item => item.Command).ToHashSet()
                 .SetEquals([model.ActivatePackageCommand, model.EditPackageCommand, model.RemovePackageCommand]))
             throw new InvalidOperationException("Package commands must remain independent");
@@ -504,7 +615,8 @@ internal static class PreviewChecks
             await Task.Delay(400);
             VerifyTheme(window);
             Capture(window, "win.png");
-            var monitorPanel = Descendants(window).OfType<Workbench>().Single().MonitorPanel;
+            var workspace = Descendants(window).OfType<Workbench>().Single();
+            var monitorPanel = workspace.MonitorPanel;
             if (model.PackageRows.Count > 0)
             {
                 model.TabCommand.Execute("4");
@@ -609,6 +721,8 @@ internal static class PreviewChecks
             await CheckMetricLayoutAsync(window, model);
             var search = Descendants(window).OfType<TextBoxEx>().First(x => x.Name == "Search");
             await CheckSearchAsync(search, model, "192.168.10.11", 1);
+            if (workspace.ProjectTotals.DataContext is not DeploymentSummary(8, 1, 1))
+                throw new InvalidOperationException("Search changed project totals");
             model.Query = "no matching host";
             if (model.Current != null || model.SelectedRow != null || model.CanMonitor || model.ActiveChoice != null)
                 throw new InvalidOperationException("Invisible selection remained actionable");
@@ -618,7 +732,8 @@ internal static class PreviewChecks
             await CheckSearchAsync(search, model, "", 8);
             model.Project = model.Projects.Single(scope => scope.Key == "Gateway");
             await Task.Delay(100);
-            if (model.Rows.Count != 4 || model.Current?.Project != "Gateway")
+            if (model.Rows.Count != 4 || model.Current?.Project != "Gateway" ||
+                workspace.ProjectTotals.DataContext is not DeploymentSummary(4, 0, 0))
                 throw new InvalidOperationException("Project selection");
             model.Project = model.Projects[0];
             await Task.Delay(100);
@@ -771,6 +886,7 @@ internal static class PreviewChecks
                     unit.SelectAll();
                     unit.SelectedText = unit.Text.Replace(":7011", ":7033").Replace("RestartSec=5", "RestartSec=8");
                     await Task.Delay(150);
+                    CheckPackageEdges(dialog);
                     Capture(dialog, "unit.png");
                     editor.UnitCommand.Execute(null);
                     await Task.Delay(150);

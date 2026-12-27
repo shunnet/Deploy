@@ -52,7 +52,7 @@
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1.04*"/>
-                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="10"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <GroupBox x:Name="SettingsGroup" Style="{StaticResource WorkspaceGroup}" Margin="0" md:GroupBoxAssist.HeaderPadding="3,6">
@@ -204,12 +204,12 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <snet:PropertyControl x:Name="PublishPanel" SectionTitle="{local:Text '启动选项', 'Startup options'}" BasicsData="{Binding Publish,Mode=OneWay}"/>
-                        <GroupBox x:Name="EnvironmentGroup" Grid.Row="2" Style="{StaticResource EditorGroup}">
+                        <GroupBox x:Name="EnvironmentGroup" Grid.Row="2" Style="{StaticResource EditorGroup}" md:GroupBoxAssist.HeaderPadding="5,0,3,0">
                             <GroupBox.Header>
                                 <DockPanel Height="31">
                                     <md:PackIcon Kind="CodeBraces" Margin="0,0,5,0"/>
                                     <snet:TextBlockEx Text="{local:Text '环境变量', 'Environment'}"/>
-                                    <ui:Button DockPanel.Dock="Right" Height="31" Style="{StaticResource ActionButton}" Command="{Binding AddEnvironmentCommand}"
+                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource CompactButton}" Command="{Binding AddEnvironmentCommand}"
                                         ToolTip="{local:Text '补入缺少的 NO_PROXY 和 ASPNETCORE_URLS', 'Insert missing NO_PROXY and ASPNETCORE_URLS'}">
                                         <md:PackIcon Kind="Plus"/>
                                     </ui:Button>
@@ -260,13 +260,13 @@
                     </Grid>
                 </Grid>
             </GroupBox>
-            <GroupBox x:Name="UnitGroup" Grid.Column="2" Style="{StaticResource WorkspaceGroup}" Margin="0">
+            <GroupBox x:Name="UnitGroup" Grid.Column="2" Style="{StaticResource WorkspaceGroup}" Margin="0" md:GroupBoxAssist.HeaderPadding="6,6,3,6">
                 <GroupBox.Header>
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <ui:Button Style="{StaticResource ActionButton}" Command="{Binding CopyUnitCommand}" IsEnabled="{Binding ShowUnit}" ToolTip="{local:Text '复制全部', 'Copy all'}"><md:PackIcon Kind="ContentCopy"/></ui:Button>
-                            <ui:Button Style="{StaticResource ActionButton}" Command="{Binding PasteUnitCommand}" ToolTip="{local:Text '粘贴完整配置', 'Paste entire unit'}"><md:PackIcon Kind="ContentPaste"/></ui:Button>
-                            <ui:Button Command="{Binding UnitCommand}" Style="{StaticResource ActionButton}" ToolTip="{local:Text '编辑或应用配置', 'Edit or apply unit'}">
+                            <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding CopyUnitCommand}" IsEnabled="{Binding ShowUnit}" ToolTip="{local:Text '复制全部', 'Copy all'}"><md:PackIcon Kind="ContentCopy"/></ui:Button>
+                            <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding PasteUnitCommand}" ToolTip="{local:Text '粘贴完整配置', 'Paste entire unit'}"><md:PackIcon Kind="ContentPaste"/></ui:Button>
+                            <ui:Button Command="{Binding UnitCommand}" Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '编辑或应用配置', 'Edit or apply unit'}">
                                 <md:PackIcon>
                                     <md:PackIcon.Style>
                                         <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
@@ -276,7 +276,7 @@
                                     </md:PackIcon.Style>
                                 </md:PackIcon>
                             </ui:Button>
-                            <ui:Button Command="{Binding DiscardUnitCommand}" Visibility="{Binding EditingUnit,Converter={StaticResource Visible}}" Style="{StaticResource ActionButton}" ToolTip="{local:Text '撤销文本修改', 'Discard text edits'}"><md:PackIcon Kind="Undo"/></ui:Button>
+                            <ui:Button Command="{Binding DiscardUnitCommand}" Visibility="{Binding EditingUnit,Converter={StaticResource Visible}}" Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '撤销文本修改', 'Discard text edits'}"><md:PackIcon Kind="Undo"/></ui:Button>
                         </StackPanel>
                         <md:PackIcon Kind="FileDocumentEditOutline" Margin="0,0,8,0"/>
                         <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text 'systemd 服务配置', 'systemd unit'}" TextTrimming="CharacterEllipsis"/>

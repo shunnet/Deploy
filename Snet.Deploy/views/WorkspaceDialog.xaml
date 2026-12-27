@@ -20,13 +20,13 @@
                 <ResourceDictionary Source="/resources/Workbench.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <DataTemplate DataType="{x:Type local:PackageEditorViewModel}">
-                <local:PackageEditor Margin="6,6,6,0"/>
+                <local:PackageEditor/>
             </DataTemplate>
             <DataTemplate DataType="{x:Type local:ServerEditorViewModel}">
-                <local:ServerEditor Margin="6,6,6,0"/>
+                <local:ServerEditor/>
             </DataTemplate>
             <DataTemplate DataType="{x:Type local:ImportViewModel}">
-                <ui:Card Style="{StaticResource Surface}" Margin="6,6,6,0">
+                <ui:Card Style="{StaticResource Surface}" Margin="0">
                     <Grid Margin="12">
                         <ui:ListView x:Name="ReviewRows" Style="{StaticResource FlatList}" ItemsSource="{Binding Rows}">
                             <ui:ListView.ItemTemplate>
@@ -80,51 +80,54 @@
             </DataTemplate>
         </ResourceDictionary>
     </snet:WindowBase.Resources>
-    <Grid Margin="8">
+    <!-- 正文与底栏对齐，说明换行时整栏自动增高，右侧操作始终垂直居中。 -->
+    <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto" MinHeight="50"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <ContentPresenter x:Name="Body" Content="{Binding}"/>
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <ContentPresenter x:Name="FooterNote" Content="{Binding}" VerticalAlignment="Center" Margin="8,6,12,6">
-                <ContentPresenter.Resources>
-                    <DataTemplate DataType="{x:Type local:PackageEditorViewModel}">
-                        <DockPanel>
-                            <md:PackIcon Kind="ShieldLockOutline" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                Text="{local:Text '部署包修改将在所有关联服务器下次部署时生效。请勿在环境变量和启动参数中填写机密。', 'Changes apply to all linked servers on the next deployment. Keep secrets out of environment values and arguments.'}"/>
-                        </DockPanel>
-                    </DataTemplate>
-                    <DataTemplate DataType="{x:Type local:ServerEditorViewModel}">
-                        <DockPanel>
-                            <md:PackIcon Kind="ShieldLockOutline" Margin="0,0,8,0"/>
-                            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                Text="{local:Text 'SSH 和 sudo 凭据由当前 Windows 账户加密保存。', 'SSH and sudo credentials are encrypted for this Windows account.'}"/>
-                        </DockPanel>
-                    </DataTemplate>
-                    <DataTemplate DataType="{x:Type local:ImportViewModel}">
-                        <DockPanel>
-                            <md:PackIcon Kind="InformationOutline" Margin="0,0,8,0"/>
-                            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                Text="{local:Text '冲突项禁止导入。离线记录可手动勾选，导入后须编辑确认。', 'Conflicting entries are blocked. Select offline entries manually and review them after import.'}"/>
-                        </DockPanel>
-                    </DataTemplate>
-                </ContentPresenter.Resources>
-            </ContentPresenter>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <snet:TextBlockEx x:Name="SavingNote" Style="{StaticResource Muted}" Margin="0,0,8,0" Visibility="Collapsed" Text="{local:Text '正在保存…','Saving…'}"/>
-                <ui:Button x:Name="CancelButton" Style="{StaticResource ActionButton}" IsCancel="True" ToolTip="{local:Text '取消', 'Cancel'}">
-                    <md:PackIcon Kind="Close"/>
-                </ui:Button>
-                <ui:Button x:Name="Accept" Style="{StaticResource ActionButton}" ToolTip="{local:Text '确认', 'Confirm'}">
-                    <md:PackIcon Kind="CheckBold"/>
-                </ui:Button>
-            </StackPanel>
-        </Grid>
+        <md:Card x:Name="FooterBar" Grid.Row="1" Style="{StaticResource WorkbenchBar}" Margin="0,10,0,0">
+            <Grid Margin="9,6,6,6" MinHeight="34">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ContentPresenter x:Name="FooterNote" Content="{Binding}" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <ContentPresenter.Resources>
+                        <DataTemplate DataType="{x:Type local:PackageEditorViewModel}">
+                            <DockPanel>
+                                <md:PackIcon Kind="ShieldLockOutline" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    Text="{local:Text '部署包修改将在所有关联服务器下次部署时生效。请勿在环境变量和启动参数中填写机密。', 'Changes apply to all linked servers on the next deployment. Keep secrets out of environment values and arguments.'}"/>
+                            </DockPanel>
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type local:ServerEditorViewModel}">
+                            <DockPanel>
+                                <md:PackIcon Kind="ShieldLockOutline" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    Text="{local:Text 'SSH 和 sudo 凭据由当前 Windows 账户加密保存。', 'SSH and sudo credentials are encrypted for this Windows account.'}"/>
+                            </DockPanel>
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type local:ImportViewModel}">
+                            <DockPanel>
+                                <md:PackIcon Kind="InformationOutline" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    Text="{local:Text '冲突项禁止导入。离线记录可手动勾选，导入后须编辑确认。', 'Conflicting entries are blocked. Select offline entries manually and review them after import.'}"/>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ContentPresenter.Resources>
+                </ContentPresenter>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <snet:TextBlockEx x:Name="SavingNote" Style="{StaticResource Muted}" Margin="0,0,8,0" Visibility="Collapsed" Text="{local:Text '正在保存…','Saving…'}"/>
+                    <ui:Button x:Name="CancelButton" Style="{StaticResource ToolbarButton}" Margin="0,0,6,0" IsCancel="True" ToolTip="{local:Text '取消', 'Cancel'}">
+                        <md:PackIcon Kind="Close"/>
+                    </ui:Button>
+                    <ui:Button x:Name="Accept" Style="{StaticResource ToolbarButton}" Margin="0" ToolTip="{local:Text '确认', 'Confirm'}">
+                        <md:PackIcon Kind="CheckBold"/>
+                    </ui:Button>
+                </StackPanel>
+            </Grid>
+        </md:Card>
     </Grid>
 </snet:WindowBase>

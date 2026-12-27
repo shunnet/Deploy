@@ -114,7 +114,7 @@ internal static class EditorChecks
         Require(!editor.IsDetecting, "Source detection timed out");
     }
 
-    /// <summary>核对每个实际渲染的排序方向，以及所有版本号的右边缘。</summary>
+    /// <summary>核对排序方向、版本列右边缘及版本图标、文字和开关在整行中的垂直居中。</summary>
     /// <param name="view">服务器编辑器。</param>
     /// <param name="editor">提供部署次序及排序命令的编辑副本。</param>
     /// <param name="directions">各行预期显示的方向，U 表示上移，D 表示下移。</param>
@@ -129,8 +129,16 @@ internal static class EditorChecks
             PreviewChecks.CheckPackageRow(row);
             var controls = PreviewChecks.Descendants(row).OfType<FrameworkElement>().ToArray();
             var choice = (PackageChoice)row.DataContext;
-            Require(controls.OfType<Ui.ToggleSwitch>().Single().IsChecked == choice.Selected, "Package toggle out of sync");
+            var toggle = controls.OfType<Ui.ToggleSwitch>().Single();
+            Require(toggle.IsChecked == choice.Selected, "Package toggle out of sync");
             var version = controls.Single(item => item.Name == "PackageVersion");
+            var icon = controls.Single(item => item.Name == "VersionIcon");
+            foreach (var item in new[] { version, icon, toggle })
+            {
+                double center = item.TranslatePoint(new Point(0, item.ActualHeight / 2), row).Y;
+                Require(item.IsVisible && Math.Abs(center - row.ActualHeight / 2) <= 1,
+                    $"Package row {i}: {item.Name} center {center} / {row.ActualHeight}");
+            }
             double edge = version.TranslatePoint(new Point(version.ActualWidth, 0), view).X;
             versionEdge ??= edge;
             Require(Math.Abs(versionEdge.Value - edge) < 1, "Package versions are not aligned");
@@ -147,6 +155,8 @@ internal static class EditorChecks
     /// <returns>服务器编辑交互回归任务。</returns>
     static async Task CheckServerAsync(MainWindow owner, PackageProfile[] profiles)
     {
+        // 只修改此次测试的副本，同时覆盖自动版本、固定版本和没有监听地址的短行。
+        profiles[1] = profiles[1] with { Settings = profiles[1].Settings with { ReleaseVersion = "" } };
         var target = new Target { Name = "Local", Project = "Test", Host = "localhost", PackageIds = [profiles[1].Id, profiles[0].Id] };
         Target? pending = null;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -195,6 +205,8 @@ internal static class EditorChecks
             editor.Connection.PortText = "22";
             var saving = editor.SaveCommand.ExecuteAsync(null);
             Require(editor.IsSaving && !dialog.Body.IsEnabled && !dialog.CancelButton.IsEnabled, "Editor not locked during save");
+            dialog.UpdateLayout();
+            PreviewChecks.CheckDialogEdges(dialog);
             Require(pending?.PackageIds.SequenceEqual([profiles[0].Id, profiles[1].Id]) == true, "Filtered selection lost hidden packages");
             dialog.Close();
             Require(dialog.IsVisible, "Window closed during save");

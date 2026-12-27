@@ -9,7 +9,7 @@
     <UserControl.Resources>
         <ResourceDictionary Source="/resources/Workbench.xaml"/>
     </UserControl.Resources>
-    <GroupBox Style="{StaticResource WorkspaceGroup}">
+    <GroupBox x:Name="ServersGroup" Style="{StaticResource WorkspaceGroup}">
         <GroupBox.Header>
             <Grid>
                 <Grid.RowDefinitions>
@@ -67,7 +67,7 @@
                         </Grid>
                     </Border>
                     <ui:Button x:Name="AddServer" Grid.Column="2"
-                        Style="{StaticResource ActionButton}"
+                        Style="{StaticResource ToolbarButton}"
                         ToolTip="{local:Text '添加服务器', 'Add server'}"
                         Command="{Binding AddCommand}">
                         <md:PackIcon Kind="Plus"/>
@@ -76,40 +76,12 @@
             </Grid>
         </GroupBox.Header>
         <Grid>
-            <Grid.Resources>
-                <GridLength x:Key="ServerStatusWidth">108</GridLength>
-                <GridLength x:Key="ServerActionsWidth">128</GridLength>
-            </Grid.Resources>
             <Grid.RowDefinitions>
-                <RowDefinition Height="36"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="38"/>
             </Grid.RowDefinitions>
-            <!-- 表头对齐列表和行各 4 DIP 的外距及行内距，操作区避开右侧悬浮滚动条。 -->
-            <Grid Margin="18,0,22,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="{StaticResource ServerStatusWidth}"/>
-                    <ColumnDefinition Width="{StaticResource ServerActionsWidth}"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left">
-                    <md:PackIcon Kind="Server" Margin="0,0,6,0" Width="15" Height="15"/>
-                    <snet:TextBlockEx
-                        Text="{local:Text '服务器 / SSH', 'Server / SSH'}"
-                        FontWeight="SemiBold"
-                        FontSize="13"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Left">
-                    <md:PackIcon Kind="Pulse" Margin="0,0,6,0" Width="15" Height="15"/>
-                    <snet:TextBlockEx Text="{local:Text '状态', 'Status'}" FontWeight="SemiBold" FontSize="13"/>
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center">
-                    <md:PackIcon Kind="CogOutline" Margin="0,0,6,0" Width="15" Height="15"/>
-                    <snet:TextBlockEx Text="{local:Text '操作', 'Actions'}" FontWeight="SemiBold" FontSize="13"/>
-                </StackPanel>
-            </Grid>
             <ui:ListView
-                Grid.Row="1"
+                AutomationProperties.Name="{local:Text '服务器列表', 'Servers'}"
                 Margin="4"
                 x:Name="Servers"
                 Style="{StaticResource FlatList}"
@@ -130,20 +102,20 @@
                         <Grid MinHeight="40">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="{StaticResource ServerStatusWidth}"/>
-                                <ColumnDefinition Width="{StaticResource ServerActionsWidth}"/>
+                                <ColumnDefinition Width="108"/>
+                                <ColumnDefinition Width="128"/>
                             </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center" Margin="0,0,4,0">
-                                <snet:TextBlockEx Style="{StaticResource PrimaryText}"
-                                    Text="{Binding Server.Name}" ToolTip="{Binding Server.Name}"
-                                    FontWeight="SemiBold"
-                                    TextTrimming="CharacterEllipsis"/>
-                                <snet:TextBlockEx
-                                    Style="{StaticResource Muted}"
-                                    Margin="0,2,0,0"
-                                    Text="{Binding Connection}" ToolTip="{Binding Connection}"
-                                    TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
+                            <DockPanel VerticalAlignment="Center" Margin="0,0,4,0">
+                                <md:PackIcon Kind="Server" Style="{StaticResource ListRowIcon}"/>
+                                <StackPanel>
+                                    <snet:TextBlockEx Style="{StaticResource PrimaryText}"
+                                        Text="{Binding Server.Name}" ToolTip="{Binding Server.Name}"
+                                        FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <snet:TextBlockEx Style="{StaticResource Muted}"
+                                        Text="{Binding Connection}" ToolTip="{Binding Connection}"
+                                        TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DockPanel>
                             <Grid Grid.Column="1">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="20"/>
@@ -346,14 +318,13 @@
             <DockPanel
                 HorizontalAlignment="Center"
                 Margin="18,0"
-                Grid.Row="1"
                 Visibility="{Binding Empty,Converter={StaticResource Visible}}">
                 <md:PackIcon Kind="ServerOff" Width="17" Height="17" Margin="0,0,8,0"/>
                 <snet:TextBlockEx
                     Style="{StaticResource Muted}" TextWrapping="Wrap"
                     Text="{local:Text '暂无匹配服务器，点击搜索框右侧的 + 添加', 'No matches. Use + next to search to add a server.'}"/>
             </DockPanel>
-            <Grid Grid.Row="2" Margin="18,0,10,0">
+            <Grid Grid.Row="1" Margin="18,0,3,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -364,14 +335,14 @@
                     <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding PageText}"/>
                 </DockPanel>
                 <ui:Button
-                    Style="{StaticResource ActionButton}"
+                    Style="{StaticResource ToolbarButton}" Width="26" Height="26"
                     ToolTip="{local:Text '上一页', 'Previous'}"
                     Command="{Binding PreviousCommand}"
                     Grid.Column="1">
                     <md:PackIcon Kind="ChevronLeft"/>
                 </ui:Button>
                 <ui:Button
-                    Style="{StaticResource ActionButton}"
+                    Style="{StaticResource ToolbarButton}" Width="26" Height="26"
                     ToolTip="{local:Text '下一页', 'Next'}"
                     Command="{Binding NextCommand}"
                     Grid.Column="2">

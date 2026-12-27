@@ -4,7 +4,7 @@ namespace Snet.Deploy;
 internal sealed partial class MainWindowModel
 {
     /// <summary>统计按项目计算，搜索和分页不改变部署范围。</summary>
-    public string Summary
+    public DeploymentSummary Summary
     {
         get
         {
@@ -17,7 +17,7 @@ internal sealed partial class MainWindowModel
                 if (target.LastDeployment == DeploymentOutcome.Failed)
                     failed++;
             }
-            return Translate($"共 {count} 台     ·     部署中 {running}     ·     失败 {failed}", $"{count} servers     ·     {running} deploying     ·     {failed} failed");
+            return new DeploymentSummary(count, running, failed);
         }
     }
 

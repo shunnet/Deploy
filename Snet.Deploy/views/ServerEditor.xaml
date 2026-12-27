@@ -14,7 +14,7 @@
             <Style TargetType="Label" BasedOn="{StaticResource PropertyLabel}"/>
         </Grid.Resources>
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <DockPanel Grid.Row="1" Margin="8,8,6,0">
             <ui:Button DockPanel.Dock="Right" Command="{Binding TestCommand}" ToolTip="{local:Text '测试 SSH 连接','Test SSH connection'}">
                 <ui:Button.Style>
@@ -54,11 +54,11 @@
                 Text="{local:Text '按列表顺序部署。勾选多个包并清空搜索后，可用箭头排序。','Deploy in list order. Select multiple packages and clear search to reorder.'}"/>
         </DockPanel>
         <!-- 与 Snet PropertyControl 的 31 DIP 分组标题对齐，保留右侧添加按钮。 -->
-        <GroupBox Grid.Column="2" IsEnabled="{Binding CanEdit}" Margin="0,1,0,0" Style="{StaticResource WorkspaceGroup}"
-                  md:GroupBoxAssist.HeaderPadding="5,0" md:ElevationAssist.Elevation="Dp1">
+        <GroupBox x:Name="SelectionGroup" Grid.Column="2" IsEnabled="{Binding CanEdit}" Margin="0,1,0,0" Style="{StaticResource WorkspaceGroup}"
+                  md:GroupBoxAssist.HeaderPadding="5,0,3,0" md:ElevationAssist.Elevation="Dp1">
             <GroupBox.Header>
                 <DockPanel x:Name="PackagesHeader" Height="31">
-                    <ui:Button DockPanel.Dock="Right" Height="{Binding Height, ElementName=PackagesHeader}" Style="{StaticResource ActionButton}"
+                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource CompactButton}"
                                Command="{Binding AddPackageCommand}" ToolTip="{local:Text '新建并勾选部署包','Create and select package'}">
                         <md:PackIcon Kind="Plus"/>
                     </ui:Button>
@@ -72,7 +72,7 @@
                 <Border DockPanel.Dock="Top" Margin="8,8,8,4" CornerRadius="5" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
                     <DockPanel Height="32">
                         <md:PackIcon Kind="Magnify" Margin="8,0" Opacity=".7"/>
-                        <ui:Button DockPanel.Dock="Right" Height="30" Style="{StaticResource ActionButton}" Command="{Binding ClearSearchCommand}"
+                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource CompactButton}" Width="24" Height="24" Margin="0,0,4,0" Command="{Binding ClearSearchCommand}"
                                    ToolTip="{local:Text '清空搜索','Clear search'}" Visibility="{Binding HasSearch,Converter={StaticResource Visible}}">
                             <md:PackIcon Kind="Close"/>
                         </ui:Button>
@@ -169,12 +169,12 @@
                                         <md:PackIcon Kind="ChevronDown"/>
                                     </ui:Button>
                                 </StackPanel>
-                                <StackPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                    <md:PackIcon x:Name="VersionIcon" Kind="TagOutline" Style="{StaticResource FieldIcon}"/>
+                                    <snet:TextBlockEx x:Name="PackageVersion" Style="{StaticResource Muted}" Text="{Binding Version}" ToolTip="{Binding Version}" MaxWidth="90" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center">
                                     <DockPanel>
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
-                                            <md:PackIcon Kind="TagOutline" Style="{StaticResource FieldIcon}"/>
-                                            <snet:TextBlockEx x:Name="PackageVersion" Style="{StaticResource Muted}" Text="{Binding Version}" ToolTip="{Binding Version}" MaxWidth="90" TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
                                         <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,8,0"/>
                                         <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Package.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Name}"/>
                                     </DockPanel>

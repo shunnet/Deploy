@@ -15,6 +15,12 @@
 </p>
 
 <p align="center">
+  <a href="https://www.bilibili.com/video/BV1392jzPEhb/"><b>🎬 Bilibili walkthrough · Why could a search for one host lead to eight updates?</b></a><br/>
+  Test on one host, deploy in batches, diagnose a timeout and see what a rollback restores.<br/>
+  <sub>Mandarin narration · Simplified Chinese subtitles</sub>
+</p>
+
+<p align="center">
   <a href="https://github.com/shunnet/Deploy/releases/latest"><b>📥 Latest release</b></a> ·
   <a href="https://snet.cn">🌐 Snet.cn</a> ·
   <a href="https://github.com/shunnet/Deploy">🐙 GitHub</a> ·

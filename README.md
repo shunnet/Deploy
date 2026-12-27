@@ -15,6 +15,12 @@
 </p>
 
 <p align="center">
+  <a href="https://www.bilibili.com/video/BV1392jzPEhb/"><b>🎬 B 站项目介绍 · 只搜到一台，为什么八台都可能更新？</b></a><br/>
+  先在一台主机上试发，再分批部署，排查超时原因并确认哪些内容能回滚。<br/>
+  <sub>普通话讲解 · 简体中文字幕</sub>
+</p>
+
+<p align="center">
   <a href="https://github.com/shunnet/Deploy/releases/latest"><b>📥 下载最新版</b></a> ·
   <a href="https://snet.cn">🌐 Snet.cn</a> ·
   <a href="https://github.com/shunnet/Deploy">🐙 GitHub</a> ·

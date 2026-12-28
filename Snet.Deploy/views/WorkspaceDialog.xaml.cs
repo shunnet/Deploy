@@ -26,6 +26,27 @@ public partial class WorkspaceDialog : WindowBase
             editor.PropertyChanged += OnEditorChanged;
     }
 
+    /// <summary>名称编辑器首次呈现时聚焦并选中原文本，方便直接输入新名称。</summary>
+    /// <param name="sender">名称输入框。</param>
+    /// <param name="e">输入框加载事件。</param>
+    void OnRemoteNameLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.TextBox input)
+        {
+            input.Focus();
+            input.SelectAll();
+        }
+    }
+
+    /// <summary>目标路径超长时先显示末尾文件名，保留滚动查看完整路径的能力。</summary>
+    /// <param name="sender">冲突路径只读文本框。</param>
+    /// <param name="e">文本框加载事件。</param>
+    void OnConflictPathLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.TextBox path)
+            path.ScrollToEnd();
+    }
+
     /// <summary>保存期间冻结表单，消息层与标题栏仍由窗口负责。</summary>
     /// <param name="sender">当前编辑器。</param>
     /// <param name="e">变更的属性。</param>

@@ -1,0 +1,97 @@
+using System.Text;
+using Snet.Deploy;
+
+/// <summary>离线验证文件页的连接门槛、Ubuntu 路径约束及删除脚本参数，始终不发起 SSH 连接。</summary>
+internal static class RemoteFileChecks
+{
+    /// <summary>检查普通路径、隐含跳转、关键目录保护、取消和递归删除开关。</summary>
+    public static void Run()
+    {
+        var target = new Target { Host = "preview.invalid", User = "deploy", SshVerified = true, Approved = true, Pin = "test" };
+        foreach (var invalid in new[] { target with { SshVerified = false }, target with { Approved = false },
+            target with { Pin = "" }, target with { User = "root" } })
+            Reject(() => { using var session = new RemoteFiles(invalid); }, "verification gate");
+
+        using var files = new RemoteFiles(target);
+        Require(!files.IsConnected, "opening the page does not imply an SFTP connection");
+        var cancelled = files.OpenAsync(new CancellationToken(true));
+        Require(cancelled.IsCanceled && !files.IsConnected, "cancel before connecting");
+        files.Dispose();
+        var closed = files.OpenAsync(CancellationToken.None);
+        Require(closed.Exception?.InnerException is ObjectDisposedException, "disposed session stays closed");
+
+        Require(RemotePath.Normalize("//home//部署 用户/资料/") == "/home/部署 用户/资料", "absolute path normalization");
+        Require(RemotePath.Parent("/") == "/" && RemotePath.Parent("/home") == "/" &&
+            RemotePath.Parent("/home/部署 用户/.config") == "/home/部署 用户", "root boundary");
+        Require(RemotePath.Child("/", "tmp") == "/tmp" &&
+            RemotePath.Child("/tmp/", ".配置 🍀") == "/tmp/.配置 🍀", "hidden Unicode folder");
+        Require(RemotePath.ListedPath("/tmp/", "测试", "/tmp/测试") == "/tmp/测试", "directory listing");
+        Reject(() => RemotePath.ListedPath("/tmp/", "test", "/tmp/link/test"), "redirected directory");
+        Reject(() => RemotePath.ListedPath("/tmp/", "test", "/tmp-other/test"), "unrelated prefix");
+        foreach (string name in new[] { "", " ", ".", "..", "/etc", @"..\other", "../file", "a/b", "a\0b", "a\nb", "\uD800", new string('测', 86) })
+            Reject(() => RemotePath.Child("/home/deploy", name), "invalid child");
+        foreach (string path in new[] { "", "~", "relative", "C:\\local", "/tmp/../etc", "/tmp/./d", "/tmp/\tname", "/" + string.Join('/', Enumerable.Repeat(new string('a', 255), 16)) })
+        {
+            Reject(() => RemotePath.Normalize(path), "unsafe path");
+            Require(!RemotePath.CanModify(path), "invalid path write");
+        }
+        foreach (string path in new[] { "/", "//", "/opt", "/home/deploy/", "/etc/passwd", "/proc/self/fd", "/usr/bin/tool", "/boot/config", "/dev/null", "/var/log/test", "/var/www" })
+        {
+            Require(!RemotePath.CanModify(path), "system folder protection");
+            Reject(() => RemoteFiles.DeleteCommand(path, true, true), "protected removal");
+        }
+        foreach (string path in new[] { "/home/部署 用户/文档", "/var/www/site", "/tmp/test", "/opt/project", "/srv/project", "/data/site", "/etc-other/test" })
+            Require(RemotePath.CanModify(path), "custom writable path");
+
+        using var folders = new RemoteFiles(target with { Folder = "/opt/snet/app", SudoPassword = "test-only-secret" });
+        using var connection = new Remote(target);
+        const string child = "/opt/snet/中文 空格 ' 资料";
+        Require(folders.CanAssistCreation(child) && folders.CanAssistCreation("/opt/snet/app/data"), "deployment directory creation scope");
+        foreach (var other in new[] { "/opt", "/opt/snet", "/opt/snet-other/new", "/opt/snet/other/new", "/home/deploy/private", "/etc/config", "/tmp/test", "/opt/snet/../other" })
+            Reject(() => folders.CreateCommand(other, connection), "outside assisted directory scope");
+        var create = Decode(folders.CreateCommand(child, connection));
+        Require(create.Contains(Convert.ToBase64String(Encoding.UTF8.GetBytes(child))) && !create.Contains(child) &&
+            !create.Contains("test-only-secret") && create.Contains("os.O_NOFOLLOW") && create.Contains("os.mkdir(name,") &&
+            create.Contains("os.fchown(created, uid, gid)") && !create.Contains("os.makedirs("), "exclusive creation and fixed ownership");
+        Console.WriteLine("OK folder creation restricted to deployment locations, with literal paths and no command-line secrets");
+
+        const string nameWithSyntax = "/tmp/含空格 ' $() ; * ? \"";
+        string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(nameWithSyntax));
+        string ordinary = Decode(RemoteFiles.DeleteCommand(nameWithSyntax, true, false));
+        Require(ordinary.StartsWith($"encoded_path='{encoded}'\nexpected_type=folder\nrecursive=0\n", StringComparison.Ordinal) &&
+            !ordinary.Contains(nameWithSyntax) && ordinary.Contains("os.O_NOFOLLOW") && ordinary.Contains("shutil.rmtree.avoids_symlink_attacks"),
+            "literal path and nonrecursive default");
+        Require(Decode(RemoteFiles.DeleteCommand("/tmp/test", true, true)).Contains("\nexpected_type=folder\nrecursive=1\n") &&
+            Decode(RemoteFiles.DeleteCommand("/tmp/test", false, false)).Contains("\nexpected_type=file\nrecursive=0\n"), "explicit deletion flags");
+        Console.WriteLine("OK remote files trust, cancellation, UTF-8 paths, protected locations and deletion flags");
+    }
+
+    /// <summary>在内存中解包命令以检查输入编码，绝不执行命令。</summary>
+    /// <param name="command">由远端脚本包装器生成的命令。</param>
+    /// <returns>内嵌脚本及其参数定义。</returns>
+    static string Decode(string command)
+    {
+        int start = command.IndexOf("echo ", StringComparison.Ordinal) + 5;
+        int end = command.IndexOf(" | base64", StringComparison.Ordinal);
+        return Encoding.UTF8.GetString(Convert.FromBase64String(command[start..end]));
+    }
+
+    /// <summary>验证不合法请求在本地直接失败。</summary>
+    /// <param name="action">不会连接外部系统的校验动作。</param>
+    /// <param name="scenario">便于定位失败的场景名称。</param>
+    static void Reject(Action action, string scenario)
+    {
+        try { action(); }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException) { return; }
+        throw new InvalidOperationException("Expected rejection: " + scenario);
+    }
+
+    /// <summary>检查场景结果，不记录凭据或具体路径。</summary>
+    /// <param name="condition">场景是否通过。</param>
+    /// <param name="scenario">便于定位失败的场景名称。</param>
+    static void Require(bool condition, string scenario)
+    {
+        if (!condition)
+            throw new InvalidOperationException("Remote files: " + scenario);
+    }
+}

@@ -63,7 +63,7 @@ internal sealed partial class MainWindowModel
     public IRelayCommand<string> TabCommand => tabCommand ??= new RelayCommand<string>(value =>
     {
         int index = int.Parse(value!);
-        if (index != Tab || index is not (3 or 5) || Network == null && Terminal == null && networkSource == null)
+        if (index != Tab || index is not (3 or 5 or 6) || Files == null && Network == null && Terminal == null && networkSource == null)
             ShowTab(index);
     });
     private IRelayCommand<string>? tabCommand;

@@ -56,6 +56,8 @@ internal static class Language
         "部署失败" => "Deploy failed",
         "操作失败" => "Failed",
         "连接中" => "Connecting",
+        "传输中" => "Transferring",
+        "管理文件" => "Managing files",
         "设置网络" => "Updating network",
         "已连接" => "Online",
         "预检中" => "Checking",

@@ -39,6 +39,10 @@ internal static class Program
             NetworkAddressChecks.Run();
             await NetworkChangeChecks.RunAsync(root.FullName);
             await TerminalChecks.RunAsync();
+            RemoteFileChecks.Run();
+            FileDialogChecks.Run();
+            DirectoryHistoryChecks.Run(root.FullName);
+            await FileTransferChecks.RunAsync();
             var file = Path.Combine(root.FullName, "Demo.csproj");
             var server = new Target
             {

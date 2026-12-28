@@ -327,9 +327,9 @@ internal static class PreviewChecks
                 CheckHeaderEdges(group, 9);
             var bar = workbench.NavigationBar;
             var tabs = Descendants(bar).OfType<Ui.Button>().ToArray();
-            // 页签编号保持兼容，视觉顺序为版本记录、命令台、设置。
-            if (!tabs.TakeLast(3).Select(tab => tab.CommandParameter as string).SequenceEqual(["4", "5", "3"]))
-                throw new InvalidOperationException("Expected Versions, Terminal, Settings at the end of navigation");
+            // 页签编号保持兼容，视觉顺序为版本记录、命令台、文件、设置。
+            if (!tabs.TakeLast(4).Select(tab => tab.CommandParameter as string).SequenceEqual(["4", "5", "6", "3"]))
+                throw new InvalidOperationException("Expected Versions, Terminal, Files, Settings at the end of navigation");
             var first = tabs.First();
             var origin = first.TranslatePoint(new Point(), bar);
             if (Math.Abs(origin.X - 6) > 1 || Math.Abs(origin.Y - 6) > 1)
@@ -687,6 +687,191 @@ internal static class PreviewChecks
         }
     }
 
+    /// <summary>串联真实部署包切换命令、队列点击和目录联动，未找到位置时必须保留原选择。</summary>
+    /// <param name="model">离线主窗口。</param>
+    /// <param name="view">文件页实际视图。</param>
+    /// <param name="files">首台服务器的文件状态。</param>
+    /// <returns>联动交互验证任务。</returns>
+    static async Task CheckFileLinksAsync(MainWindowModel model, FilesPanel view, FileBrowserViewModel files)
+    {
+        var original = files.Queue[0];
+        var session = files.Server.SessionId;
+        model.ActivatePackageCommand.Execute(model.PackageRows[2]);
+        if (files.Destination != "/opt/snet/monitor/models" || model.Current?.ActivePackageId != model.PackageRows[0].Package.Id)
+            throw new InvalidOperationException("Missing package folder changed selection");
+        model.ActivatePackageCommand.Execute(model.PackageRows[1]);
+        if (model.Files != files || model.Current != files.Server || files.Server.SessionId != session ||
+            files.CurrentPath != "/opt/snet/gateway" || files.Queue[0] != original)
+            throw new InvalidOperationException("Package folder navigation discarded queue");
+        view.UpdateLayout();
+        var upload = (System.Windows.Controls.ListViewItem)view.LocalList.ItemContainerGenerator.ContainerFromIndex(1);
+        upload.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+            Environment.TickCount, System.Windows.Input.MouseButton.Left)
+        {
+            RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent
+        });
+        if (files.CurrentPath != "/opt/snet/monitor/config")
+            throw new InvalidOperationException("Click did not locate previous upload");
+        await files.LocateUploadAsync(original);
+        if (files.CurrentPath != "/opt/snet/monitor/config")
+            throw new InvalidOperationException("Unsent item changed folder");
+        await files.LocateAsync("/opt/snet/absent");
+        if (files.CurrentPath != "/opt/snet/monitor/config")
+            throw new InvalidOperationException("Missing upload folder changed location");
+        model.ActivatePackageCommand.Execute(model.PackageRows[1]);
+        if (files.CurrentPath != "/opt/snet/gateway")
+            throw new InvalidOperationException("Reselect active package folder");
+        model.ActivatePackageCommand.Execute(model.PackageRows[0]);
+        if (files.CurrentPath != "/opt/snet/monitor")
+            throw new InvalidOperationException("Original package folder");
+    }
+
+    /// <summary>按文字首行实际排版位置检查名称和图标，避免文字控件撑满整行时误判居中。</summary>
+    /// <param name="list">传输队列、目录树或远程明细列表。</param>
+    static void CheckFileRowAlignment(Ui.ListView list)
+    {
+        if (!list.IsVisible)
+            return;
+        foreach (var row in Descendants(list).OfType<System.Windows.Controls.ListViewItem>().Where(item => item.IsVisible))
+        {
+            string name = row.DataContext switch
+            {
+                TransferRowViewModel transfer => transfer.Name,
+                RemoteEntry entry => entry.Name,
+                DirectoryShortcut shortcut => shortcut.Label,
+                _ => throw new InvalidOperationException("Unexpected file row")
+            };
+            var label = Descendants(row).OfType<TextBlockEx>().First(text => text.Text == name);
+            var icon = Descendants(row).OfType<MaterialDesignThemes.Wpf.PackIcon>()
+                .Where(item => item.IsVisible).MinBy(item => item.TranslatePoint(new Point(), row).X)!;
+            var line = label.ContentStart.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward);
+            double textY = label.TranslatePoint(new Point(0, line.Top + line.Height / 2), row).Y;
+            double iconY = icon.TranslatePoint(new Point(0, icon.ActualHeight / 2), row).Y;
+            if (line.IsEmpty || Math.Abs(iconY - textY) > 1 || Math.Abs(iconY - row.ActualHeight / 2) > 1)
+                throw new InvalidOperationException($"{list.Name} / {name}: text {textY}, icon {iconY}, height {row.ActualHeight}");
+        }
+    }
+
+    /// <summary>离线检查目录自动读取、目标选择、右键、文件夹队列和服务器隔离。</summary>
+    /// <param name="window">预览窗口。</param>
+    /// <param name="model">只含演示数据的工作台。</param>
+    /// <param name="small">是否为最小窗口。</param>
+    /// <returns>文件页交互回归任务。</returns>
+    static async Task CheckFilesAsync(MainWindow window, MainWindowModel model, bool small)
+    {
+        model.TabCommand.Execute("6");
+        await Task.Delay(160);
+        var view = Descendants(window).OfType<FilesPanel>().Single();
+        if (!view.IsVisible || model.Files is not { } files || !files.Ready || !files.CanUpload ||
+            files.Entries.Length != 6 || view.AddFolders.Command != files.QueueCommand ||
+            !view.AddFolders.IsVisible || view.Upload.Command != files.UploadCommand || !view.DropArea.AllowDrop ||
+            view.RemoteList.ActualHeight < 24 || view.LocalList.ActualHeight < 24)
+            throw new InvalidOperationException($"File tab loading or layout {view.RenderSize}, {view.RemoteList.RenderSize}, {view.LocalList.RenderSize}");
+        view.RemoteList.SelectedItem = files.Entries.Single(entry => entry.Name == "models");
+        if (small)
+            view.RemoteList.ScrollIntoView(view.RemoteList.SelectedItem);
+        await Task.Delay(100);
+        if (files.Selected?.IsDirectory != true || files.TargetPath != "/opt/snet/monitor/models")
+            throw new InvalidOperationException("File target selection");
+        Capture(window, small ? "files-small.png" : "files.png");
+        CheckFileRowAlignment(view.LocalList);
+        CheckFileRowAlignment(view.RemoteList);
+        CheckFileRowAlignment(view.SideList);
+        if (!small)
+        {
+            view.ShowMenu(view.RemoteList, files.Entries[0]);
+            await Task.Delay(130);
+            var popup = (FrameworkElement)view.EntryMenu.Child;
+            if (!popup.IsVisible || !Descendants(popup).OfType<Ui.Button>().Any(button =>
+                Equals(button.CommandParameter, "rename") && button.IsEnabled && button.Command == files.MenuCommand))
+                throw new InvalidOperationException("File row menu");
+            Capture(popup, "files-menu.png");
+            view.EntryMenu.IsOpen = false;
+            if (files.TargetPath != "/opt/snet/monitor/models")
+                throw new InvalidOperationException("Context menu changed upload path");
+            view.LocalList.SelectedIndex = 1;
+            view.ShowQueueMenu(view.LocalList);
+            await Task.Delay(120);
+            Capture((FrameworkElement)view.QueueMenu.Child, "queue-menu.png");
+            view.QueueMenu.IsOpen = false;
+            var second = files.Queue[1];
+            await files.QueueActionAsync(second, "top");
+            if (files.Queue[0] != second)
+                throw new InvalidOperationException("Move queued upload");
+            await files.QueueActionAsync(files.Queue[1], "top");
+            await CheckFileLinksAsync(model, view, files);
+            files.Selected = files.Entries.Single(entry => entry.Name == "models");
+            var sample = Directory.CreateTempSubdirectory("snet-files-");
+            var folder = sample.CreateSubdirectory("层级 A");
+            var secondFolder = sample.CreateSubdirectory("空目录");
+            var local = Path.Combine(sample.FullName, "file.txt");
+            try
+            {
+                await File.WriteAllTextAsync(local, "sample");
+                await files.AddAsync([local, folder.FullName, secondFolder.FullName, local]);
+                if (files.Queue.Count != 6 || files.Queue[3].Folder || !files.Queue[4].Folder || !files.Queue[5].Folder)
+                    throw new InvalidOperationException("Mixed file and folder selection or deduplication");
+                var retry = files.Queue[4];
+                retry.Begin(files.Destination);
+                retry.Update("failed");
+                files.Selected = null;
+                if (!retry.Retryable || retry.RetryDestination != "/opt/snet/monitor/models")
+                    throw new InvalidOperationException("Retry lost original folder");
+                files.RememberUpload(retry, "/opt/snet/monitor", new TransferResult(0, 2, ""));
+                if (retry.HasLocation)
+                    throw new InvalidOperationException("Skipped transfer created a history entry");
+                files.RememberUpload(retry, "/opt/snet/monitor", new TransferResult(0, 0, ""));
+                if (retry.UploadedDirectory != "/opt/snet/monitor/层级 A")
+                    throw new InvalidOperationException("Empty folder upload lost top-level name");
+                foreach (var row in files.Queue.Skip(3).ToArray())
+                    files.RemoveCommand.Execute(row);
+                if (files.Queue.Count != 3 || !File.Exists(local) || !folder.Exists || !secondFolder.Exists)
+                    throw new InvalidOperationException("Removing queue entries changed local sources");
+            }
+            finally
+            {
+                File.Delete(local);
+                folder.Delete();
+                secondFolder.Delete();
+                sample.Delete();
+            }
+            files.QueueCommand.Execute("verify");
+            model.SelectedRow = model.Rows[1];
+            if (model.Files == files || model.Files?.Verify == true || files.Ready)
+                throw new InvalidOperationException("Stale server file context");
+            model.SelectedRow = model.Rows[0];
+            if (model.Files != files || !files.Verify)
+                throw new InvalidOperationException("Lost original server file context");
+            files.QueueCommand.Execute("verify");
+        }
+        files.Query = "model";
+        if (files.Entries.Length != 1 || files.TargetPath != files.CurrentPath)
+            throw new InvalidOperationException("Hidden upload selection");
+        files.Selected = files.Entries[0];
+        await files.BrowseAsync("open");
+        if (files.CurrentPath != "/opt/snet/monitor/models" || files.Entries.Length != 2)
+            throw new InvalidOperationException("Open folder");
+        await files.BrowseAsync("up");
+        files.Address = "relative";
+        if (files.CanUpload)
+            throw new InvalidOperationException("Unconfirmed upload path");
+        await files.BrowseAsync("go");
+        if (files.Message.Length == 0 || files.CurrentPath != "/opt/snet/monitor")
+            throw new InvalidOperationException("Invalid path changed listing");
+        await files.BrowseAsync("refresh");
+        await files.BrowseAsync("star");
+        if (!files.Starred)
+            throw new InvalidOperationException("Favorite folder");
+        await files.BrowseAsync("star");
+        await files.BrowseAsync("hidden");
+        if (files.Entries.Length != 7)
+            throw new InvalidOperationException("Show hidden items");
+        await files.BrowseAsync("hidden");
+        await files.UploadCommand.ExecuteAsync(null);
+        if (files.Message.Length == 0 || files.Queue.Any(row => row.State != "waiting"))
+            throw new InvalidOperationException("Preview attempted an upload");
+    }
+
     /// <summary>通过真实控件检查多网卡编辑、主机隔离与命令台的离线演示交互。</summary>
     /// <param name="window">离线窗口。</param>
     /// <param name="model">含已连接模拟主机的工作台。</param>
@@ -695,6 +880,7 @@ internal static class PreviewChecks
     static async Task CheckServerToolsAsync(MainWindow window, MainWindowModel model, bool small)
     {
         var view = Descendants(window).OfType<Workbench>().Single();
+        await CheckFilesAsync(window, model, small);
         model.TabCommand.Execute("3");
         await Task.Delay(160);
         if (!view.NetworkPane.IsVisible || view.TerminalPane.IsVisible || model.Network is not { } editor ||
@@ -846,15 +1032,15 @@ internal static class PreviewChecks
                 throw new InvalidOperationException("Failed SSH test must leave only the centered retry prompt");
             Capture(window, "monitor-retry.png");
             model.Current.State = "离线";
-            foreach (var tab in new[] { "0", "2", "4", "3", "5" })
+            foreach (var tab in new[] { "0", "2", "4", "3", "5", "6" })
             {
                 model.TabCommand.Execute(tab);
                 await Task.Delay(150);
-                if (model.Network != null || model.Terminal != null || model.InfoVisible || model.ReportVisible || model.VersionsVisible || model.VersionText.Length != 0 || !model.CanTestConnection ||
+                if (model.Files != null || model.Network != null || model.Terminal != null || model.InfoVisible || model.ReportVisible || model.VersionsVisible || model.VersionText.Length != 0 || !model.CanTestConnection ||
                     !Descendants(window).OfType<Ui.Button>().Any(item => item.IsVisible && item.Command == model.ConnectDetailsCommand) ||
                     Descendants(window).OfType<Ui.Button>().Any(item => item.IsVisible && item.Command == model.RollbackCommand))
                     throw new InvalidOperationException("Offline details exposed " + tab);
-                Capture(window, tab switch { "0" => "offline-info.png", "2" => "offline-check.png", "3" => "offline-network.png", "5" => "offline-terminal.png", _ => "offline-versions.png" });
+                Capture(window, tab switch { "0" => "offline-info.png", "2" => "offline-check.png", "3" => "offline-network.png", "5" => "offline-terminal.png", "6" => "offline-files.png", _ => "offline-versions.png" });
                 model.Current.State = "连接中";
                 model.TabCommand.Execute(tab);
                 if (model.CanTestConnection || model.ConnectionPrompt.Length == 0)
@@ -867,6 +1053,7 @@ internal static class PreviewChecks
                 {
                     "0" => model.InfoVisible,
                     "3" => model.NetworkVisible && model.Network?.Snapshot.SshAddress == model.Current.Host,
+                    "6" => model.FilesVisible && model.Files?.Entries.Length > 0,
                     "5" => model.TerminalVisible && model.Terminal?.Connected == true,
                     "2" => model.ReportVisible && model.StatusReport.Contains(model.Current.Unit),
                     _ => model.VersionsVisible && model.VersionText.Contains("1.4.2") && model.VersionText.Contains("1.4.1")

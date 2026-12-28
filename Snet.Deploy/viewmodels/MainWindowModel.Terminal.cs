@@ -20,6 +20,8 @@ internal sealed partial class MainWindowModel
     {
         if (closing || Current is not { } target)
             return;
+        if (FilesVisible && Files == null)
+            OpenFiles(target);
         if (NetworkVisible && Network == null && networkSource == null)
             _ = LoadNetworkAsync(target);
         if (!TerminalVisible || Terminal != null)

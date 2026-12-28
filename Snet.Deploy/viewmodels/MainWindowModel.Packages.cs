@@ -54,8 +54,13 @@ internal sealed partial class MainWindowModel
     /// <summary>切换当前主机的服务操作目标，不改变绑定集合。</summary>
     public IRelayCommand<PackageChoice> ActivatePackageCommand => activatePackageCommand ??= new RelayCommand<PackageChoice>(row =>
     {
-        if (row == null || Current == null || !PackageRows.Contains(row) || row.Package.Id == Current.ActivePackageId)
+        if (row == null || Current == null || !PackageRows.Contains(row))
             return;
+        if (row.Package.Id == Current.ActivePackageId || !row.Selected && FilesVisible)
+        {
+            LocatePackage(row.Package);
+            return;
+        }
         if (!row.Selected)
         {
             Log(Translate("该包未关联，请在服务器编辑窗口中勾选。", "Select this package in the server editor to link it."), target: Current);
@@ -70,9 +75,11 @@ internal sealed partial class MainWindowModel
         if (index < 0)
             return;
         var server = row.Package.Bind(Current);
+        RebindFiles(Current, server);
         items[index] = server;
         Current = server;
         RefreshRows(forceSelection: true);
+        LocatePackage(row.Package);
     });
 
     /// <summary>仅删除未使用的包，保留远程文件和服务。</summary>

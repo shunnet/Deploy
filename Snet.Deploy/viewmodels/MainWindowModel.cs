@@ -202,6 +202,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         foreach (var row in PackageRows)
             row.RefreshVersionLabel();
         Terminal?.Relocalize();
+        Files?.Relocalize();
         if (Tab == 4 && versionOutput != null)
             VersionText = FormatVersions(versionOutput);
         OnPropertyChanged(string.Empty);
@@ -294,6 +295,8 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         CancelVersionRead();
         CancelNetworkRead();
         CloseTerminal();
+        if (index != 6 || !ReferenceEquals(Files?.Server, Current))
+            HideFiles();
         monitoring?.Cancel();
         MonitorPaused = false;
         Tab = index;
@@ -332,6 +335,9 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         OnPropertyChanged(nameof(VersionsVisible));
         if (!TerminalVisible)
             CloseTerminal();
+        if (!FilesVisible)
+            HideFiles();
+        OnPropertyChanged(nameof(FilesVisible));
         if (!NetworkVisible)
             CancelNetworkRead();
         OnPropertyChanged(nameof(NetworkVisible));
@@ -391,6 +397,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         closing = true;
         CancelNetworkRead();
         CloseTerminal();
+        HideFiles();
         uiMessage.OnInfoEventAsync -= ReceiveLogAsync;
         uiMessage.Dispose();
         lifetime.Cancel();

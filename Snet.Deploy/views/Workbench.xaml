@@ -207,6 +207,24 @@
                                         <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '命令台', 'Terminal'}"/>
                                     </StackPanel>
                                 </ui:Button>
+                                <ui:Button Command="{Binding TabCommand}" CommandParameter="6">
+                                    <ui:Button.Style>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource NavigationTab}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Tab}" Value="6">
+                                                    <Setter
+                                                        Property="Background"
+                                                        Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:Button.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <md:PackIcon Kind="FolderOutline"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '文件', 'Files'}"/>
+                                    </StackPanel>
+                                </ui:Button>
                                 <ui:Button Command="{Binding TabCommand}" CommandParameter="3">
                                     <ui:Button.Style>
                                         <Style TargetType="ui:Button" BasedOn="{StaticResource NavigationTab}">
@@ -476,6 +494,9 @@
                                 Grid.Row="1"
                                 Style="{StaticResource Readout}"
                                 Text="{Binding VersionText,Mode=OneWay}"/>
+                        </Grid>
+                        <Grid Visibility="{Binding FilesVisible,Converter={StaticResource Visible}}">
+                            <local:FilesPanel x:Name="FilesPane" DataContext="{Binding Files}"/>
                         </Grid>
                         <local:NetworkPanel x:Name="NetworkPane" Visibility="{Binding NetworkVisible,Converter={StaticResource Visible}}"/>
                         <Grid Visibility="{Binding TerminalVisible,Converter={StaticResource Visible}}">

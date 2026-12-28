@@ -54,7 +54,9 @@ Snet.Deploy separates **what to run** from **where to run it**. Define the monit
 
 ![Windows WPF light theme with simulated data](images/wpf-en.png)
 
-[🌙 Windows WpfMUI desktop](images/wpf.png) · [⚙️ Startup settings](images/wpf-editor-en.png)
+[🌙 Windows WpfMUI desktop](images/wpf.png) · [⚙️ Startup settings](images/wpf-editor-en.png) · [📁 Files](images/wpf-files-en.png)
+
+> Screenshots show the current source in offline preview. Network settings, Terminal and Files are not included in v0.6.1.
 
 ## 📦 Installation and requirements
 
@@ -118,7 +120,7 @@ The version field overrides the application version in the entry .deps.json. A m
 
 The list renders 20 targets per page. Status changes update individual rows, log messages are batched and large transfers report progress and average speed.
 
-[Server details](images/wpf-snapshot-en.png), Resources, Preflight and [Versions](images/wpf-history-en.png) require a verified SSH connection. Versions loads the current and previous releases automatically on connection, tab entry or a change of server or package. A successful test collects one in-memory hardware and resource snapshot. System and resource readings appear below SSH. Use Refresh to the left of Edit in the header to update them. The plug on Preflight continues with checks after authentication. When [disconnected](images/wpf-disconnected-en.png), use the plug button to test SSH. A saved fingerprint alone does not start monitoring. After a successful test, preflight or deployment in this session, the active view authenticates a dedicated SSH connection, samples approximately every two seconds and retains 90 points. Charts scale to the available sample history and panel size. CPU, RAM, root disk, GPU and VRAM are displayed. Charts are shown for each NVIDIA device. GPU data requires `nvidia-smi`. If a query times out, known GPUs remain visible with gaps until readings resume. Pause to keep the last frame on screen and resume when ready. Switching servers or tabs cancels the previous sampler.
+[Server details](images/wpf-snapshot-en.png), Resources, Preflight, [Versions](images/wpf-history-en.png), Terminal, Files and Settings require a verified SSH connection. Versions loads the current and previous releases automatically on connection, tab entry or a change of server or package. A successful test collects one in-memory hardware and resource snapshot. System and resource readings appear below SSH. Use Refresh to the left of Edit in the header to update them. The plug on Preflight continues with checks after authentication. When [disconnected](images/wpf-disconnected-en.png), use the plug button to test SSH. A saved fingerprint alone does not start monitoring. After a successful test, preflight or deployment in this session, the active view authenticates a dedicated SSH connection, samples approximately every two seconds and retains 90 points. Charts scale to the available sample history and panel size. CPU, RAM, root disk, GPU and VRAM are displayed. Charts are shown for each NVIDIA device. GPU data requires `nvidia-smi`. If a query times out, known GPUs remain visible with gaps until readings resume. Pause to keep the last frame on screen and resume when ready. Switching servers or tabs cancels the previous sampler.
 
 Filter the activity log by server or pause updates while reading. Messages continue to arrive in the background. Resume shows up to 24,000 recent characters. Copy and export use the visible text. Review logs before sharing.
 
@@ -129,6 +131,20 @@ Use a writable application folder. The `config` directory beside the executable 
 > ⚠️ When running from source, back up the output folder’s `config` before cleanup. Use `dotnet clean Snet.Deploy.slnx` and avoid recursively removing `bin` or `obj`.
 
 Row menus provide service control, startup policy, status and journal views. Stop all live status and journal viewers from the log header or use a row’s stop icon for that viewer. This leaves the service running.
+
+## 📁 Upload files and folders
+
+Open [Files](images/wpf-files-en.png) between Terminal and Settings. Use the plug button to connect if prompted. The first visit opens the active package's existing Ubuntu folder or the login user's home directory. Returning to the tab refreshes the last folder browsed on that server.
+
+- **Click a package** to locate its existing folder. If it is missing, the current path and selection stay unchanged. Looking up an unlinked package does not bind it to the server.
+- **Click a previously uploaded item** to open its last successful destination. Folder uploads open the remote top-level folder. Items without a successful upload or with a missing destination leave the browser unchanged. Re-adding the same local path restores this link. The last 500 mappings are isolated by server, port, account and host fingerprint. Local paths are stored only as SHA256 digests.
+
+1. Use the file or folder buttons to select multiple items, or drag a mix of files and folders onto the queue. Uploads preserve the top-level folder, subfolders, hidden files and empty folders. Uploading `assets` to `/opt/snet/models` produces `/opt/snet/models/assets`.
+2. Enter an existing absolute path or navigate with the tree, favorites and recent locations. Click a folder to target it, double-click to open it, or press Esc to clear the selection. Ctrl+F filters the current folder. Use the eye icon to show hidden items and F5 to refresh.
+3. Check the target in the footer and click the cloud upload icon. Enable the shield for optional SHA256 read-back verification. Existing folders are merged. For file conflicts choose Skip (default), Keep both or Overwrite. Apply to all lasts only for this batch.
+4. Pause, resume or cancel a running transfer. Completed files and created folders remain after cancellation. Retry uses the original destination. Each server has its own in-memory queue.
+
+Right-click a queued item to open its location, copy its path, move it to the top, upload immediately or remove it. Right-click a remote entry to download a single file, inspect properties, copy its path, bookmark a folder, create a subfolder, rename or delete. File operations use the login account by default and reject link traversal and protected locations. If SFTP denies folder creation in the active deployment directory or its parent, the app can ask for one-time sudo approval at root-managed deployment locations under `/opt`, `/srv` or `/var/www`. Only the requested new folder is created for the login account. Existing permissions stay unchanged. Assisted creation and deletion require Python 3 on Ubuntu. Deleting a non-empty folder requires a second confirmation. Favorites, recent paths and upload locations are stored in `config/files` by server, account and verified fingerprint and are excluded from server exports. Offline preview uses simulated folders and never transfers data.
 
 ## 🧪 Build and verify
 

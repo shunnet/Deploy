@@ -79,6 +79,21 @@ public sealed class Remote(Target t) : IDisposable
     /// <summary>当前命令通道是否仍保持 SSH 连接。</summary>
     internal bool IsConnected => client?.IsConnected == true;
 
+    /// <summary>为文件页建立独立的 SFTP 通道，复用当前服务器的身份验证、固定指纹和释放流程。</summary>
+    /// <param name="token">用于取消密钥读取与连接的令牌。</param>
+    /// <returns>由当前远程会话统一释放的已连接客户端。</returns>
+    internal async Task<SftpClient> OpenSftpAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        t.RequireVerifiedConnection();
+        var ftp = new SftpClient(await InfoAsync(token).ConfigureAwait(false)) { OperationTimeout = TimeSpan.FromSeconds(45) };
+        await ConnectAsync(ftp, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        if (!ftp.IsConnected)
+            throw new IOException(Translate("SFTP 连接已断开", "SFTP disconnected"));
+        return ftp;
+    }
+
     /// <summary>完成主机指纹验证与用户认证，只有已连接的通道才能执行命令。</summary>
     /// <param name="token">中断连接的取消令牌。</param>
     /// <returns>已通过主机验证的活动 SSH 连接。</returns>

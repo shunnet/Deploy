@@ -122,7 +122,7 @@ internal sealed partial class MainWindowModel
     {
         get
         {
-            if (Current is not { } target || Tab is not (0 or 1 or 2 or 3 or 4 or 5))
+            if (Current is not { } target || Tab is not (0 or 1 or 2 or 3 or 4 or 5 or 6))
                 return "";
             if (HasConnection(target))
                 return MonitorVisible ? samplingError : "";
@@ -137,6 +137,7 @@ internal sealed partial class MainWindowModel
             {
                 0 => Translate("SSH 未连接，测试连接成功后将显示服务器信息。", "Test the SSH connection to view server information."),
                 3 => Translate("SSH 未连接，连接成功后将自动读取全部网卡和 IP 地址。", "Connect via SSH to load all network adapters and IP addresses automatically."),
+                6 => Translate("SSH 未连接，连接成功后将自动读取远程目录。", "Connect via SSH to load the remote directory automatically."),
                 5 => Translate("SSH 未连接，连接成功后可使用命令台。", "Connect via SSH to open the terminal."),
                 4 => Translate("SSH 未连接，测试连接成功后将自动读取版本记录。", "Test the SSH connection to load the current and previous releases automatically."),
                 2 => Translate("SSH 未连接，点击下方插头，连接成功后自动执行预检。", "Use the plug below to connect via SSH and run preflight checks."),

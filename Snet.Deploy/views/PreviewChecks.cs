@@ -452,6 +452,8 @@ internal static class PreviewChecks
         if (view.ServerDetails.IsVisible)
         {
             CheckNavigationSpacing(view);
+            if (view.MonitorPanel.IsVisible)
+                CheckMonitorEdges(view);
             var details = Bounds(view.ServerDetails);
             if (Math.Abs(details.Top - top.Bottom - 10) > 1 || Math.Abs(log.Top - details.Bottom - 10) > 1 ||
                 Math.Abs(details.Left - top.Left) > 1 || Math.Abs(packages.Left - details.Right - 10) > 1)
@@ -550,6 +552,31 @@ internal static class PreviewChecks
             if (dialog.IsVisible)
                 dialog.Close();
         }
+    }
+
+    /// <summary>核对监控工具栏分隔线贴边、控件居中以及图表内外间距。</summary>
+    /// <param name="view">正在展示演示图表的工作台。</param>
+    static void CheckMonitorEdges(Workbench view)
+    {
+        var panel = view.MonitorPanel;
+        Rect Bounds(FrameworkElement element) => new(element.TranslatePoint(new Point(), panel), element.RenderSize);
+        var tabs = Bounds(view.NavigationBar);
+        var bar = Bounds(view.MonitorBar);
+        var button = Bounds(view.MonitorToggle);
+        var icon = Bounds(view.MonitorIcon);
+        if (view.MonitorBar.BorderThickness != new Thickness(0, 0, 0, 1) || Math.Abs(bar.Top - tabs.Bottom) > 1 ||
+            Math.Abs(bar.Left - tabs.Left) > 1 || Math.Abs(bar.Right - tabs.Right) > 1 ||
+            Math.Abs(button.Top - bar.Top - 4) > 1 || Math.Abs(bar.Bottom - 1 - button.Bottom - 4) > 1 ||
+            Math.Abs(bar.Right - button.Right - 4) > 1 || Math.Abs(icon.Top + icon.Height / 2 - button.Top - button.Height / 2) > 1)
+            throw new InvalidOperationException($"Monitor bar {bar}, tabs {tabs}, pause {button}, icon {icon}");
+        var cards = Descendants(view.MonitorCards).OfType<System.Windows.Controls.GroupBox>().Where(card => card.IsVisible).Select(Bounds).ToArray();
+        if (cards.Length is not (2 or 4))
+            throw new InvalidOperationException($"Unexpected monitor card count: {cards.Length}");
+        double[] gaps = [cards[0].Left, cards[0].Top - bar.Bottom, cards[1].Left - cards[0].Right,
+            panel.ActualWidth - cards[1].Right, panel.ActualHeight - cards[^1].Bottom];
+        if (gaps.Any(gap => Math.Abs(gap - 8) > 1) || Math.Abs(icon.Left - cards[0].Left) > 1 ||
+            cards.Length == 4 && Math.Abs(cards[2].Top - cards[0].Bottom - 8) > 1)
+            throw new InvalidOperationException("Monitor card gaps: " + string.Join(", ", gaps));
     }
 
     /// <summary>以实际文字边界核对服务器行图标，防止退回仅与首行对齐。</summary>

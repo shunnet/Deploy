@@ -253,7 +253,17 @@
                     <Grid Grid.Row="1" Visibility="{Binding TerminalVisible,Converter={StaticResource Visible}}">
                         <local:TerminalPanel x:Name="TerminalPane" DataContext="{Binding Terminal}"/>
                     </Grid>
-                    <Grid Grid.Row="1" Margin="16,8">
+                    <Grid Grid.Row="1">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Margin" Value="16,8"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CanMonitor}" Value="True">
+                                        <Setter Property="Margin" Value="0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
                         <StackPanel
                             Visibility="{Binding NoTarget,Converter={StaticResource Visible}}"
                             HorizontalAlignment="Center"
@@ -504,37 +514,30 @@
                         </Grid>
                         <Grid x:Name="MonitorPanel" Visibility="{Binding CanMonitor,Converter={StaticResource Visible}}">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="36"/>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
+                            <Border x:Name="MonitorBar" Style="{StaticResource PanelBar}" BorderThickness="0,0,0,1" Padding="4">
                                 <DockPanel>
-                                    <md:PackIcon Kind="ChartAreaspline" Width="17" Height="17" Margin="0,0,8,0"/>
-                                    <snet:TextBlockEx Text="{Binding MonitorNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding MonitorNote}"/>
+                                    <ui:Button x:Name="MonitorToggle" DockPanel.Dock="Right" Style="{StaticResource PanelTool}" Margin="0"
+                                               ToolTip="{Binding MonitorAction}" Command="{Binding ToggleMonitorCommand}">
+                                        <md:PackIcon>
+                                            <md:PackIcon.Style>
+                                                <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
+                                                    <Setter Property="Kind" Value="PauseCircleOutline"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding MonitorPaused}" Value="True"><Setter Property="Kind" Value="PlayCircleOutline"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </md:PackIcon.Style>
+                                        </md:PackIcon>
+                                    </ui:Button>
+                                    <md:PackIcon x:Name="MonitorIcon" Kind="ChartAreaspline" Width="16" Height="16" Margin="4,0,8,0" VerticalAlignment="Center"/>
+                                    <snet:TextBlockEx Text="{Binding MonitorNote}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding MonitorNote}"/>
                                 </DockPanel>
-                                <ui:Button
-                                    Style="{StaticResource ActionButton}"
-                                    ToolTip="{Binding MonitorAction}"
-                                    Command="{Binding ToggleMonitorCommand}"
-                                    Grid.Column="1">
-                                    <md:PackIcon>
-                                        <md:PackIcon.Style>
-                                            <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
-                                                <Setter Property="Kind" Value="PauseCircleOutline"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding MonitorPaused}" Value="True"><Setter Property="Kind" Value="PlayCircleOutline"/></DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </md:PackIcon.Style>
-                                    </md:PackIcon>
-                                </ui:Button>
-                            </Grid>
+                            </Border>
                             <ui:ListView
-                                Grid.Row="1"
+                                x:Name="MonitorCards" Grid.Row="1" Margin="4"
                                 Style="{StaticResource FlatList}"
                                 ItemsSource="{Binding Metrics}" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                 Focusable="False"

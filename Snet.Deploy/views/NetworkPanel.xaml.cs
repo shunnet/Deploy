@@ -43,6 +43,7 @@ public partial class NetworkPanel : UserControl
         Grid.SetRow(AddressActions, compact ? 2 : 1);
         Grid.SetColumn(AddressActions, compact ? 0 : 2);
         Grid.SetColumnSpan(AddressActions, compact ? 2 : 1);
+        PrefixInput.Margin = compact ? default : new Thickness(0, 0, 8, 0);
         AddressActions.Margin = compact ? new Thickness(0, 6, 0, 0) : default;
     }
 

@@ -7,7 +7,7 @@ namespace Snet.Deploy;
 /// 对单个目标建立固定主机指纹的 SSH 和 SFTP 会话。
 /// </summary>
 /// <param name="t">当前操作的服务器。</param>
-public sealed class Remote(Target t) : IDisposable
+public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
 {
     readonly List<IDisposable> resources = [];
     SshClient? client;
@@ -53,9 +53,13 @@ public sealed class Remote(Target t) : IDisposable
         c.HostKeyReceived += (_, e) => { received = e.FingerPrintSHA256; e.CanTrust = t.Pin.Length > 0 && t.Pin == received; };
         try
         {
-            await c.ConnectAsync(token);
+            // 客户端初始化和握手可能包含同步工作，不能占用 WPF 调度线程。
+            if (SynchronizationContext.Current != null)
+                await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            token.ThrowIfCancellationRequested();
+            await c.ConnectAsync(token).ConfigureAwait(false);
         }
-        catch when (received != null && received != t.Pin)
+        catch when (!token.IsCancellationRequested && received != null && received != t.Pin)
         {
             throw new InvalidOperationException(Translate("主机指纹未确认或已变化，请核实 SHA256:", "Host key unknown or changed. Verify SHA256:") + received);
         }
@@ -70,9 +74,9 @@ public sealed class Remote(Target t) : IDisposable
     {
         try
         {
-            await ConnectAsync(new SshClient(await InfoAsync(token)), token);
+            await ConnectAsync(new SshClient(await InfoAsync(token).ConfigureAwait(false)), token).ConfigureAwait(false);
         }
-        catch when (received != null && t.Pin == "") { return received; }
+        catch when (!token.IsCancellationRequested && received != null && t.Pin == "") { return received; }
         return received ?? throw new Exception(Translate("未读取到主机指纹", "No host fingerprint received"));
     }
 
@@ -102,8 +106,8 @@ public sealed class Remote(Target t) : IDisposable
         token.ThrowIfCancellationRequested();
         if (client == null)
         {
-            var session = new SshClient(await InfoAsync(token));
-            await ConnectAsync(session, token);
+            var session = new SshClient(await InfoAsync(token).ConfigureAwait(false));
+            await ConnectAsync(session, token).ConfigureAwait(false);
             client = session;
         }
         token.ThrowIfCancellationRequested();
@@ -122,7 +126,10 @@ public sealed class Remote(Target t) : IDisposable
     /// <param name="admin">是否经 SSH 标准输入传递一次会话授权。</param>
     public async Task<string> RunAsync(string command, CancellationToken ct, int timeout = 25, bool admin = false)
     {
-        var session = await OpenShellAsync(ct);
+        // 复用连接时 OpenShellAsync 会同步完成，仍需在后台创建、执行和释放命令通道。
+        if (SynchronizationContext.Current != null)
+            await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        var session = await OpenShellAsync(ct).ConfigureAwait(false);
         using var cmd = session.CreateCommand(command);
         cmd.CommandTimeout = TimeSpan.FromSeconds(timeout);
         var password = t.SudoPassword != "" ? t.SudoPassword : t.Key == "" ? t.Secret : "";
@@ -135,11 +142,11 @@ public sealed class Remote(Target t) : IDisposable
             byte[] bytes = Encoding.UTF8.GetBytes(password + "\n");
             try
             {
-                await input.WriteAsync(bytes, ct);
+                await input.WriteAsync(bytes, ct).ConfigureAwait(false);
             }
             finally { Array.Clear(bytes); }
         }
-        await execution;
+        await execution.ConfigureAwait(false);
         if (cmd.ExitStatus != 0)
             throw new Exception(Translate($"远程命令退出 {cmd.ExitStatus}  {cmd.Error.Trim()} {cmd.Result.Trim()}", $"Remote exit {cmd.ExitStatus}  {cmd.Error.Trim()} {cmd.Result.Trim()}"));
         return cmd.Result.Trim();
@@ -280,38 +287,78 @@ public sealed class Remote(Target t) : IDisposable
         var ftp = new SftpClient(await InfoAsync(token)) { OperationTimeout = TimeSpan.FromSeconds(45) };
         await ConnectAsync(ftp, token);
         await RunAsync($"umask 077; set -C; : > {path}", token);
+        bool uploading = true;
         try
         {
-            var timer = System.Diagnostics.Stopwatch.StartNew();
-            await using var file = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read,
-                128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            var upload = ftp.UploadFileAsync(file, path, token);
-            while (!upload.IsCompleted)
+            // 仅进度和阶段通知回到调用线程。上传与本地大文件访问独立于界面。
+            log(Translate("开始上传 0%", "Starting upload 0%"));
+            IProgress<string> progress = new Progress<string>(message =>
             {
-                await Task.WhenAny(upload, Task.Delay(3000, token));
-                if (upload.IsCompleted || token.IsCancellationRequested)
-                    break;
-                var read = file.Position;
-                var speed = read / 1048576d / timer.Elapsed.TotalSeconds;
-                log($"SFTP  {read * 100d / file.Length:F0}%  ·  {speed:F1} MiB/s");
-            }
-            await upload;
-            timer.Stop();
-            log($"SFTP  {file.Length / 1048576d:F1} MiB  ·  {timer.Elapsed.TotalSeconds:F1} s  ·  {file.Length / 1048576d / timer.Elapsed.TotalSeconds:F1} MiB/s");
+                if (uploading && !token.IsCancellationRequested)
+                    log(message);
+            });
+            var summary = await SendPackageAsync(ftp, zip, path, progress, token);
+            uploading = false;
+            token.ThrowIfCancellationRequested();
+            log(summary);
             uploaded?.Invoke();
             log(Translate("解压、注册服务并验证运行状态", "Extracting, registering and verifying service"));
             var version = t.ReleaseVersion != "" ? t.ReleaseVersion : await Task.Run(() => PackageVersion(zip, t.Entry), token);
             return await ApplyAsync("deploy", id, token, version);
         }
-        finally { try { await ftp.DeleteFileAsync(path, CancellationToken.None); } catch { log(Translate("请检查临时文件 ", "Check temporary file ") + path); } }
+        finally
+        {
+            uploading = false;
+            try { await Task.Run(() => ftp.DeleteFileAsync(path, CancellationToken.None)); }
+            catch { log(Translate("请检查临时文件 ", "Check temporary file ") + path); }
+        }
+    }
+
+    /// <summary>在后台打开并异步传输部署包，限制进度通知频率，结束时先释放本地文件。</summary>
+    /// <param name="ftp">本次部署独享的 SFTP 客户端。</param>
+    /// <param name="zip">已验证的本地发布包。</param>
+    /// <param name="path">本次部署的远程暂存路径。</param>
+    /// <param name="progress">调用方提供的限频进度通知。</param>
+    /// <param name="token">中断传输的取消令牌。</param>
+    /// <returns>已传输字节数、耗时和平均速度摘要。</returns>
+    static async Task<string> SendPackageAsync(SftpClient ftp, string zip, string path, IProgress<string> progress,
+        CancellationToken token)
+    {
+        if (SynchronizationContext.Current != null)
+            await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        token.ThrowIfCancellationRequested();
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        await using var file = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        long length = file.Length;
+        var upload = ftp.UploadFileAsync(file, path, token);
+        while (!upload.IsCompleted)
+        {
+            await Task.WhenAny(upload, Task.Delay(3000, token)).ConfigureAwait(false);
+            if (upload.IsCompleted || token.IsCancellationRequested)
+                break;
+            progress.Report(DeploymentLog.Uploading(file.Position, length, timer.Elapsed.TotalSeconds));
+        }
+        await upload.ConfigureAwait(false);
+        timer.Stop();
+        return DeploymentLog.Uploaded(length, timer.Elapsed.TotalSeconds);
     }
 
     /// <summary>
-    /// 释放 SSH 客户端和身份验证资源。
+    /// 按逆序关闭通道和凭据，即使网络已中断也继续释放其余资源。
     /// </summary>
     public void Dispose()
     {
-        foreach (var r in resources.AsEnumerable().Reverse())
-            r.Dispose();
+        for (int index = resources.Count - 1; index >= 0; index--)
+        {
+            try { resources[index].Dispose(); }
+            catch (Exception error) when (error is Renci.SshNet.Common.SshException or
+                IOException or System.Net.Sockets.SocketException or ObjectDisposedException) { }
+        }
+        resources.Clear();
     }
+
+    /// <summary>在后台关闭 SSH.NET 的同步连接，避免退出页面或结束操作时阻塞界面。</summary>
+    /// <returns>当前会话的连接与凭据已释放的任务。</returns>
+    public ValueTask DisposeAsync() => resources.Count == 0 ? ValueTask.CompletedTask : new(Task.Run(Dispose));
 }

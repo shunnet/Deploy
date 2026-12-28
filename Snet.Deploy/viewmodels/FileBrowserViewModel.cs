@@ -15,11 +15,17 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     readonly Action<Target> disconnected;
     readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     readonly string historyFile;
+    readonly string? transferOwner;
     DirectoryHistory history = new();
     // 最近访问会去重，前进和后退则需要保留同一会话中往返访问的顺序。
     readonly List<string> visitedDirectories = [];
     int directoryIndex = -1;
-    CancellationTokenSource? read;
+    // 一个请求可以在回收旧连接时立即开始。快速连续点击只保留最新的等待者。
+    readonly SemaphoreSlim readSlots = new(2, 2);
+    UiCancellation? read;
+    CancellationTokenSource? filter;
+    int navigationVersion;
+    int pendingSaves;
     RemoteListing? listing;
     RemoteFiles? idleBrowser;
     string? home;
@@ -27,7 +33,6 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     string group = "tree";
     bool visible;
     bool changing;
-    bool historyLoaded;
     bool historyWritable;
 
     /// <summary>创建与已核验连接绑定的浏览器。</summary>
@@ -37,9 +42,10 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <param name="operate">单机操作互斥入口。</param>
     /// <param name="log">运行日志。</param>
     /// <param name="disconnected">连接失效回调。</param>
+    /// <param name="transferOwner">同一账号已有文件工作区时，提示在哪一行恢复原任务。</param>
     public FileBrowserViewModel(Target target, bool preview, IDesktopDialogs desktop,
         Func<Target, string, Func<CancellationToken, Task<string>>, CancellationToken, Task<bool>> operate,
-        Action<Target, string> log, Action<Target> disconnected)
+        Action<Target, string> log, Action<Target> disconnected, string? transferOwner = null)
     {
         this.target = target;
         this.preview = preview;
@@ -47,14 +53,15 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         this.operate = operate;
         this.log = log;
         this.disconnected = disconnected;
+        this.transferOwner = transferOwner;
         historyFile = DirectoryHistory.StorePath(target);
         journal = new TransferJournal(target);
-        BrowseCommand = new AsyncRelayCommand<string>(BrowseAsync, _ => !changing);
+        BrowseCommand = new AsyncRelayCommand<string>(BrowseAsync, _ => !changing, AsyncRelayCommandOptions.AllowConcurrentExecutions);
         ActionCommand = new AsyncRelayCommand<string>(action => ActAsync(action, Selected));
         MenuCommand = new AsyncRelayCommand<string>(action => ActAsync(action, MenuEntry));
         QueueCommand = new RelayCommand<string>(ManageQueue);
         UploadCommand = new AsyncRelayCommand(StartAsync, () => CanUpload);
-        RemoveCommand = new RelayCommand<TransferRowViewModel>(Remove);
+        RemoveCommand = new AsyncRelayCommand<TransferRowViewModel>(RemoveAsync);
         if (preview)
         {
             home = "/home/deploy";
@@ -85,6 +92,11 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <summary>连接发生变更后拒绝复用原主机的待传文件和选择。</summary>
     public bool MatchesServer => DirectoryHistory.StorePath(target) == historyFile;
 
+    /// <summary>识别已打开的同身份队列，包含还在恢复中的任务及当前会话新建的传输。</summary>
+    /// <param name="identity">待进入主机的目录偏好路径，与断点身份使用同一摘要。</param>
+    /// <returns>使用相同断点目录且仍属于原连接时为真。</returns>
+    internal bool OwnsTransfers(string identity) => historyFile == identity && MatchesServer;
+
     /// <summary>地址栏跳转、前进后退、刷新、返回上级和侧栏切换。</summary>
     public IAsyncRelayCommand<string> BrowseCommand { get; }
 
@@ -105,7 +117,13 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     public string Query
     {
         get => GetProperty(() => Query) ?? "";
-        set { SetProperty(() => Query, value); Filter(); }
+        set
+        {
+            if (value == Query)
+                return;
+            SetProperty(() => Query, value);
+            _ = FilterAsync(true);
+        }
     }
 
     /// <summary>已加载的目录，未连接时为空。</summary>
@@ -139,7 +157,10 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     public string Group => group;
 
     /// <summary>未提交地址、请求中或离开页面时禁止写入。</summary>
-    public bool Ready => visible && !changing && read == null && listing != null && Address == CurrentPath && !Running;
+    public bool Ready => visible && !changing && read == null && filter == null && listing != null && Address == CurrentPath && !Running;
+
+    /// <summary>关闭窗口前等待已提交的本地记录写入或清理完成。</summary>
+    internal bool SavingFiles => pendingSaves != 0 || removing;
 
     /// <summary>当前选择能否重命名或删除。</summary>
     public bool CanChangeSelected => Ready && MenuEntry is { IsLink: false } entry && RemotePath.CanModify(entry.Path);
@@ -148,7 +169,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     public string FreeText => listing?.FreeBytes is { } bytes ? Translate("可用 ", "Free ") + SizeText(bytes) : "";
 
     /// <summary>加载和空目录状态。</summary>
-    public string EmptyText => read != null ? Translate("正在读取目录…", "Loading directory…") :
+    public string EmptyText => read != null || filter != null ? Translate("正在读取目录…", "Loading directory…") :
         Entries.Length != 0 ? "" : Query.Length > 0 ? Translate("没有匹配项", "No matches") :
         listing == null ? "" : Translate("此目录为空", "This folder is empty");
 
@@ -164,23 +185,17 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     public async Task ShowAsync()
     {
         visible = true;
-        if (!historyLoaded && !preview)
-        {
-            historyLoaded = true;
-            try
-            {
-                history = DirectoryHistory.Load(historyFile);
-                historyWritable = true;
-            }
-            catch (Exception ex) { log(target, ex.Message); }
-        }
+        var currentVisit = ++navigationVersion;
         if (!preview)
         {
-            await (restore ??= LoadPausedAsync());
+            await (restore ??= RestoreAsync());
             if (!visible || !MatchesServer)
                 return;
         }
         Relocalize();
+        // 还原期间用户可能已主动打开目录或切换包，不用初始路径覆盖该请求。
+        if (currentVisit != navigationVersion)
+            return;
         if (Running || target.ActivePackageId == Guid.Empty || listing != null && viewedPackage == target.ActivePackageId)
             await ReadAsync(listing?.Path);
         else
@@ -190,11 +205,29 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         }
     }
 
+    /// <summary>首次访问时按顺序恢复目录偏好和断点，同一会话重入共用一次读取。</summary>
+    /// <returns>队列可供本次浏览使用时完成。</returns>
+    async Task RestoreAsync()
+    {
+        try
+        {
+            history = await DirectoryHistory.LoadAsync(historyFile);
+            historyWritable = true;
+        }
+        catch (Exception ex) { log(target, ex.Message); }
+        if (transferOwner == null)
+            await LoadPausedAsync();
+        else
+            log(target, Translate($"同一 SSH 账户的历史断点已由「{transferOwner}」接管，请到该服务器行继续原任务。",
+                $"Previous transfers for this SSH account belong to [{transferOwner}]. Resume them in that server row."));
+    }
+
     /// <summary>停止未完成的目录请求，避免旧请求覆盖新选择。</summary>
     public void Hide()
     {
         visible = false;
-        read?.Cancel();
+        UiCancellation.Request(read);
+        filter?.Cancel();
         read = null;
         if (idleBrowser != null)
         {
@@ -288,8 +321,9 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <returns>读取任务。</returns>
     async Task ReadAsync(string? path, bool locating = false, bool entering = false, int? visitIndex = null)
     {
-        read?.Cancel();
-        using var source = new CancellationTokenSource();
+        navigationVersion++;
+        UiCancellation.Request(read);
+        await using var source = new UiCancellation();
         read = source;
         if (!locating)
         {
@@ -299,8 +333,14 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         }
         UpdateActions();
         bool failedConnection = false;
+        bool acquired = false;
         try
         {
+            if (restore is { IsCompleted: false })
+                await restore.WaitAsync(source.Token);
+            await readSlots.WaitAsync(source.Token);
+            acquired = true;
+            source.Token.ThrowIfCancellationRequested();
             if (path != null)
                 path = RemotePath.Normalize(path);
             RemoteListing result;
@@ -359,15 +399,18 @@ internal sealed partial class FileBrowserViewModel : BindNotify
                 SetProperty(() => Query, "");
             listing = result;
             Address = result.Path;
-            history.Recent.Remove(result.Path);
-            history.Recent.Insert(0, result.Path);
-            if (history.Recent.Count > 12)
-                history.Recent.RemoveAt(12);
-            SaveHistory();
-            Filter();
+            if (history.Recent.FirstOrDefault() != result.Path)
+            {
+                history.Recent.Remove(result.Path);
+                history.Recent.Insert(0, result.Path);
+                if (history.Recent.Count > 12)
+                    history.Recent.RemoveAt(12);
+                _ = SaveHistoryAsync();
+            }
             OnPropertyChanged(nameof(CurrentPath));
             OnPropertyChanged(nameof(FreeText));
             OnPropertyChanged(nameof(TargetPath));
+            await FilterAsync();
         }
         catch (Exception ex)
         {
@@ -376,17 +419,20 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             if (listing != null && listing.Path == path)
             {
                 listing = null;
-                Filter();
+                await FilterAsync();
                 OnPropertyChanged(nameof(CurrentPath));
                 OnPropertyChanged(nameof(FreeText));
             }
             Address = CurrentPath;
             Report(ex.Message);
-            if (failedConnection)
+            // 浏览和传输使用不同通道。上传仍在运行时保留队列和暂停入口，由传输通道判断自身连接。
+            if (failedConnection && !Running)
                 disconnected(target);
         }
         finally
         {
+            if (acquired)
+                readSlots.Release();
             if (read == source)
             {
                 read = null;
@@ -395,12 +441,51 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         }
     }
 
-    /// <summary>筛选时取消隐藏行的选中状态，防止误传到不可见目录。</summary>
-    void Filter()
+    /// <summary>小目录即时显示。大目录只在后台筛选快照，输入变化或切页时丢弃过期结果。</summary>
+    /// <param name="typing">连续输入时合并大目录的多次搜索。</param>
+    /// <returns>将仍然有效的结果交还给界面线程。</returns>
+    async Task FilterAsync(bool typing = false)
     {
+        filter?.Cancel();
         Selected = null;
-        Entries = listing?.Entries.Where(item => !item.Name.StartsWith('.') &&
-            item.Name.Contains(Query, StringComparison.OrdinalIgnoreCase)).ToArray() ?? [];
+        var snapshot = listing;
+        var query = Query;
+        if (snapshot == null || snapshot.Entries.Length <= 512)
+        {
+            filter = null;
+            SetEntries(snapshot?.Filter(query, CancellationToken.None) ?? []);
+            UpdateActions();
+            return;
+        }
+        using var current = new CancellationTokenSource();
+        filter = current;
+        SetEntries([]);
+        UpdateActions();
+        try
+        {
+            if (typing && query.Length != 0)
+                await Task.Delay(120, current.Token);
+            var entries = await Task.Run(() => snapshot.Filter(query, current.Token), current.Token);
+            if (!current.IsCancellationRequested && visible && snapshot == listing)
+                SetEntries(entries);
+        }
+        catch (OperationCanceledException) when (current.IsCancellationRequested) { }
+        catch (Exception error) { if (visible && !current.IsCancellationRequested) Report(error.Message); }
+        finally
+        {
+            if (filter == current)
+            {
+                filter = null;
+                UpdateActions();
+            }
+        }
+    }
+
+    /// <summary>将列表和目录树一起替换，避免逐项通知造成界面阻塞。</summary>
+    /// <param name="entries">仅包含可见条目的目录快照。</param>
+    void SetEntries(RemoteEntry[] entries)
+    {
+        Entries = entries;
         OnPropertyChanged(nameof(Entries));
         OnPropertyChanged(nameof(EmptyText));
         RefreshShortcuts();
@@ -420,7 +505,8 @@ internal sealed partial class FileBrowserViewModel : BindNotify
                 path = RemotePath.Child(path, name);
                 rows.Add(new(path, name, PackIconKind.FolderOpenOutline, new(Math.Min(5, ++depth) * 10, 0, 0, 0), path == CurrentPath));
             }
-            foreach (var child in Entries.Where(entry => entry.IsDirectory && !entry.IsLink).Take(50))
+            // 远程列表按目录优先排序，遇到第一个文件就停止，不扫描后面的全部文件。
+            foreach (var child in Entries.TakeWhile(entry => entry.IsDirectory).Where(entry => !entry.IsLink).Take(50))
                 rows.Add(new(child.Path, child.Name, PackIconKind.FolderOutline, new(Math.Min(5, depth + 1) * 10, 0, 0, 0), false));
         }
         else
@@ -440,21 +526,24 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     {
         if (!history.Stars.Remove(path))
             history.Stars.Insert(0, path);
-        SaveHistory();
+        _ = SaveHistoryAsync();
         RefreshShortcuts();
     }
 
-    /// <summary>保存少量目录偏好，写入失败时保留当前会话内的记录。</summary>
-    void SaveHistory()
+    /// <summary>保存独立的目录偏好快照，写入失败时保留当前会话内的记录。</summary>
+    /// <returns>持久化完成或记录失败原因的任务。</returns>
+    async Task SaveHistoryAsync()
     {
         if (!historyWritable)
             return;
-        try { history.Save(historyFile); }
+        pendingSaves++;
+        try { await history.SaveAsync(historyFile); }
         catch (Exception ex)
         {
             historyWritable = false;
             Report(ex.Message);
         }
+        finally { pendingSaves--; }
     }
 
     /// <summary>更新交互状态和队列按钮。</summary>

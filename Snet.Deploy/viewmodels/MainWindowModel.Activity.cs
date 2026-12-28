@@ -55,7 +55,8 @@ internal sealed partial class MainWindowModel
             return;
         if (Path.GetExtension(file).ToLowerInvariant() is not (".txt" or ".log"))
             throw new IOException(Translate("请选择 .txt 或 .log 文件", "Choose a .txt or .log file"));
-        await File.WriteAllTextAsync(file, snapshot, lifetime.Token);
+        var token = lifetime.Token;
+        await Task.Run(() => File.WriteAllTextAsync(file, snapshot, token), token);
     }));
 
     /// <summary>清空界面和本次会话保存的筛选记录。</summary>

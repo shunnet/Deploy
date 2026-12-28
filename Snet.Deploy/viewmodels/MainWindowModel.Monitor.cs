@@ -3,7 +3,7 @@ namespace Snet.Deploy;
 /// <summary>仅为当前可见的目标复用一个采样连接。</summary>
 internal sealed partial class MainWindowModel
 {
-    CancellationTokenSource? monitoring;
+    UiCancellation? monitoring;
     IRelayCommand? toggleMonitorCommand;
 
     /// <summary>暂停只停止采样，保留当前页和最后一帧。</summary>
@@ -36,7 +36,7 @@ internal sealed partial class MainWindowModel
         }
         var source = monitoring;
         monitoring = null;
-        source?.Cancel();
+        UiCancellation.Request(source);
         MonitorNote = Translate("已暂停采样", "Monitoring paused") +
             (target.History.LastOrDefault() is { } last ? $"  ·  {last.At:HH:mm:ss}" : "");
     });
@@ -173,7 +173,7 @@ internal sealed partial class MainWindowModel
     {
         var previous = monitoring;
         monitoring = null;
-        previous?.Cancel();
+        UiCancellation.Request(previous);
         Metrics = [];
         MonitorNote = note;
         samplingError = prompt;
@@ -191,9 +191,9 @@ internal sealed partial class MainWindowModel
             return;
         }
         ResetMonitor(Translate("正在连接监控通道…", "Connecting to monitoring session…"));
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        await using var source = new UiCancellation(lifetime.Token);
         monitoring = source;
-        using var remote = new Remote(target);
+        await using var remote = new Remote(target);
         bool connected = false;
         try
         {

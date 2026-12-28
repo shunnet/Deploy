@@ -60,7 +60,7 @@
                            Click="FocusCommandLine" ToolTip="{local:Text '下一条命令 (↓)','Next command (↓)'}">
                     <md:PackIcon Kind="ChevronDown"/>
                 </ui:Button>
-                <ui:Button x:Name="SendButton" Style="{StaticResource ToolbarButton}" Command="{Binding SendCommand}"
+                <ui:Button x:Name="SendButton" Style="{StaticResource ToolbarButton}" Margin="3,0,0,0" Command="{Binding SendCommand}"
                            IsEnabled="{Binding Connected,FallbackValue=False}" Click="FocusCommandLine"
                            ToolTip="{local:Text '发送命令 (Enter)','Send command (Enter)'}">
                     <md:PackIcon Kind="Send"/>
@@ -77,7 +77,7 @@
         </DockPanel>
         <DockPanel Grid.Row="2" Margin="8,0" VerticalAlignment="Center"
                    Visibility="{Binding SudoPrompt,Converter={StaticResource Visible},FallbackValue=Collapsed}">
-            <ui:Button x:Name="SubmitPasswordButton" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}"
+            <ui:Button x:Name="SubmitPasswordButton" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="3,0,0,0"
                        Click="SendPassword" ToolTip="{local:Text '提交本次 sudo 密码 (Enter)','Submit sudo password once (Enter)'}">
                 <md:PackIcon Kind="Send"/>
             </ui:Button>

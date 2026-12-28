@@ -33,10 +33,12 @@ internal sealed partial class MainWindowModel
             items.Add(t);
         }
         Log(Translate("监控节点 01 · 主机指纹已核对", "Monitor 01 · Host fingerprint verified"), "SSH", items[0]);
-        Log(Translate("监控节点 01 · 生成 Monitor.zip", "Monitor 01 · Building Monitor.zip"), "Build", items[0]);
-        Log(Translate("监控节点 02 · 健康检查超时", "Monitor 02 · Health check timed out"), "Error", items[1]);
-        Log(Translate("监控节点 01 · 上传完成 38.6 MiB", "Monitor 01 · Uploaded 38.6 MiB"), "SFTP", items[0]);
-        Log(Translate("监控节点 01 · 安装并验证服务", "Monitor 01 · Installing and verifying service"), "Deploy", items[0]);
+        var context = new DeploymentLog(items[0].Name, "Monitor");
+        Log(context.Format(Translate("正在准备部署包", "Preparing package")), "Build", items[0]);
+        Log(new DeploymentLog(items[1].Name, "Gateway").Format(Translate("健康检查超时", "Health check timed out")), "Error", items[1]);
+        Log(context.Format(DeploymentLog.Uploading(24L << 20, 40L << 20, 6)), "SFTP", items[0]);
+        Log(context.Format(DeploymentLog.Uploaded(40L << 20, 10)), "SFTP", items[0]);
+        Log(context.Format(Translate("安装并验证服务", "Installing and verifying service")), "Deploy", items[0]);
 
     }
 

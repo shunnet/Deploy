@@ -190,8 +190,8 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
     /// <returns>两端文件长度、摘要和状态均一致时完成。</returns>
     private async Task VerifyContentAsync(string path, string target, TransferStamp stamp, TransferStamp received, CancellationToken token)
     {
-        var original = await source.PrefixHashAsync(path, stamp.Length, options, token);
-        var actual = await destination.PrefixHashAsync(target, stamp.Length, options, token);
+        var original = await source.PrefixHashAsync(path, stamp.Length, buffer, options, token);
+        var actual = await destination.PrefixHashAsync(target, stamp.Length, buffer, options, token);
         if (received.Length != stamp.Length || !original.AsSpan().SequenceEqual(actual) ||
             await source.StatAsync(path, token) != stamp || await destination.StatAsync(target, token) != received)
             throw Changed(target);
@@ -235,10 +235,11 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
         var id = state.TemporaryId ?? state.ReservedId ?? Guid.NewGuid();
         var temp = destination.PartialPath(target, id);
         long offset = partial?.Length ?? 0;
-        if (offset > 0)
+        // 完整分片无需追加，改名前仍强制执行整文件校验，避免重复读取相同的全部字节。
+        if (offset > 0 && (!recovering || offset < stamp.Length))
         {
-            var original = await source.PrefixHashAsync(path, offset, options, token);
-            var written = await destination.PrefixHashAsync(temp, offset, options, token);
+            var original = await source.PrefixHashAsync(path, offset, buffer, options, token);
+            var written = await destination.PrefixHashAsync(temp, offset, buffer, options, token);
             if (!original.AsSpan().SequenceEqual(written) || await source.StatAsync(path, token) != stamp)
                 throw Changed(temp);
         }

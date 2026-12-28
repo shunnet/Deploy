@@ -7,11 +7,12 @@ namespace Snet.Deploy;
 internal sealed partial class FileBrowserViewModel
 {
     volatile bool pause;
-    CancellationTokenSource? pauseSignal;
-    CancellationTokenSource? transfer;
+    UiCancellation? pauseSignal;
+    UiCancellation? transfer;
     readonly Stopwatch elapsed = new();
     string activeDestination = "";
     bool adding;
+    bool removing;
 
     /// <summary>本次会话的文件与目录，以及上次暂停的上传和下载。</summary>
     public ObservableCollection<TransferRowViewModel> Queue { get; } = [];
@@ -23,7 +24,7 @@ internal sealed partial class FileBrowserViewModel
     public IAsyncRelayCommand UploadCommand { get; }
 
     /// <summary>从队列移除记录，失败时通过专用按钮重试。</summary>
-    public IRelayCommand<TransferRowViewModel> RemoveCommand { get; }
+    public IAsyncRelayCommand<TransferRowViewModel> RemoveCommand { get; }
 
     /// <summary>对新上传或下载的临时文件进行 SHA256 回读校验。</summary>
     public bool Verify
@@ -55,10 +56,10 @@ internal sealed partial class FileBrowserViewModel
     public bool HasPaused => Queue.Any(row => row.Paused);
 
     /// <summary>队列非活动状态下允许更改来源。</summary>
-    public bool Editable => !Running && !adding;
+    public bool Editable => !Running && !adding && !removing && restore is not { IsCompleted: false };
 
     /// <summary>只上传等待中的任务，已完成项不会因再次点击而重复提交。</summary>
-    public bool CanUpload => Ready && !adding && Queue.Any(row => row.State == "waiting" && row.LocalDestination == null);
+    public bool CanUpload => Ready && Editable && Queue.Any(row => row.State == "waiting" && row.LocalDestination == null);
 
     /// <summary>传输时始终显示本批次开始时的目标。</summary>
     public string TargetPath => Running ? activeDestination : Destination;
@@ -72,7 +73,7 @@ internal sealed partial class FileBrowserViewModel
             if (Running)
             {
                 if (action == "cancel")
-                    transfer?.Cancel();
+                    UiCancellation.Request(transfer);
                 if (action == "pause")
                     RequestPause();
                 return;
@@ -83,14 +84,7 @@ internal sealed partial class FileBrowserViewModel
             {
                 case "files": _ = AddAsync(dialogs.PickFiles()); break;
                 case "folders": _ = AddAsync(dialogs.PickFolders()); break;
-                case "clear":
-                    foreach (var row in Queue.ToArray())
-                    {
-                        ForgetCheckpoint(row);
-                        Queue.Remove(row);
-                    }
-                    UpdateActions();
-                    break;
+                case "clear": _ = RemoveRowsAsync(Queue.ToArray()); break;
                 case "resume": _ = ResumeSavedAsync(); break;
                 case "verify": Verify = !Verify; break;
             }
@@ -131,8 +125,13 @@ internal sealed partial class FileBrowserViewModel
             });
             if (!MatchesServer)
                 return;
+            int inserted = 0;
             foreach (var row in result)
+            {
                 Queue.Add(new(row.Path, row.Folder, row.Size) { UploadedDirectory = history.FindUpload(row.Path) });
+                if (++inserted % 64 == 0)
+                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            }
         }
         catch (Exception ex) { Report(ex.Message); }
         finally
@@ -145,13 +144,60 @@ internal sealed partial class FileBrowserViewModel
 
     /// <summary>移除单个任务，不删除任何文件。</summary>
     /// <param name="row">待移除记录。</param>
-    void Remove(TransferRowViewModel? row)
+    /// <returns>单项移除及断点清理任务。</returns>
+    Task RemoveAsync(TransferRowViewModel? row) =>
+        row != null && Queue.Contains(row) ? RemoveRowsAsync([row]) : Task.CompletedTask;
+
+    /// <summary>批量清理本地断点，整批成功时只更新一次列表。失败的记录保留供用户重试。</summary>
+    /// <param name="rows">请求移除时冻结的行，不包含后续新建任务。</param>
+    /// <returns>断点清理和队列刷新完成时结束。</returns>
+    async Task RemoveRowsAsync(TransferRowViewModel[] rows)
     {
-        if (row != null && Editable && Queue.Contains(row))
+        if (!Editable || rows.Length == 0)
+            return;
+        removing = true;
+        OnPropertyChanged(nameof(Editable));
+        UpdateActions();
+        try
         {
-            try { ForgetCheckpoint(row); }
-            catch (Exception ex) { Report(ex.Message); return; }
-            Queue.Remove(row);
+            var ids = rows.Where(checkpoints.ContainsKey).Select(row => checkpoints[row].Id).ToArray();
+            var failed = new HashSet<Guid>();
+            if (ids.Length > 0)
+            {
+                var message = await Task.Run(() =>
+                {
+                    string? error = null;
+                    foreach (var id in ids)
+                    {
+                        try { journal.Remove(id); }
+                        catch (Exception ex) { failed.Add(id); error ??= ex.Message; }
+                    }
+                    return error;
+                });
+                if (message != null)
+                    Report(message);
+            }
+            if (failed.Count == 0 && rows.Length == Queue.Count)
+            {
+                checkpoints.Clear();
+                Queue.Clear();
+            }
+            else
+            {
+                foreach (var item in rows)
+                {
+                    if (checkpoints.TryGetValue(item, out var saved) && failed.Contains(saved.Id))
+                        continue;
+                    checkpoints.Remove(item);
+                    Queue.Remove(item);
+                }
+            }
+        }
+        catch (Exception ex) { Report(ex.Message); }
+        finally
+        {
+            removing = false;
+            OnPropertyChanged(nameof(Editable));
             UpdateActions();
         }
     }
@@ -209,7 +255,7 @@ internal sealed partial class FileBrowserViewModel
             switch (action)
             {
                 case "top": Queue.Move(Queue.IndexOf(row), 0); break;
-                case "remove": Remove(row); break;
+                case "remove": await RemoveAsync(row); break;
                 case "send" when row.CanSend: await RunQueueAsync([row], Destination); break;
                 case "resume": await ResumeSavedAsync(row); break;
             }
@@ -241,8 +287,8 @@ internal sealed partial class FileBrowserViewModel
             Message = Translate("离线演示，不执行实际传输。", "Offline preview. No files transferred.");
             return;
         }
-        using var source = new CancellationTokenSource();
-        using var signal = new CancellationTokenSource();
+        await using var source = new UiCancellation();
+        await using var signal = new UiCancellation();
         pauseSignal = signal;
         transfer = source;
         activeDestination = destination;
@@ -307,6 +353,7 @@ internal sealed partial class FileBrowserViewModel
                     elapsed.Restart();
                     Speed = recovering ? Translate("核对断点…", "Checking progress…") : "";
                     long? initialBytes = null;
+                    long nextLog = 3000;
                     var progress = new Progress<TransferProgress>(value =>
                     {
                         if (row.State != "running" || source != transfer || pause)
@@ -320,6 +367,15 @@ internal sealed partial class FileBrowserViewModel
                         {
                             var seconds = Math.Ceiling((value.Total - value.Completed) / rate);
                             Speed = SizeText((long)rate) + "/s · " + Translate($"剩余 {seconds:0} 秒", $"{seconds:0}s left");
+                            if (elapsed.ElapsedMilliseconds >= nextLog && value.Completed < value.Total)
+                            {
+                                nextLog = elapsed.ElapsedMilliseconds + 3000;
+                                var action = row.LocalDestination == null ? Translate("上传", "Uploading") : Translate("下载", "Downloading");
+                                var scope = row.Folder ? Translate("目录总进度 ", "folder progress ") : "";
+                                var percent = Math.Min(99, (int)row.Percent);
+                                log(target, Translate($"文件「{value.Name}」", $"File [{value.Name}]") +
+                                    $" - {action} {scope}{percent}% · {SizeText((long)rate)}/s");
+                            }
                         }
                     });
                     var options = new TransferOptions(verify, WaitAsync, progress, ResolveAsync)
@@ -347,14 +403,14 @@ internal sealed partial class FileBrowserViewModel
                     }
                     catch (Exception ex) when (ex is OperationCanceledException || token.IsCancellationRequested)
                     {
-                        source.Cancel();
+                        UiCancellation.Request(source);
                         if (checkpoint.Files.Values.Any(file => file.TemporaryId != null ||
                             recovering && !checkpoint.InFlight && file.ReservedId != null && file.Committed == null))
                             await SavePausedAsync(rows, batch, index);
                         else
                         {
                             row.Update("cancelled");
-                            try { ForgetCheckpoint(row, checkpoint); }
+                            try { await ForgetCheckpointAsync(row, checkpoint); }
                             catch (Exception error) { Report(error.Message); }
                         }
                         throw;
@@ -372,7 +428,7 @@ internal sealed partial class FileBrowserViewModel
                         }
                         failed++;
                         row.Update("failed", ex.Message);
-                        try { ForgetCheckpoint(row, checkpoint); }
+                        try { await ForgetCheckpointAsync(row, checkpoint); }
                         catch (Exception error) { Report(error.Message); }
                     }
                 }
@@ -405,9 +461,10 @@ internal sealed partial class FileBrowserViewModel
             Speed = "";
             UpdateTransfer();
             if (rows[0].LocalDestination == null)
-                SaveHistory();
+                _ = SaveHistoryAsync();
         }
-        if (visible && rows[0].LocalDestination == null && MatchesServer && listing != null && read == null)
+        if (visible && rows[0].LocalDestination == null && MatchesServer && Ready &&
+            (CurrentPath == destination || CurrentPath.StartsWith(destination.TrimEnd('/') + "/", StringComparison.Ordinal)))
         {
             var selected = Selected?.Path;
             var location = CurrentPath;
@@ -439,7 +496,7 @@ internal sealed partial class FileBrowserViewModel
         if (!CanPause)
             return;
         pause = true;
-        pauseSignal?.Cancel();
+        UiCancellation.Request(pauseSignal);
         elapsed.Stop();
         Speed = Translate("正在保存断点…", "Saving progress…");
         OnPropertyChanged(nameof(Paused));

@@ -3,7 +3,7 @@ namespace Snet.Deploy;
 /// <summary>服务器详情的一次性系统快照，与持续监控的采样历史相互独立。</summary>
 internal sealed partial class MainWindowModel
 {
-    CancellationTokenSource? snapshotSource;
+    UiCancellation? snapshotSource;
     Target? snapshotTarget;
     IAsyncRelayCommand? refreshSnapshotCommand;
 
@@ -90,7 +90,7 @@ internal sealed partial class MainWindowModel
         var previous = snapshotSource;
         snapshotSource = null;
         snapshotTarget = null;
-        previous?.Cancel();
+        UiCancellation.Request(previous);
     }
 
     /// <summary>复用测试连接的 SSH 会话，一条命令读取系统字段与单次监控数据。</summary>
@@ -127,13 +127,13 @@ internal sealed partial class MainWindowModel
             NotifySnapshot();
             return;
         }
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        await using var source = new UiCancellation(lifetime.Token);
         snapshotSource = source;
         snapshotTarget = target;
         NotifySnapshot();
         try
         {
-            using var remote = new Remote(target);
+            await using var remote = new Remote(target);
             await ReadSnapshotAsync(target, remote, source.Token);
         }
         catch (Exception) when (source.IsCancellationRequested) { }

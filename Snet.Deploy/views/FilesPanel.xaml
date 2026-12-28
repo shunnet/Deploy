@@ -18,12 +18,30 @@
             </Style>
             <Style x:Key="FileRow" TargetType="ListViewItem" BasedOn="{StaticResource WorkspaceRow}">
                 <Setter Property="Margin" Value="0,1"/>
-                <Setter Property="Padding" Value="6,0"/>
+                <Setter Property="Padding" Value="7,0,3,0"/>
                 <Style.Triggers>
+                    <!-- WPF-UI 的滚动条覆盖内容，出现时对整行让出热区。 -->
+                    <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility,RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Value="Visible">
+                        <Setter Property="Margin" Value="0,1,12,1"/>
+                    </DataTrigger>
                     <Trigger Property="IsSelected" Value="True">
                         <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
                     </Trigger>
                 </Style.Triggers>
+            </Style>
+            <!-- 所有状态保持行高 30。行尾按钮的上、下、右及相邻按钮间距均为 3。 -->
+            <Style x:Key="FileAction" TargetType="ui:Button" BasedOn="{StaticResource CompactButton}">
+                <Setter Property="Width" Value="24"/>
+                <Setter Property="Height" Value="24"/>
+            </Style>
+            <Style x:Key="DirectoryHeader" TargetType="Border" BasedOn="{StaticResource PanelBar}">
+                <Setter Property="Height" Value="35"/>
+                <Setter Property="Padding" Value="3"/>
+                <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            </Style>
+            <Style x:Key="ShortcutButton" TargetType="ui:Button" BasedOn="{StaticResource PanelTool}">
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                <Setter Property="Width" Value="Auto"/>
             </Style>
             <Style x:Key="FilesList" TargetType="ui:ListView" BasedOn="{StaticResource FlatList}">
                 <Setter Property="ItemContainerStyle" Value="{StaticResource FileRow}"/>
@@ -51,7 +69,7 @@
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition x:Name="LocalHeight" Height="142"/>
+            <RowDefinition x:Name="LocalHeight" Height="147"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition/>
             <RowDefinition Height="Auto"/>
@@ -126,12 +144,12 @@
                     </ui:ListView.ItemContainerStyle>
                     <ui:ListView.ItemTemplate>
                         <DataTemplate>
-                            <Grid MinHeight="28" ToolTip="{Binding Detail}">
+                            <Grid Height="30" ToolTip="{Binding Detail}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="24"/>
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="80"/>
-                                    <ColumnDefinition Width="74"/>
+                                    <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
@@ -142,17 +160,32 @@
                                     <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                                 </DockPanel>
                                 <snet:TextBlockEx Grid.Column="2" Style="{StaticResource FileNote}" Text="{Binding Size}" HorizontalAlignment="Right"/>
-                                <Grid Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <ui:ProgressRing Width="40" Height="40" Margin="0,1" IsIndeterminate="False"
+                                <Grid Grid.Column="3" VerticalAlignment="Center">
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="Width" Value="74"/>
+                                            <Style.Triggers>
+                                                <!-- 暂停和继续按钮占 27，保留大小列的位置。 -->
+                                                <DataTrigger Binding="{Binding ShowProgress}" Value="True">
+                                                    <Setter Property="Width" Value="47"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
+                                    <ui:ProgressRing Width="30" Height="30" HorizontalAlignment="Right" IsIndeterminate="False"
+                                                     ToolTip="{Binding Status}" ToolTipService.InitialShowDelay="0"
                                                      Visibility="{Binding ShowProgress,Converter={StaticResource Visible}}"
                                                      Progress="{Binding Percent,Mode=OneWay}" AutomationProperties.Name="{Binding Status}"
                                                      Foreground="{DynamicResource SystemFillColorSuccessBrush}">
                                         <ui:ProgressRing.Template>
                                             <ControlTemplate TargetType="ui:ProgressRing">
-                                                <Grid>
-                                                    <Ellipse Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="2.5" Opacity=".18"/>
-                                                    <ui:Arc x:Name="Indicator" EndAngle="{TemplateBinding EngAngle}" Stroke="{TemplateBinding Foreground}"
-                                                            StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                                <Grid Background="Transparent">
+                                                    <!-- 与右侧播放、暂停图标的可见外圈对齐，整行高度都可悬停。 -->
+                                                    <Grid Width="16" Height="16">
+                                                        <Ellipse Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.6" Opacity=".22"/>
+                                                        <ui:Arc x:Name="Indicator" EndAngle="{TemplateBinding EngAngle}" Stroke="{TemplateBinding Foreground}"
+                                                                StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                                    </Grid>
                                                 </Grid>
                                                 <ControlTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding Paused}" Value="True">
@@ -167,32 +200,29 @@
                                             <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource FileNote}">
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding ShowProgress}" Value="True">
-                                                        <Setter Property="FontSize" Value="11"/>
-                                                        <Setter Property="FontWeight" Value="SemiBold"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                                        <Setter Property="Opacity" Value="1"/>
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </snet:TextBlockEx.Style>
                                     </snet:TextBlockEx>
                                 </Grid>
-                                <ui:Button Grid.Column="4" Style="{StaticResource CompactButton}" Visibility="{Binding CanPause,Converter={StaticResource Visible}}"
+                                <ui:Button Grid.Column="4" Style="{StaticResource FileAction}" Margin="0,0,3,0" Visibility="{Binding CanPause,Converter={StaticResource Visible}}"
                                            IsEnabled="{Binding DataContext.CanPause,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
                                            Click="QueueItemAction" Tag="pause" ToolTip="{local:Text '暂停传输并保存进度','Pause and save progress'}">
                                     <md:PackIcon Kind="PauseCircleOutline" Width="20" Height="20"/>
                                 </ui:Button>
-                                <ui:Button Grid.Column="4" Style="{StaticResource CompactButton}" Visibility="{Binding Paused,Converter={StaticResource Visible}}"
+                                <ui:Button Grid.Column="4" Style="{StaticResource FileAction}" Margin="0,0,3,0" Visibility="{Binding Paused,Converter={StaticResource Visible}}"
                                            IsEnabled="{Binding DataContext.CanResume,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
                                            Click="QueueItemAction" Tag="resume" ToolTip="{Binding ResumeHint}">
                                     <md:PackIcon Kind="PlayCircleOutline" Width="20" Height="20" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
                                 </ui:Button>
-                                <ui:Button Grid.Column="4" Style="{StaticResource CompactButton}" Visibility="{Binding Retryable,Converter={StaticResource Visible}}"
+                                <ui:Button Grid.Column="4" Style="{StaticResource FileAction}" Margin="0,0,3,0" Visibility="{Binding Retryable,Converter={StaticResource Visible}}"
                                            IsEnabled="{Binding DataContext.Ready,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
                                            Click="Retry" ToolTip="{local:Text '重试此项','Retry item'}">
                                     <md:PackIcon Kind="Refresh"/>
                                 </ui:Button>
-                                <ui:Button Grid.Column="5" Style="{StaticResource CompactButton}" ToolTip="{local:Text '移出队列','Remove from queue'}"
+                                <ui:Button Grid.Column="5" Style="{StaticResource FileAction}" ToolTip="{local:Text '移出队列','Remove from queue'}"
                                            IsEnabled="{Binding DataContext.Editable,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
                                            Command="{Binding DataContext.RemoveCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}">
                                     <md:PackIcon Kind="Close" Width="14" Height="14"/>
@@ -280,51 +310,50 @@
                 <ColumnDefinition x:Name="SideWidth" Width="204"/>
                 <ColumnDefinition/>
             </Grid.ColumnDefinitions>
-            <Border x:Name="DirectoryBranch" Padding="{DynamicResource FilePaneInset}" BorderThickness="0,0,1,0"
+            <Border x:Name="DirectoryBranch" BorderThickness="0,0,1,0"
                     BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                 <DockPanel>
-                    <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,2">
-                        <ui:Button Command="{Binding BrowseCommand}" CommandParameter="tree" ToolTip="{local:Text '目录树','Tree'}" Padding="0" Height="26">
-                            <ui:Button.Style>
-                                <Style TargetType="ui:Button" BasedOn="{StaticResource ActionButton}">
-                                    <Setter Property="HorizontalAlignment" Value="Stretch"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Group}" Value="tree">
-                                            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ui:Button.Style>
-                            <md:PackIcon Kind="FileTreeOutline"/>
-                        </ui:Button>
-                        <ui:Button Command="{Binding BrowseCommand}" CommandParameter="stars" ToolTip="{local:Text '常用目录','Favorites'}" Padding="0" Height="26">
-                            <ui:Button.Style>
-                                <Style TargetType="ui:Button" BasedOn="{StaticResource ActionButton}">
-                                    <Setter Property="HorizontalAlignment" Value="Stretch"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Group}" Value="stars">
-                                            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ui:Button.Style>
-                            <md:PackIcon Kind="StarOutline"/>
-                        </ui:Button>
-                        <ui:Button Command="{Binding BrowseCommand}" CommandParameter="recent" ToolTip="{local:Text '最近使用','Recent'}" Padding="0" Height="26">
-                            <ui:Button.Style>
-                                <Style TargetType="ui:Button" BasedOn="{StaticResource ActionButton}">
-                                    <Setter Property="HorizontalAlignment" Value="Stretch"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Group}" Value="recent">
-                                            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ui:Button.Style>
-                            <md:PackIcon Kind="History"/>
-                        </ui:Button>
-                    </UniformGrid>
-                    <ui:ListView x:Name="SideList" Style="{StaticResource FilesList}" ItemsSource="{Binding Shortcuts}">
+                    <Border x:Name="ShortcutBar" DockPanel.Dock="Top" Style="{StaticResource DirectoryHeader}">
+                        <UniformGrid Rows="1">
+                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="tree" ToolTip="{local:Text '目录树','Tree'}" Margin="0,0,2,0">
+                                <ui:Button.Style>
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource ShortcutButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Group}" Value="tree">
+                                                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:Button.Style>
+                                <md:PackIcon Kind="FileTreeOutline"/>
+                            </ui:Button>
+                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="stars" ToolTip="{local:Text '常用目录','Favorites'}">
+                                <ui:Button.Style>
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource ShortcutButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Group}" Value="stars">
+                                                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:Button.Style>
+                                <md:PackIcon Kind="StarOutline"/>
+                            </ui:Button>
+                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="recent" ToolTip="{local:Text '最近使用','Recent'}" Margin="2,0,0,0">
+                                <ui:Button.Style>
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource ShortcutButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Group}" Value="recent">
+                                                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:Button.Style>
+                                <md:PackIcon Kind="History"/>
+                            </ui:Button>
+                        </UniformGrid>
+                    </Border>
+                    <ui:ListView x:Name="SideList" Margin="{DynamicResource FilePaneInset}" Style="{StaticResource FilesList}" ItemsSource="{Binding Shortcuts}">
                         <ui:ListView.ItemTemplate>
                             <DataTemplate>
                                 <ui:Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0" Margin="0" Height="26"
@@ -351,27 +380,40 @@
                     </ui:ListView>
                 </DockPanel>
             </Border>
-            <Grid Grid.Column="1" Margin="{DynamicResource FilePaneInset}">
+            <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
-                    <RowDefinition x:Name="HeadingHeight" Height="28"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition/>
                 </Grid.RowDefinitions>
-                <DockPanel Margin="6,0" ClipToBounds="True">
-                    <snet:TextBlockEx DockPanel.Dock="Right" Width="144" Style="{StaticResource FileNote}" Text="{local:Text '修改时间','Modified'}"/>
-                    <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{local:Text '名称','Name'}"/>
-                </DockPanel>
-                <ui:ListView x:Name="RemoteList" Grid.Row="1" ItemsSource="{Binding Entries}" Style="{StaticResource FilesList}"
+                <Border x:Name="DirectoryColumns" Style="{StaticResource DirectoryHeader}" Padding="0">
+                    <DockPanel Margin="{DynamicResource FilePaneInset}" ClipToBounds="True">
+                        <snet:TextBlockEx x:Name="ModifiedHeader" DockPanel.Dock="Right" Width="144" Margin="0,0,3,0" Style="{StaticResource FileNote}" Text="{local:Text '修改时间','Modified'}"/>
+                        <snet:TextBlockEx Margin="7,0,0,0" Style="{StaticResource FileNote}" Text="{local:Text '名称','Name'}"/>
+                    </DockPanel>
+                </Border>
+                <ui:ListView x:Name="RemoteList" Grid.Row="1" Margin="{DynamicResource FilePaneInset}" ItemsSource="{Binding Entries}" Style="{StaticResource FilesList}"
                              SelectedItem="{Binding Selected,Mode=TwoWay}" SelectionMode="Single"
                              PreviewMouseRightButtonUp="ContextAction" MouseDoubleClick="EnterFolder" PreviewKeyDown="RowKey">
                     <ui:ListView.ItemTemplate>
                         <DataTemplate>
-                            <DockPanel Height="28" ToolTip="{Binding Path}">
-                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource CompactButton}" Click="More"
+                            <DockPanel Height="30" ToolTip="{Binding Path}">
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource FileAction}" Click="More"
                                            ToolTip="{local:Text '更多操作','More actions'}">
                                     <md:PackIcon Kind="DotsHorizontal"/>
                                 </ui:Button>
-                                <snet:TextBlockEx DockPanel.Dock="Right" Width="119" Style="{StaticResource FileNote}"
-                                                  Text="{Binding Modified,StringFormat={}{0:MM-dd HH:mm}}"/>
+                                <snet:TextBlockEx DockPanel.Dock="Right" Text="{Binding Modified,StringFormat={}{0:MM-dd HH:mm}}">
+                                    <snet:TextBlockEx.Style>
+                                        <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource FileNote}">
+                                            <Setter Property="Width" Value="120"/>
+                                            <Style.Triggers>
+                                                <!-- 从时间列扣除滚动条占用的空间，保持列头和日期左对齐。 -->
+                                                <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility,RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Value="Visible">
+                                                    <Setter Property="Width" Value="108"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </snet:TextBlockEx.Style>
+                                </snet:TextBlockEx>
                                 <md:PackIcon DockPanel.Dock="Right" Margin="6,0,12,0" Kind="CheckCircleOutline"
                                              Foreground="{DynamicResource SystemFillColorSuccessBrush}">
                                     <md:PackIcon.Style>
@@ -435,7 +477,7 @@
                                    ToolTip="{local:Text '继续上次传输','Resume last transfer'}">
                             <md:PackIcon Kind="PlayCircleOutline" Width="20" Height="20" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
                         </ui:Button>
-                        <ui:Button x:Name="Upload" Style="{StaticResource PanelTool}" Command="{Binding UploadCommand}" Margin="0"
+                        <ui:Button x:Name="Upload" Style="{StaticResource PanelTool}" Command="{Binding UploadCommand}" Margin="1,0,0,0"
                                    ToolTip="{local:Text '上传到所选目录','Upload to destination'}">
                             <md:PackIcon x:Name="UploadIcon" Kind="CloudUploadOutline"/>
                         </ui:Button>
@@ -446,7 +488,7 @@
                                    IsEnabled="{Binding CanPause}" ToolTip="{local:Text '暂停传输并保存进度','Pause and save progress'}">
                             <md:PackIcon Kind="Pause"/>
                         </ui:Button>
-                        <ui:Button Style="{StaticResource PanelTool}" Command="{Binding QueueCommand}" CommandParameter="cancel" Margin="0"
+                        <ui:Button Style="{StaticResource PanelTool}" Command="{Binding QueueCommand}" CommandParameter="cancel" Margin="1,0,0,0"
                                    ToolTip="{local:Text '取消传输','Cancel transfer'}">
                             <md:PackIcon Kind="StopCircleOutline"/>
                         </ui:Button>

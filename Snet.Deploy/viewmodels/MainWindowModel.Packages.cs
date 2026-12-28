@@ -108,6 +108,8 @@ internal sealed partial class MainWindowModel
             try
             {
                 var version = await Task.Run(() => SourceInfo.VersionHint(row.Package.Settings), lifetime.Token);
+                if (closing || !ReferenceEquals(rows, PackageRows))
+                    return;
                 if (version != "")
                     row.Version = version;
             }
@@ -177,11 +179,15 @@ internal sealed partial class MainWindowModel
     /// <returns>工作区持久化与绑定刷新任务。</returns>
     async Task CommitPackagesAsync(List<PackageProfile> next)
     {
-        if (active.Count != 0 || batch != null)
+        if (active.Count != 0 || batch != null || reservations.Count != 0)
             throw new InvalidOperationException(Translate("请等待当前任务结束后修改包", "Wait for running tasks before changing packages"));
         var updated = RebindPackages(items, packages, next);
-        await SaveAsync(updated, next);
+        // 所有服务器的服务名、路径和端口冲突由保存流程在后台统一校验。
+        await SaveAsync(updated, next, validate: true);
         int index = items.FindIndex(item => ReferenceEquals(item, Current));
+        for (int i = 0; i < items.Count; i++)
+            if (!ReferenceEquals(items[i], updated[i]))
+                RebindFiles(items[i], updated[i]);
         packages = next;
         items.Clear();
         items.AddRange(updated);
@@ -189,28 +195,26 @@ internal sealed partial class MainWindowModel
         Refresh();
     }
 
-    /// <summary>校验完整部署顺序，仅重建受修改包影响的服务上下文，保留主机身份和已有选择。</summary>
+    /// <summary>仅重建受修改包影响的服务上下文，保留主机身份和已有选择。完整冲突检查在保存前执行。</summary>
     /// <param name="servers">当前工作区目标。</param>
     /// <param name="previous">保存前的包清单。</param>
     /// <param name="next">待写入的包清单。</param>
     /// <returns>顺序不变的新目标集合。</returns>
     internal static List<Target> RebindPackages(List<Target> servers, List<PackageProfile> previous, List<PackageProfile> next)
     {
-        var validated = PackageCatalog.Materialize(servers, next);
+        var updated = servers.ToList();
         var old = previous.ToDictionary(p => p.Id);
         var catalog = next.ToDictionary(p => p.Id);
         for (var i = 0; i < servers.Count; i++)
         {
             var original = servers[i];
-            if (original.PackageIds.All(id => ReferenceEquals(old.GetValueOrDefault(id), catalog[id])))
-            {
-                validated[i] = original;
+            if (original.PackageIds.All(id => ReferenceEquals(old.GetValueOrDefault(id), catalog.GetValueOrDefault(id))))
                 continue;
-            }
-            if (original.PackageIds.Contains(original.ActivePackageId))
-                validated[i] = catalog[original.ActivePackageId].Bind(original);
-            validated[i].Report = "尚未检查";
+            var profiles = PackageCatalog.ResolveIndexed(original, catalog);
+            var selected = profiles.FirstOrDefault(profile => profile.Id == original.ActivePackageId) ?? profiles[0];
+            updated[i] = selected.Bind(original);
+            updated[i].Report = "尚未检查";
         }
-        return validated;
+        return updated;
     }
 }

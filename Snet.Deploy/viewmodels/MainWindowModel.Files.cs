@@ -23,11 +23,20 @@ internal sealed partial class MainWindowModel
     {
         if (browsers.TryGetValue(target, out var previous) && !previous.MatchesServer)
             browsers.Remove(target);
-        Files = browsers.GetValue(target, server => new FileBrowserViewModel(server, preview, dialogs,
-            (host, state, run, token) => RunOperationAsync(host, state, run,
-                host.State is "已部署" or "预检通过" ? host.State : "已连接", token),
-            (host, message) => Log(host.Name + " · " + message, "SFTP", host),
-            MarkDisconnected));
+        if (!browsers.TryGetValue(target, out var browser))
+        {
+            // 相同 SSH 身份可有多条服务器记录。只有首个工作区能认领磁盘断点，
+            // 其它行仍可独立浏览、创建新任务，不会同时恢复或清空另一行的活动分片。
+            var identity = DirectoryHistory.StorePath(target);
+            var owner = items.FirstOrDefault(other => browsers.TryGetValue(other, out var open) && open.OwnsTransfers(identity));
+            browser = new FileBrowserViewModel(target, preview, dialogs,
+                (host, state, run, token) => RunOperationAsync(host, state, run,
+                    host.State is "已部署" or "预检通过" ? host.State : "已连接", token),
+                (host, message) => Log(DeploymentLog.Server(host.Name) + message, "SFTP", host),
+                MarkDisconnected, owner?.Name);
+            browsers.Add(target, browser);
+        }
+        Files = browser;
         _ = RunGuardedAsync(Files.ShowAsync);
     }
 

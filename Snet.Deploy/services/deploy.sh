@@ -361,6 +361,7 @@ def owns_connection(conn):
                     and 'socket:['+fields[9]+']' in sockets):
                 return True
     return False
+last_status=None
 for i in range(5):
     conn=(http.client.HTTPSConnection if u.scheme=="https" else http.client.HTTPConnection)(u.hostname,u.port,timeout=5)
     try:
@@ -371,11 +372,17 @@ for i in range(5):
         else:
             sys.exit('HTTP listener does not belong to the service process')
         conn.request('GET',u.path or '/')
-        if 200 <= conn.getresponse().status < 300: break
+        last_status=conn.getresponse().status
+        if 200 <= last_status < 300:
+            print(f'本机健康检查通过 / Loopback health check passed: HTTP {last_status}')
+            break
     except (OSError,http.client.HTTPException): pass
     finally: conn.close()
     if i < 4: time.sleep(1)
-else: sys.exit('HTTP health check failed: expected 2xx from the service process')
+else:
+    result=f'HTTP {last_status}' if last_status else '无响应 / No response'
+    hint='请检查健康接口的访问策略 / Check health endpoint access policy' if last_status in (401,403) else '需要返回 2xx / Expected 2xx'
+    sys.exit(f'HTTP 健康检查失败 / HTTP health check failed: {result} · {hint}')
 PY
 fi
 check_running
@@ -398,4 +405,7 @@ elif [ "$action" = deploy ] && [ -n "$previous" ]; then
     cleanup_release "$previous" retired || echo "旧包清理失败 / Retired release cleanup failed"
 fi
 if [ "$action" = deploy ] && [ -n "${listen:-}" ]; then echo "ASPNETCORE_URLS=$listen"; fi
-echo "服务运行正常 / Service is running: $dest"
+echo "systemd 进程运行中 / Service process is running: $dest"
+if [ -z "$health" ]; then
+    echo "未配置 HTTP 健康检查，未验证网页访问 / No HTTP health check configured. Web access was not tested."
+fi

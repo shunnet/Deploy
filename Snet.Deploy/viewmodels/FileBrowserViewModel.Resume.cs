@@ -27,6 +27,8 @@ internal sealed partial class FileBrowserViewModel
                 row.MarkPaused(item.Destination, item.InFlight ? null : item.Progress);
                 checkpoints.Add(row, item);
                 Queue.Add(row);
+                if (Queue.Count % 64 == 0)
+                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             }
             if (saved.Count > 0)
                 log(target, Translate($"已找回 {saved.Count} 个暂停任务，点击继续可从断点恢复。",
@@ -136,11 +138,10 @@ internal sealed partial class FileBrowserViewModel
     /// <summary>完成或主动移除时清理本机续传记录，不通过记录删除源文件或正式目标。</summary>
     /// <param name="row">需要释放的队列项。</param>
     /// <param name="current">运行中的新任务还未进入暂停列表，使用其原始标识清理。</param>
-    void ForgetCheckpoint(TransferRowViewModel row, TransferCheckpoint? current = null)
+    /// <returns>移除本地记录后才清理内存索引。</returns>
+    async Task ForgetCheckpointAsync(TransferRowViewModel row, TransferCheckpoint current)
     {
-        if (current == null && !checkpoints.TryGetValue(row, out current))
-            return;
-        journal.Remove(current.Id);
+        await Task.Run(() => journal.Remove(current.Id));
         checkpoints.Remove(row);
     }
 }

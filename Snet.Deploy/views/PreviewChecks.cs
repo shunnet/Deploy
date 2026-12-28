@@ -331,10 +331,6 @@ internal static class PreviewChecks
             // 页签编号保持兼容，视觉顺序为版本记录、命令台、文件、设置。
             if (!tabs.TakeLast(4).Select(tab => tab.CommandParameter as string).SequenceEqual(["4", "5", "6", "3"]))
                 throw new InvalidOperationException("Expected Versions, Terminal, Files, Settings at the end of navigation");
-            var first = tabs.First();
-            var origin = first.TranslatePoint(new Point(), bar);
-            if (Math.Abs(origin.X - 6) > 1 || Math.Abs(origin.Y - 6) > 1)
-                throw new InvalidOperationException($"Workspace tab spacing: {origin}");
         }
         if (workbench.DataContext is MainWindowModel { HasServers: true } model &&
             (!details.IsVisible || details.Style != workbench.FindResource("WorkspaceGroup") ||
@@ -367,6 +363,7 @@ internal static class PreviewChecks
             throw new InvalidOperationException("Workspace gaps: " + string.Join(", ", gaps));
         if (view.ServerDetails.IsVisible)
         {
+            CheckNavigationSpacing(view);
             var details = Bounds(view.ServerDetails);
             if (Math.Abs(details.Top - top.Bottom - 10) > 1 || Math.Abs(log.Top - details.Bottom - 10) > 1 ||
                 Math.Abs(details.Left - top.Left) > 1 || Math.Abs(packages.Left - details.Right - 10) > 1)
@@ -697,6 +694,10 @@ internal static class PreviewChecks
     {
         var original = files.Queue[0];
         var session = files.Server.SessionId;
+        var duplicate = files.Server with { SessionId = Guid.NewGuid(), Name = "Other slot" };
+        if (!files.OwnsTransfers(DirectoryHistory.StorePath(duplicate)) || files.Rebind(duplicate) ||
+            files.OwnsTransfers(DirectoryHistory.StorePath(duplicate with { Pin = "different-host-key" })))
+            throw new InvalidOperationException("Transfer ownership or host identity boundary");
         model.ActivatePackageCommand.Execute(model.PackageRows[2]);
         if (files.Destination != "/opt/snet/monitor/models" || model.Current?.ActivePackageId != model.PackageRows[0].Package.Id)
             throw new InvalidOperationException("Missing package folder changed selection");
@@ -779,6 +780,8 @@ internal static class PreviewChecks
     {
         if (!list.IsVisible)
             return;
+        var scrollbar = Descendants(list).OfType<System.Windows.Controls.Primitives.ScrollBar>()
+            .FirstOrDefault(bar => bar.IsVisible && bar.Orientation == System.Windows.Controls.Orientation.Vertical && bar.Maximum > bar.Minimum);
         foreach (var row in Descendants(list).OfType<System.Windows.Controls.ListViewItem>().Where(item => item.IsVisible))
         {
             string name = row.DataContext switch
@@ -794,12 +797,74 @@ internal static class PreviewChecks
             var line = label.ContentStart.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward);
             double textY = label.TranslatePoint(new Point(0, line.Top + line.Height / 2), row).Y;
             double iconY = icon.TranslatePoint(new Point(0, icon.ActualHeight / 2), row).Y;
+            if (row.DataContext is TransferRowViewModel or RemoteEntry)
+            {
+                var actions = Descendants(row).OfType<Ui.Button>().Where(button => button.IsVisible)
+                    .OrderByDescending(button => button.TranslatePoint(new Point(), row).X).ToArray();
+                int expected = row.DataContext is TransferRowViewModel transferRow &&
+                    (transferRow.CanPause || transferRow.Paused || transferRow.Retryable) ? 2 : 1;
+                if (actions.Length != expected)
+                    throw new InvalidOperationException($"{list.Name}: expected {expected} row actions, got {actions.Length}");
+                double edge = row.ActualWidth;
+                foreach (var button in actions)
+                {
+                    var action = new Rect(button.TranslatePoint(new Point(), row), button.RenderSize);
+                    if (action.Width < 24 || action.Width != action.Height || Math.Abs(action.Top - 3) > 1 ||
+                        Math.Abs(row.ActualHeight - action.Bottom - 3) > 1 || Math.Abs(edge - action.Right - 3) > 1)
+                        throw new InvalidOperationException($"{list.Name}: row {row.RenderSize}, action {action}, right edge {edge}");
+                    if (scrollbar != null && action.Right > scrollbar.TranslatePoint(new Point(), row).X + 1)
+                        throw new InvalidOperationException($"{list.Name}: action overlaps the scrollbar");
+                    var point = button.TranslatePoint(new Point(action.Width - 3, action.Height / 2), list);
+                    if (button.IsEnabled && point.Y >= 0 && point.Y < list.ActualHeight &&
+                        (list.InputHitTest(point) is not DependencyObject hit || (hit != button && !button.IsAncestorOf(hit))))
+                        throw new InvalidOperationException($"{list.Name}: action edge is not clickable at {point}");
+                    edge = action.Left;
+                }
+            }
             if (line.IsEmpty || Math.Abs(iconY - textY) > 1 || Math.Abs(iconY - row.ActualHeight / 2) > 1)
                 throw new InvalidOperationException($"{list.Name} / {name}: text {textY}, icon {iconY}, height {row.ActualHeight}");
         }
     }
 
-    /// <summary>检查百分比只出现一次且居于进度环中央，未开始和完成后不保留进度环。</summary>
+    /// <summary>窄窗口下页签随 Viewbox 等比缩小，容器边距不缩放。按实际可见边界检查间隔和垂直居中。</summary>
+    /// <param name="view">完成布局的工作台。</param>
+    static void CheckNavigationSpacing(Workbench view)
+    {
+        var bar = view.NavigationBar;
+        var tabs = Descendants(bar).OfType<Ui.Button>().Where(tab => tab.IsVisible).ToArray();
+        if (tabs.Length != 7)
+            throw new InvalidOperationException($"Visible navigation tabs: {tabs.Length}");
+        double previous = 0;
+        foreach (var tab in tabs)
+        {
+            var bounds = tab.TransformToAncestor(bar).TransformBounds(new Rect(tab.RenderSize));
+            var scale = bounds.Height / tab.ActualHeight;
+            var gap = previous == 0 ? 3 + 3 * scale : 6 * scale;
+            if (!(scale > 0 && scale <= 1.001) || Math.Abs(bounds.Left - previous - gap) > 1 ||
+                Math.Abs(bounds.Top + bounds.Height / 2 - bar.ActualHeight / 2) > 1 ||
+                bounds.Right > bar.ActualWidth || bounds.Top < 5)
+                throw new InvalidOperationException($"Workspace tab {tab.CommandParameter}: {bounds}, bar {bar.RenderSize}, scale {scale}");
+            previous = bounds.Right;
+        }
+    }
+
+    /// <summary>比较进度轨道和操作图标的可见外圈，检查两个圆的位置和行尾按钮间隔。</summary>
+    /// <param name="row">当前已排版的传输行。</param>
+    /// <param name="ring">拥有整行高度悬停范围的进度控件。</param>
+    static void CheckProgressIcon(FrameworkElement row, Ui.ProgressRing ring)
+    {
+        var track = Descendants(ring).OfType<System.Windows.Shapes.Ellipse>().Single();
+        var button = Descendants(row).OfType<Ui.Button>().Single(item => item.IsVisible && item.Tag is "pause" or "resume");
+        var icon = (MaterialDesignThemes.Wpf.PackIcon)button.Content;
+        var center = track.TranslatePoint(new Point(track.ActualWidth / 2, track.ActualHeight / 2), row);
+        var other = icon.TranslatePoint(new Point(icon.ActualWidth / 2, icon.ActualHeight / 2), row);
+        // Material Design 的播放和暂停圆环在 24 单位的画布上占 20。
+        if (Math.Abs(track.ActualWidth - icon.ActualWidth * 20 / 24) > 1 || track.ActualHeight != track.ActualWidth ||
+            Math.Abs(center.Y - other.Y) > 1 || Math.Abs(other.X - center.X - 27) > 1)
+            throw new InvalidOperationException($"Progress circle {track.RenderSize} at {center}, action {icon.RenderSize} at {other}");
+    }
+
+    /// <summary>进度环仅悬停时显示百分比，未开始和完成后不保留进度环。</summary>
     /// <param name="view">已加载的文件页。</param>
     /// <param name="files">只包含演示数据的传输队列。</param>
     /// <param name="small">是否为最小窗口。</param>
@@ -818,18 +883,23 @@ internal static class PreviewChecks
                 view.UpdateLayout();
                 var row = (FrameworkElement)view.LocalList.ItemContainerGenerator.ContainerFromItem(item);
                 var ring = Descendants(view.LocalList).OfType<Ui.ProgressRing>().Single(control => control.IsVisible);
-                var label = Descendants(row).OfType<TextBlockEx>().Single(text => text.Text == $"{percent}%");
-                var center = label.TranslatePoint(new Point(label.ActualWidth / 2, label.ActualHeight / 2), ring);
+                var center = new Point(ring.ActualWidth / 2, ring.ActualHeight / 2);
                 if (ring.IsIndeterminate || Math.Abs(ring.Progress - percent) > .1 ||
-                    Math.Abs(center.X - ring.ActualWidth / 2) > 1 || Math.Abs(center.Y - ring.ActualHeight / 2) > 1 ||
-                    label.ActualWidth > ring.ActualWidth - 6 || ring.ActualHeight + 2 > row.ActualHeight)
-                    throw new InvalidOperationException($"File progress {ring.Progress}, label {label.RenderSize} at {center}, ring {ring.RenderSize}, row {row.RenderSize}");
+                    ring.ActualWidth != ring.ActualHeight || ring.ActualHeight != row.ActualHeight ||
+                    Math.Abs(row.ActualHeight - 30) > 1 || ring.InputHitTest(center) == null ||
+                    !Equals(ring.ToolTip, $"{percent}%") || System.Windows.Controls.ToolTipService.GetInitialShowDelay(ring) != 0 ||
+                    Descendants(row).OfType<TextBlockEx>().Any(text => text.IsVisible && text.Text == item.Status))
+                    throw new InvalidOperationException($"File progress {ring.Progress}, tooltip {ring.ToolTip}, ring {ring.RenderSize}, row {row.RenderSize}");
+                CheckProgressIcon(row, ring);
                 CheckFileRowAlignment(view.LocalList);
                 if (percent == 67)
                     await CheckResumeRowAsync(view, files, item, small);
                 if (percent is 10 or 100)
                     Capture(Window.GetWindow(view), $"progress-{percent}{(small ? "-small" : "")}.png");
             }
+            item.Update("failed");
+            view.UpdateLayout();
+            CheckFileRowAlignment(view.LocalList);
             item.Update("done");
             view.UpdateLayout();
             if (Descendants(view.LocalList).OfType<Ui.ProgressRing>().Any(ring => ring.IsVisible))
@@ -863,12 +933,15 @@ internal static class PreviewChecks
         files.Relocalize();
         view.UpdateLayout();
         var ring = Descendants(row).OfType<Ui.ProgressRing>().Single(control => control.IsVisible);
-        if (item.Status != "67%" || Math.Abs(ring.Progress - 67) > .1 || !item.Detail.Contains(destination) ||
+        if (!Equals(ring.ToolTip, "67%") || ring.ActualHeight != row.ActualHeight ||
+            Descendants(row).OfType<TextBlockEx>().Any(text => text.IsVisible && text.Text == item.Status) ||
+            Math.Abs(ring.Progress - 67) > .1 || !item.Detail.Contains(destination) ||
             resume.ToolTip is not string hint || !hint.Contains(destination) ||
             pause.IsVisible || !resume.IsVisible || !resume.IsEnabled || !view.ResumeBatch.IsVisible ||
             !view.ResumeBatch.IsEnabled || view.ResumeBatch.Command != files.QueueCommand ||
             !Equals(view.ResumeBatch.CommandParameter, "resume"))
             throw new InvalidOperationException("Paused row lost progress, original destination or resume controls");
+        CheckProgressIcon(row, ring);
         CheckFileRowAlignment(view.LocalList);
         Capture(Window.GetWindow(view), small ? "files-paused-small.png" : "files-paused.png");
 
@@ -924,6 +997,33 @@ internal static class PreviewChecks
             if (view.DirectoryBranch.BorderThickness.Right != 1 || Math.Abs(branch.Top - bar.Bottom) > 1 ||
                 Math.Abs(branch.Bottom - footer.Top) > 1)
                 throw new InvalidOperationException($"Directory divider {branch}, address {bar}, footer {footer}");
+            var shortcuts = Bounds(view.ShortcutBar);
+            var columns = Bounds(view.DirectoryColumns);
+            if (view.ShortcutBar.BorderThickness.Bottom != 1 || Math.Abs(shortcuts.Left) > 1 ||
+                Math.Abs(shortcuts.Top - bar.Bottom) > 1 || Math.Abs(shortcuts.Right + 1 - branch.Right) > 1 ||
+                (view.DirectoryColumns.IsVisible && (view.DirectoryColumns.BorderThickness.Bottom != 1 ||
+                 Math.Abs(columns.Bottom - shortcuts.Bottom) > 1 || Math.Abs(columns.Left - branch.Right) > 1 ||
+                 Math.Abs(columns.Right - view.ActualWidth) > 1)))
+                throw new InvalidOperationException($"Shortcut divider {shortcuts}, columns {columns}, branch {branch}");
+            var buttons = Descendants(view.ShortcutBar).OfType<Ui.Button>().Select(Bounds).ToArray();
+            double left = shortcuts.Left;
+            foreach (var button in buttons)
+            {
+                if (Math.Abs(button.Left - left - 3) > 1 || Math.Abs(button.Top - shortcuts.Top - 3) > 1 ||
+                    Math.Abs(shortcuts.Bottom - button.Bottom - 4) > 1)
+                    throw new InvalidOperationException($"Shortcut {button}, left {left}, header {shortcuts}");
+                left = button.Right;
+            }
+            if (buttons.Length != 3 || Math.Abs(shortcuts.Right - left - 3) > 1)
+                throw new InvalidOperationException("Directory shortcut alignment");
+            if (view.DirectoryColumns.IsVisible)
+            {
+                var modified = Bounds(view.ModifiedHeader);
+                foreach (var date in Descendants(view.RemoteList).OfType<TextBlockEx>().Where(text =>
+                    text.IsVisible && text.DataContext is RemoteEntry entry && text.Text == entry.Modified.ToString("MM-dd HH:mm")))
+                    if (Math.Abs(Bounds(date).Left - modified.Left) > 1)
+                        throw new InvalidOperationException($"Date {Bounds(date)} does not align with header {modified}");
+            }
             if (view.DropDivider.IsVisible)
             {
                 var drop = Bounds(view.DropDivider);
@@ -982,6 +1082,7 @@ internal static class PreviewChecks
     {
         model.TabCommand.Execute("6");
         await Task.Delay(160);
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
         var view = Descendants(window).OfType<FilesPanel>().Single();
         if (!view.IsVisible || model.Files is not { } files || !files.Ready || !files.CanUpload ||
             files.Entries.Length != 7 || view.AddFolders.Command != files.QueueCommand ||
@@ -1064,7 +1165,7 @@ internal static class PreviewChecks
                 if (retry.UploadedDirectory != "/opt/snet/monitor/层级 A")
                     throw new InvalidOperationException("Empty folder upload lost top-level name");
                 foreach (var row in files.Queue.Skip(3).ToArray())
-                    files.RemoveCommand.Execute(row);
+                    await files.RemoveCommand.ExecuteAsync(row);
                 if (files.Queue.Count != 3 || !File.Exists(local) || !folder.Exists || !secondFolder.Exists)
                     throw new InvalidOperationException("Removing queue entries changed local sources");
             }
@@ -1111,6 +1212,20 @@ internal static class PreviewChecks
         await files.BrowseAsync("star");
         if (!files.Starred)
             throw new InvalidOperationException("Favorite folder");
+        if (view.ShortcutBar.IsVisible)
+        {
+            var groups = Descendants(view.ShortcutBar).OfType<Ui.Button>().ToArray();
+            foreach (var group in new[] { "stars", "recent", "tree" })
+            {
+                var button = groups.Single(item => Equals(item.CommandParameter, group));
+                if (button.Command != files.BrowseCommand || !button.IsEnabled)
+                    throw new InvalidOperationException("Directory shortcut unavailable: " + group);
+                await files.BrowseCommand.ExecuteAsync(group);
+                view.UpdateLayout();
+                if (files.Group != group || files.CurrentPath != "/opt/snet/monitor")
+                    throw new InvalidOperationException("Switching shortcuts changed the directory: " + group);
+            }
+        }
         await files.BrowseAsync("star");
         if (files.Entries.Any(item => item.Name.StartsWith('.')))
             throw new InvalidOperationException("Unexpected dotfile in directory listing");
@@ -1182,6 +1297,17 @@ internal static class PreviewChecks
             throw new InvalidOperationException($"Terminal header {bar}, tabs {tabs}");
     }
 
+    /// <summary>普通命令和密码发送按钮均与输出区右边缘对齐，上下留白相同。</summary>
+    /// <param name="panel">可见的命令台。</param>
+    /// <param name="button">当前模式的发送按钮。</param>
+    static void CheckTerminalButton(TerminalPanel panel, Ui.Button button)
+    {
+        var bounds = new Rect(button.TranslatePoint(new Point(), panel), button.RenderSize);
+        if (!button.IsVisible || Math.Abs(panel.ActualWidth - bounds.Right - 8) > 1 ||
+            Math.Abs(panel.ActualHeight - bounds.Bottom - 8) > 1 || Math.Abs(panel.ActualHeight - bounds.Top - 42) > 1)
+            throw new InvalidOperationException($"{button.Name} {bounds}, terminal {panel.RenderSize}");
+    }
+
     /// <summary>以模拟提示验证实际掩码控件、回车与按钮提交及离开提示时的输入清理。</summary>
     /// <param name="window">用于检查大小窗口布局的离线窗口。</param>
     /// <param name="panel">真实命令台控件。</param>
@@ -1191,12 +1317,14 @@ internal static class PreviewChecks
     static async Task CheckSudoInputAsync(MainWindow window, TerminalPanel panel, TerminalViewModel shell, bool small)
     {
         const string sample = "sample-only";
+        CheckTerminalButton(panel, panel.SendButton);
         var input = panel.SudoInput;
         shell.ApplyOutput(shell.Output + "sudo -v\n" + Translate("[sudo: authenticate] 密码： ", "[sudo: authenticate] Password: "));
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
         if (!input.IsVisible || input.Password.Length != 0 || panel.TerminalInput.IsVisible || panel.PreviousButton.IsVisible ||
             input.ActualWidth < 150 || input.IsUndoEnabled || input.RevealButtonEnabled)
             throw new InvalidOperationException("Masked sudo input layout");
+        CheckTerminalButton(panel, panel.SubmitPasswordButton);
         input.SelectedText = sample;
         if (input.Password != sample || input.Text.Contains(sample) || shell.Input.Length != 0)
             throw new InvalidOperationException("Password must stay in the masked control");
@@ -1273,6 +1401,14 @@ internal static class PreviewChecks
             throw new InvalidOperationException("Reselecting Settings discarded the network editor");
         if (view.NetworkPane.StaticIp.ActualWidth < 148 || !view.NetworkPane.StaticIp.IsVisible || editor.Ip != "192.168.10.41" || editor.Prefix != "24")
             throw new InvalidOperationException("Static IP editor binding");
+        var form = view.NetworkPane.AddressForm;
+        var apply = view.NetworkPane.ApplyAddress;
+        var prefix = view.NetworkPane.PrefixInput;
+        var corner = apply.TranslatePoint(new Point(apply.ActualWidth, apply.ActualHeight), form);
+        var prefixRight = prefix.TranslatePoint(new Point(prefix.ActualWidth, 0), form).X;
+        if (Math.Abs(form.ActualWidth - corner.X - 10) > 1 || Math.Abs(form.ActualHeight - corner.Y - 10) > 1 ||
+            (System.Windows.Controls.Grid.GetRow(view.NetworkPane.AddressActions) == 2 && Math.Abs(prefixRight - corner.X) > 1))
+            throw new InvalidOperationException($"Address editor {form.RenderSize}, apply {corner}, prefix right {prefixRight}");
         Capture(window, small ? "network-small.png" : "network.png");
         view.NetworkPane.Adapters.SelectedIndex = 3;
         window.UpdateLayout();

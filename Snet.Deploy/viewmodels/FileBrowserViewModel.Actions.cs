@@ -137,7 +137,7 @@ internal sealed partial class FileBrowserViewModel
                             await remote.RenameAsync(entry!.Path, destinationPath!, token);
                             return Translate("已重命名为 ", "Renamed to ") + destinationPath;
                         }
-                        var recursive = entry!.IsDirectory && (await remote.ListAsync(entry.Path, token)).Entries.Length != 0;
+                        var recursive = entry!.IsDirectory && await remote.HasEntriesAsync(entry.Path, token);
                         if (recursive && (!visible || !await desktop.ConfirmAsync(
                             Translate("确认删除非空文件夹", "Delete non-empty folder?"),
                             $"{target.User}@{target.Host}:{target.Port}\n{entry.Path}\n\n" +

@@ -5,7 +5,7 @@ namespace Snet.Deploy;
 /// <summary>按当前主机和页签管理网络读取和经确认的变更，禁止跨主机复用快照。</summary>
 internal sealed partial class MainWindowModel
 {
-    CancellationTokenSource? networkSource;
+    UiCancellation? networkSource;
     IAsyncRelayCommand? refreshNetworkCommand;
 
     /// <summary>当前主机已经通过 SSH 验证且打开了设置。</summary>
@@ -34,7 +34,7 @@ internal sealed partial class MainWindowModel
     {
         var source = networkSource;
         networkSource = null;
-        source?.Cancel();
+        UiCancellation.Request(source);
         Network = null;
         NetworkStatus = "";
     }
@@ -53,10 +53,10 @@ internal sealed partial class MainWindowModel
             NetworkStatus = Translate("正在验证网络变更…", "Verifying network changes…");
             return;
         }
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        await using var source = new UiCancellation(lifetime.Token);
         networkSource = source;
         NetworkStatus = Translate("正在读取网卡与 IP 地址…", "Reading adapters and IP addresses…");
-        using var remote = new Remote(target);
+        await using var remote = new Remote(target);
         try
         {
             if (!preview)
@@ -142,7 +142,8 @@ internal sealed partial class MainWindowModel
             try
             {
                 var receipt = new NetworkReceipt(snapshot.BootId, expected, oldAddress);
-                await receipt.SaveAsync(NetworkReceipt.FilePath(Config.Root, target, adapter));
+                var path = NetworkReceipt.FilePath(Config.Root, target, adapter);
+                await Task.Run(() => receipt.SaveAsync(path));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

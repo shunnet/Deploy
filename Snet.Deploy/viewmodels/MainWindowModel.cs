@@ -8,8 +8,8 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
 {
     readonly IDesktopDialogs dialogs;
     readonly List<Target> items = [];
-    readonly CancellationTokenSource lifetime = new();
-    readonly Dictionary<Target, CancellationTokenSource> active = new(ReferenceEqualityComparer.Instance);
+    readonly UiCancellation lifetime = new();
+    readonly Dictionary<Target, UiCancellation> active = new(ReferenceEqualityComparer.Instance);
     readonly UiMessageHandler uiMessage = UiMessageHandler.Instance("Snet.Deploy.Console");
     readonly bool preview;
     bool readOnly;
@@ -297,7 +297,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         CloseTerminal();
         if (index != 6 || !ReferenceEquals(Files?.Server, Current))
             HideFiles();
-        monitoring?.Cancel();
+        UiCancellation.Request(monitoring);
         MonitorPaused = false;
         Tab = index;
         NotifyDetails();
@@ -382,11 +382,16 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <returns>没有待保存数据及执行中任务时返回真。</returns>
     public bool CanClose()
     {
-        if (saving || loading)
-            return false;
         if (active.Count == 0 && batch == null && reservations.Count == 0)
-            return true;
-        foreach (var server in active.Keys)
+        {
+            // 上传互斥已释放时，文件页可能还在回收未使用的断点并写入目录历史。
+            if (!saving && !loading && exportCommand?.IsRunning != true && saveLogCommand?.IsRunning != true &&
+                !browsers.Any(pair => pair.Value.Running || pair.Value.SavingFiles))
+                return true;
+            Log(Translate("正在读写本地文件，请稍后关闭。", "Local file operations are in progress. Close again shortly."));
+            return false;
+        }
+        foreach (var server in active.Keys.ToArray())
             if (browsers.TryGetValue(server, out var browser))
                 browser.RequestPause();
         StopAll();
@@ -397,13 +402,18 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <summary>取消采样并释放会话资源。</summary>
     public void Dispose()
     {
+        if (closing)
+            return;
         closing = true;
+        UiCancellation.Request(monitoring);
+        CancelSnapshot();
+        CancelVersionRead();
         CancelNetworkRead();
         CloseTerminal();
         HideFiles();
         uiMessage.OnInfoEventAsync -= ReceiveLogAsync;
         uiMessage.Dispose();
-        lifetime.Cancel();
-        lifetime.Dispose();
+        UiCancellation.Request(lifetime);
+        _ = lifetime.DisposeAsync();
     }
 }

@@ -32,9 +32,13 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
     /// <returns>接收端当前长度对应的暂估进度，无法推断时为空。</returns>
     internal async Task<TransferProgress?> MeasureAsync(TransferCheckpoint item, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         if (item.Folder || !item.InFlight || !item.Files.TryGetValue(item.Source, out var file) ||
             file.Skipped || (file.TemporaryId ?? file.ReservedId) is not { } id)
             return null;
+        // 本机分片需要同步查询文件属性，SFTP 查询也可能同步完成，不占用调度器。
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        token.ThrowIfCancellationRequested();
         var receiver = item.Download ? new TransferStore() : new TransferStore(Client);
         if (receiver.Child(item.Destination, Path.GetFileName(file.Path)) != file.Path)
             return null;
@@ -80,7 +84,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
         }
         catch
         {
-            session.Dispose();
+            await session.DisposeAsync().ConfigureAwait(false);
             throw;
         }
     }
@@ -91,6 +95,10 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
     /// <returns>目录优先并按名称排序的条目及可用空间。</returns>
     public async Task<RemoteListing> ListAsync(string path, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        // 复用空闲连接时 SSH.NET 可能直接返回已接收的数据，确保枚举、权限转换与排序始终在后台。
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        token.ThrowIfCancellationRequested();
         var ftp = Client;
         path = RemotePath.Normalize(path);
         await RemotePath.EnsureDirectoryAsync(ftp, path, false, token).ConfigureAwait(false);
@@ -108,8 +116,42 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
         }
         var free = await RemotePath.FreeBytesAsync(ftp, path, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        return new RemoteListing(path, entries.OrderByDescending(item => item.IsDirectory)
-            .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray(), free);
+        // 原地排序避免在大目录上分配每列的排序键和索引数组。
+        entries.Sort(CompareEntries);
+        token.ThrowIfCancellationRequested();
+        return new RemoteListing(path, entries.ToArray(), free);
+    }
+
+    /// <summary>目录排在前面，名称忽略大小写比较，大小写不同的同名条目按原文稳定排序。</summary>
+    /// <param name="left">待比较的前一项。</param>
+    /// <param name="right">待比较的后一项。</param>
+    /// <returns>负数表示前一项应排在前面。</returns>
+    internal static int CompareEntries(RemoteEntry left, RemoteEntry right)
+    {
+        if (left.IsDirectory != right.IsDirectory)
+            return left.IsDirectory ? -1 : 1;
+        var order = StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name);
+        return order != 0 ? order : string.CompareOrdinal(left.Name, right.Name);
+    }
+
+    /// <summary>删除确认前只读到首个有效目录项，包括隐藏条目，不构造完整目录或查询容量。</summary>
+    /// <param name="path">准备删除的真实目录。</param>
+    /// <param name="token">中断目录验证和枚举的令牌。</param>
+    /// <returns>发现除当前和上级目录外的条目时为真。</returns>
+    public async Task<bool> HasEntriesAsync(string path, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        var ftp = Client;
+        path = RemotePath.Normalize(path);
+        await RemotePath.EnsureDirectoryAsync(ftp, path, false, token).ConfigureAwait(false);
+        await foreach (var file in ftp.ListDirectoryAsync(path, token).ConfigureAwait(false))
+        {
+            token.ThrowIfCancellationRequested();
+            if (file.Name is not ("." or ".."))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>从已读取的权限位生成标准 Unix 文本，保留特殊执行位。</summary>
@@ -285,7 +327,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
     {
         path = WritablePath(path);
         var item = await ExistingAsync(path, token).ConfigureAwait(false);
-        using var command = new Remote(target);
+        await using var command = new Remote(target);
         string result = await command.RunAsync(DeleteCommand(path, item.IsDirectory, recursive), token, 120).ConfigureAwait(false);
         if (result == "SNET_DIRECTORY_NOT_EMPTY")
             throw new IOException(Translate("该目录已有内容，已取消删除。请刷新并重新确认。", "The folder is no longer empty. Refresh and confirm deletion again."));

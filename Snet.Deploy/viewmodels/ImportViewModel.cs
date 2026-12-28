@@ -5,7 +5,7 @@ namespace Snet.Deploy;
 /// <param name="local">本机工作区快照。</param>
 internal sealed class ImportViewModel(PortableWorkspace workspace, PortableWorkspace local) : BindNotify, IDisposable
 {
-    readonly CancellationTokenSource session = new();
+    readonly UiCancellation session = new();
 
     /// <summary>兼容没有独立包清单的旧服务器列表和离线预览。</summary>
     /// <param name="records">旧版独立服务器列表。</param>
@@ -98,7 +98,7 @@ internal sealed class ImportViewModel(PortableWorkspace workspace, PortableWorks
     /// <summary>取消当前连接并停止后续自检。</summary>
     public void Dispose()
     {
-        session.Cancel();
-        session.Dispose();
+        UiCancellation.Request(session);
+        _ = session.DisposeAsync();
     }
 }

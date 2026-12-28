@@ -39,9 +39,11 @@ internal static class Program
             NetworkAddressChecks.Run();
             await NetworkChangeChecks.RunAsync(root.FullName);
             await TerminalChecks.RunAsync();
+            await UiCancellationChecks.RunAsync();
+            DeploymentLogChecks.Run();
             RemoteFileChecks.Run();
             FileDialogChecks.Run();
-            DirectoryHistoryChecks.Run(root.FullName);
+            await DirectoryHistoryChecks.RunAsync(root.FullName);
             TransferJournalChecks.Run();
             await TransferResumeChecks.RunAsync();
             await FileTransferChecks.RunAsync();
@@ -287,6 +289,7 @@ internal static class Program
             }
             catch (OperationCanceledException) { Require(!Directory.Exists(cancelledWork), "cancelled ZIP creates no output"); }
             var copied = await Package.BuildAsync(zipTarget, Path.Combine(root.FullName, "copy"), ct);
+            await BuildCacheChecks.RunAsync(zipTarget);
             Require(File.ReadAllBytes(copied).SequenceEqual(File.ReadAllBytes(zip)), "async ZIP copy is byte-identical");
             using (var webZip = ZipFile.Open(copied, ZipArchiveMode.Update))
             {

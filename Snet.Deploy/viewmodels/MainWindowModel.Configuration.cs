@@ -61,6 +61,9 @@ internal sealed partial class MainWindowModel
                 next[index] = target;
             }
             await SaveAsync(next, packages, validate: true);
+            if (!copy && original != null && original.Key == target.Key && original.Secret == target.Secret &&
+                original.SudoPassword == target.SudoPassword && original.Pin == target.Pin)
+                RebindFiles(original, target);
             items.Clear();
             items.AddRange(next);
             Current = target;
@@ -130,8 +133,12 @@ internal sealed partial class MainWindowModel
             Translate("\n将读取本地文件并连接列表中的 SSH 主机。请确认列表可信。", "\nChecks contact listed SSH hosts. Continue only for a trusted list.")))
             return;
         var token = lifetime.Token;
-        var text = await File.ReadAllTextAsync(file, token);
-        var data = await Task.Run(() => Config.ParseWorkspace(text), token);
+        var data = await Task.Run(async () =>
+        {
+            var text = await File.ReadAllTextAsync(file, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return Config.ParseWorkspace(text);
+        }, token);
         token.ThrowIfCancellationRequested();
         using var review = new ImportViewModel(data, new PortableWorkspace([.. packages], items.Select(item => item with { }).ToList()));
         if (!dialogs.Review(review) || !review.Completed)

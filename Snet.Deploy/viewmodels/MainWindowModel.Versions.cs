@@ -3,7 +3,7 @@ namespace Snet.Deploy;
 /// <summary>仅为可见的版本页发起一次只读请求，不占用部署操作的状态。</summary>
 internal sealed partial class MainWindowModel
 {
-    CancellationTokenSource? versionSource;
+    UiCancellation? versionSource;
     string? versionOutput;
 
     /// <summary>当前服务器所选部署包的版本记录或查询提示。</summary>
@@ -19,7 +19,7 @@ internal sealed partial class MainWindowModel
         var previous = versionSource;
         versionSource = null;
         versionOutput = null;
-        previous?.Cancel();
+        UiCancellation.Request(previous);
         VersionText = "";
     }
 
@@ -59,10 +59,10 @@ internal sealed partial class MainWindowModel
             VersionText = FormatVersions(versionOutput = "releases/demo-002\n1.4.2\nreleases/demo-001\n1.4.1");
             return;
         }
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        await using var source = new UiCancellation(lifetime.Token);
         versionSource = source;
         VersionText = Translate("正在读取版本记录…", "Loading releases…");
-        using var remote = new Remote(target);
+        await using var remote = new Remote(target);
         bool connecting = false;
         try
         {

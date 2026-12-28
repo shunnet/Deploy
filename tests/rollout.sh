@@ -117,7 +117,8 @@ unset requireAuth
 test ! -e "$base/current"
 package first
 test "$(bash Snet.Deploy/services/versions.sh)" = $'-\n-\n-\n-'
-run deploy 1
+run deploy 1 | tee "$root/process-only"
+grep -q 'Web access was not tested' "$root/process-only"
 test "$(bash Snet.Deploy/services/versions.sh)" = "$(readlink "$base/current")"$'\n-\n-\n-'
 ln -s "$root/bogus-release" "$base/previous"
 if bash Snet.Deploy/services/versions.sh > "$root/unsafe"; then exit 1; fi
@@ -249,7 +250,7 @@ import http.server,pathlib,sys
 root=pathlib.Path(sys.argv[1])
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        self.send_response(302 if self.path == '/redirect' else 204)
+        self.send_response({'/redirect':302, '/forbidden':403}.get(self.path,204))
         self.end_headers()
         if self.path == '/restart':
             (root/'restarted').touch()
@@ -262,17 +263,21 @@ httpPid=$!
 for attempt in {1..100}; do [ -s "$root/port" ] && break; sleep .05; done
 url="http://127.0.0.1:$(cat "$root/port")"
 package web
-version=4.0.0 testPid=$httpPid health="$url/ok" run deploy 14
+version=4.0.0 testPid=$httpPid health="$url/ok" run deploy 14 | tee "$root/probe-ok"
+grep -q 'Loopback health check passed: HTTP 204' "$root/probe-ok"
 test "$(cat "$base/current/Demo.dll")" = web
 test ! -d "$base/releases/$(printf '%032d' 8)"
 health="$url/ok" testPid=$$ reject 'does not belong' run deploy 15
-health="$url/redirect" testPid=$httpPid reject 'HTTP health check failed' run deploy 16
+health="$url/redirect" testPid=$httpPid reject 'HTTP health check failed: HTTP 302' run deploy 16
+health="$url/forbidden" testPid=$httpPid reject 'HTTP health check failed: HTTP 403' run deploy 21
+grep -Fq 'Check health endpoint access policy' "$root/rejected"
+test "$(cat "$base/current/Demo.dll")" = web
 health="$url/restart" testPid=$httpPid reject 'Service failed or restarted' run deploy 17
 rm "$root/restarted"
 test "$(cat "$base/current/Demo.dll")" = web
 test "$(cat "$base/previous/Demo.dll")" = committed
 test "$(ls "$base/releases" | wc -l)" -eq 3
-echo "OK HTTP 2xx, 302 rejection, wrong process, post-response restart, bounded clean history"
+echo "OK systemd only, HTTP 204, 302 and 403 rejection, wrong process, post-response restart, bounded clean history"
 
 package isolated
 (

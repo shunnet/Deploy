@@ -16,6 +16,10 @@ internal static class RemoteFileChecks
         Require(!files.IsConnected, "opening the page does not imply an SFTP connection");
         var cancelled = files.OpenAsync(new CancellationToken(true));
         Require(cancelled.IsCanceled && !files.IsConnected, "cancel before connecting");
+        var stopped = new CancellationToken(true);
+        Require(files.ListAsync("/tmp", stopped).IsCanceled && files.HasEntriesAsync("/tmp", stopped).IsCanceled &&
+            files.MeasureAsync(new TransferCheckpoint(), stopped).IsCanceled, "cancel before listing and recovery I/O");
+        CheckListingOrder();
         files.Dispose();
         var closed = files.OpenAsync(CancellationToken.None);
         Require(closed.Exception?.InnerException is ObjectDisposedException, "disposed session stays closed");
@@ -66,6 +70,31 @@ internal static class RemoteFileChecks
         Require(Decode(RemoteFiles.DeleteCommand("/tmp/test", true, true)).Contains("\nexpected_type=folder\nrecursive=1\n") &&
             Decode(RemoteFiles.DeleteCommand("/tmp/test", false, false)).Contains("\nexpected_type=file\nrecursive=0\n"), "explicit deletion flags");
         Console.WriteLine("OK remote files trust, cancellation, UTF-8 paths, protected locations and deletion flags");
+    }
+
+    /// <summary>大目录原地排序仍应先列出文件夹，并按与系统区域无关的名称顺序稳定显示。</summary>
+    static void CheckListingOrder()
+    {
+        var item = new RemoteEntry("file", "/tmp/file", false, false, 12, DateTime.Today, "", "");
+        var rows = new List<RemoteEntry>
+        {
+            item, item with { Name = "Z", IsDirectory = true }, item with { Name = "FILE" },
+            item with { Name = "b" }, item with { Name = "a", IsDirectory = true }
+        };
+        rows.Sort(RemoteFiles.CompareEntries);
+        Require(rows.Select(row => row.Name).SequenceEqual(["a", "Z", "b", "FILE", "file"]), "directory-first stable order");
+        var entries = Enumerable.Range(0, 10_000).Select(index => item with { Name = $"sample-{index:D5}" }).ToArray();
+        entries[5] = item with { Name = ".sample-hidden" };
+        var listing = new RemoteListing("/tmp", entries, null);
+        Require(listing.Filter("", default).Length == entries.Length - 1 &&
+            listing.Filter("SAMPLE-010", default).SequenceEqual(entries[1000..1100]), "large directory search, hidden files and stable order");
+        try
+        {
+            listing.Filter("", new CancellationToken(true));
+            throw new InvalidOperationException("Cancelled search returned stale results");
+        }
+        catch (OperationCanceledException) { }
+        Console.WriteLine("OK directory filtering, cancellation and stable order for 10000 entries");
     }
 
     /// <summary>确保解压菜单、建议目录和实际命令使用同一组格式及路径保护。</summary>

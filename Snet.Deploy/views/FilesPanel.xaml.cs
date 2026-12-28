@@ -52,19 +52,20 @@ public partial class FilesPanel : UserControl
     {
         bool compact = e.NewSize.Height < 310;
         bool narrow = e.NewSize.Width < 630;
-        bool tiny = e.NewSize.Height < 225;
+        // 导航栏含底线共 35，目录区域至少还要容纳一行快捷目录和上下内边距。
+        bool tiny = e.NewSize.Height < 218;
         int inset = tiny ? 2 : compact ? 4 : 8;
         var padding = new Thickness(inset);
         if (!padding.Equals(Resources["FilePaneInset"]))
             Resources["FilePaneInset"] = padding;
-        // 最小窗口也给 35 高的队列标题和带进度环的首行保留完整空间。
-        LocalHeight.Height = new(Math.Clamp((e.NewSize.Height - 72) * .44, 79 + inset * 2, 142));
+        // 队列标题 35，首行连同上下间隔共 32，传输和暂停时保持相同高度。
+        LocalHeight.Height = new(Math.Clamp((e.NewSize.Height - 72) * .44, 67 + inset * 2, 147));
         SideWidth.Width = new(tiny ? 0 : narrow ? 136 : 204);
         DropWidth.Width = narrow || compact ? new GridLength(0) : SideWidth.Width;
         DropDivider.Visibility = narrow || compact ? Visibility.Collapsed : Visibility.Visible;
         DirectoryTitle.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         DirectoryBranch.Visibility = tiny ? Visibility.Collapsed : Visibility.Visible;
-        HeadingHeight.Height = new(compact ? 0 : 28);
+        DirectoryColumns.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>切换主机时关闭旧菜单与搜索输入框。</summary>

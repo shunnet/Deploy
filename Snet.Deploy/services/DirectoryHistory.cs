@@ -9,6 +9,7 @@ namespace Snet.Deploy;
 internal sealed class DirectoryHistory
 {
     const int UploadLimit = 500;
+    static readonly Dictionary<string, Task> pending = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>用户收藏的路径。</summary>
     public List<string> Stars { get; init; } = [];
@@ -66,14 +67,65 @@ internal sealed class DirectoryHistory
         return Path.Combine(Config.Root, "files", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))) + ".json");
     }
 
+    /// <summary>排在同一服务器之前提交的保存请求之后读取，切回文件页时不会读到旧快照。</summary>
+    /// <param name="file">本地 JSON 路径。</param>
+    /// <returns>在后台读取并筛选的目录偏好。</returns>
+    public static Task<DirectoryHistory> LoadAsync(string file) => QueueAsync(file, ReadAsync);
+
+    /// <summary>在调用线程冻结可变集合，后台按提交顺序保存。调用返回后可以继续浏览和修改收藏。</summary>
+    /// <param name="file">目录偏好的目标路径。</param>
+    /// <returns>当前快照完成原子替换的任务。</returns>
+    public Task SaveAsync(string file)
+    {
+        var snapshot = new DirectoryHistory
+        {
+            Stars = [.. Stars],
+            Recent = [.. Recent],
+            Uploads = new(Uploads, StringComparer.Ordinal)
+        };
+        return QueueAsync(file, snapshot.WriteAsync);
+    }
+
+    /// <summary>以完整路径在实例间串行读写。只在更新队尾时持锁，单次错误不阻断后续请求。</summary>
+    /// <typeparam name="T">当前读写操作的返回类型。</typeparam>
+    /// <param name="file">用来区分不同主机偏好的文件路径。</param>
+    /// <param name="operation">在后台执行的读写动作。</param>
+    /// <returns>当前动作的结果或其自身的异常。</returns>
+    static async Task<T> QueueAsync<T>(string file, Func<string, Task<T>> operation)
+    {
+        var path = Path.GetFullPath(file);
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task previous;
+        lock (pending)
+        {
+            previous = pending.GetValueOrDefault(path, Task.CompletedTask);
+            pending[path] = done.Task;
+        }
+        try
+        {
+            // 队列空闲时也从后台开始，避免在 UI 线程检查目录、打开文件或解析 JSON。
+            await previous.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            return await operation(path).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (pending)
+            {
+                if (pending[path] == done.Task)
+                    pending.Remove(path);
+            }
+            done.SetResult();
+        }
+    }
+
     /// <summary>加载当前用户的目录偏好，过滤手工修改后不合法的条目。</summary>
     /// <param name="file">本地 JSON 路径。</param>
     /// <returns>去重后的目录偏好。</returns>
-    public static DirectoryHistory Load(string file)
+    static async Task<DirectoryHistory> ReadAsync(string file)
     {
         if (!File.Exists(file))
             return new();
-        var saved = JsonSerializer.Deserialize<DirectoryHistory>(File.ReadAllText(file)) ?? new();
+        var saved = JsonSerializer.Deserialize<DirectoryHistory>(await File.ReadAllTextAsync(file).ConfigureAwait(false)) ?? new();
         static string? Valid(string path)
         {
             try { return RemotePath.Normalize(path); }
@@ -92,14 +144,17 @@ internal sealed class DirectoryHistory
 
     /// <summary>同目录临时文件写完后再替换，错误由界面显示。</summary>
     /// <param name="file">目录偏好的目标路径。</param>
-    public void Save(string file)
+    /// <returns>成功替换完成后返回真。</returns>
+    async Task<bool> WriteAsync(string file)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            File.WriteAllText(temp, JsonSerializer.Serialize(this));
+            await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
+                await JsonSerializer.SerializeAsync(output, this).ConfigureAwait(false);
             File.Move(temp, file, true);
+            return true;
         }
         finally
         {

@@ -16,7 +16,13 @@ internal sealed partial class MainWindowModel
                 : Translate(" 将仅恢复上一版程序，保留当前服务配置。", " will restore the previous program with the current service configuration.")) +
             Translate("服务将重启，业务数据不会回退。", " The service will restart. Business data is not reverted.")))
             return;
-        await RunOperationAsync(t, "回滚中", async ct => { t.Validate(); using var r = new Remote(t); await EnsureRuntimeAsync(t, r, ct); return await r.ApplyAsync("rollback", Guid.NewGuid().ToString("N"), ct, restoreConfiguration: restoreConfiguration); });
+        await RunOperationAsync(t, "回滚中", async ct =>
+        {
+            t.Validate();
+            await using var remote = new Remote(t);
+            await EnsureRuntimeAsync(t, remote, ct);
+            return await remote.ApplyAsync("rollback", Guid.NewGuid().ToString("N"), ct, restoreConfiguration: restoreConfiguration);
+        });
     });
 
     /// <summary>构建当前服务器、当前服务的管理菜单。</summary>
@@ -62,7 +68,7 @@ internal sealed partial class MainWindowModel
             add(glyph, label, () => RunGuardedAsync(() => RunOperationAsync(t, label, async ct =>
             {
                 t.Validate();
-                using var r = new Remote(t);
+                await using var r = new Remote(t);
                 var control = t.UserService ? "systemctl --user" : "systemctl";
 
                 var journal = t.UserService ? "journalctl --user" : "journalctl";

@@ -24,13 +24,13 @@ internal sealed partial class MainWindowModel
         var catalog = packages.ToDictionary(profile => profile.Id);
         if (!await dialogs.ConfirmAsync(Translate("确认批量部署", "Confirm batch deployment"), Translate($"将部署 {targets.Length} 台。搜索框仅定位，不改变项目范围。\n", $"Deploy to {targets.Length} targets? Search only locates servers and does not restrict the project scope.\n") + string.Join("\n", targets.Select(t => t.Name + " · " + t.Host + " / " + string.Join(", ", PackageCatalog.ResolveIndexed(t, catalog).Select(p => p.Settings.Unit))))))
             return;
-        using var c = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        await using var c = new UiCancellation(lifetime.Token);
         if (batch != null || closing || !Reserve(targets, c.Token))
             return;
         batch = c;
         try
         {
-            using var cache = new BuildCache(c.Token);
+            await using var cache = new BuildCache(c.Token);
             foreach (var group in targets.Chunk(parallelLimit))
             {
                 if (c.IsCancellationRequested)
@@ -42,7 +42,6 @@ internal sealed partial class MainWindowModel
                     break;
                 }
             }
-            await cache.FinishAsync();
         }
         finally
         {
@@ -104,7 +103,7 @@ internal sealed partial class MainWindowModel
         if (active.TryGetValue(target, out var running))
         {
             var completed = completion[target].Task;
-            running.Cancel();
+            UiCancellation.Request(running);
             await completed;
         }
         return !token.IsCancellationRequested && await DeployAsync(target, cache, token);
@@ -122,16 +121,8 @@ internal sealed partial class MainWindowModel
         if (t.Pin == "")
             throw new Exception(Translate("请先测试连接并确认指纹", "Test SSH and trust the fingerprint first"));
         var selected = PackageCatalog.Resolve(t, packages);
-        using var single = cache == null ? new BuildCache(ct) : null;
-        try
-        {
-            return await PackageRollout.RunAsync(t, selected, (target, remote, web, token) => EnsureRuntimeAsync(target, remote, token, web),
-                target => (cache ?? single!).GetPackageAsync(target), (msg, level) => Log(msg, level, t), stage => Advance(t, stage), ct);
-        }
-        finally
-        {
-            if (single != null)
-                await single.FinishAsync();
-        }
+        await using var single = cache == null ? new BuildCache(ct) : null;
+        return await PackageRollout.RunAsync(t, selected, (target, remote, web, token) => EnsureRuntimeAsync(target, remote, token, web),
+            target => (cache ?? single!).GetPackageAsync(target), (msg, level) => Log(msg, level, t), stage => Advance(t, stage), ct);
     }, "已部署", parent);
 }

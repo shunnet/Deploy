@@ -7,14 +7,15 @@ internal static class DirectoryHistoryChecks
 {
     /// <summary>检查旧格式迁移、目标规范化、主机隔离、容量淘汰和无效记录过滤。</summary>
     /// <param name="root">测试程序提供的本机临时根目录。</param>
-    internal static void Run(string root)
+    /// <returns>目录偏好及并发读写检查全部完成的任务。</returns>
+    internal static async Task RunAsync(string root)
     {
         var target = new Target { User = "history-user", Host = "history.invalid", Pin = "fixture-pin", Secret = "fixture-secret" };
         string folder = Directory.CreateDirectory(Path.Combine(root, "file-history")).FullName;
         string file = Path.Combine(folder, Path.GetFileName(DirectoryHistory.StorePath(target)));
         string source = Path.Combine(root, "PrivateFolder", "测试", "private-model.bin");
         File.WriteAllText(file, """{"Stars":["//opt//app/","/opt/app","/opt/../bad"],"Recent":["/home/user","relative"]}""");
-        var history = DirectoryHistory.Load(file);
+        var history = await DirectoryHistory.LoadAsync(file);
         Require(history.Stars.SequenceEqual(["/opt/app"]) && history.Recent.SequenceEqual(["/home/user"]) &&
             history.FindUpload(source) == null, "read legacy preferences");
 
@@ -24,8 +25,8 @@ internal static class DirectoryHistoryChecks
         history.RecordUpload(alias, "/opt/Two/资料/");
         history.RecordUpload(Path.Combine(root, "other", "private-model.bin"), "/opt/other");
         history.RecordUpload(Path.GetDirectoryName(source)! + Path.DirectorySeparatorChar, "/opt/folders");
-        history.Save(file);
-        history = DirectoryHistory.Load(file);
+        await history.SaveAsync(file);
+        history = await DirectoryHistory.LoadAsync(file);
         Require(history.FindUpload(source) == "/opt/Two/资料" &&
             history.FindUpload(Path.GetDirectoryName(source)!) == "/opt/folders" &&
             history.Stars.SequenceEqual(["/opt/app"]) && history.Recent.SequenceEqual(["/home/user"]),
@@ -42,7 +43,7 @@ internal static class DirectoryHistoryChecks
             target with { User = "another" }, target with { Pin = "changed" } })
         {
             var otherFile = Path.Combine(folder, Path.GetFileName(DirectoryHistory.StorePath(other)));
-            Require(otherFile != file && DirectoryHistory.Load(otherFile).FindUpload(source) == null, "isolate SSH identities");
+            Require(otherFile != file && (await DirectoryHistory.LoadAsync(otherFile)).FindUpload(source) == null, "isolate SSH identities");
         }
 
         foreach (var invalid in new[] { "", "relative", @"C:relative", @"C:\", @"\\host\share\file", source + ":stream", source + "\0", source + "*" })
@@ -59,8 +60,8 @@ internal static class DirectoryHistoryChecks
         uploads["invalid"] = "/opt/missing";
         uploads[mappings.Single(pair => pair.Value.GetString() == "/opt/other").Name] = "/opt/../bad";
         File.WriteAllText(file, edited.ToJsonString());
-        history = DirectoryHistory.Load(file);
-        history.Save(file);
+        history = await DirectoryHistory.LoadAsync(file);
+        await history.SaveAsync(file);
         Require(history.FindUpload(Path.Combine(root, "other", "private-model.bin")) == null &&
             history.FindUpload(source) == "/opt/Two/资料" && !File.ReadAllText(file).Contains("/opt/missing"),
             "skip damaged entries without losing healthy entries");
@@ -68,18 +69,60 @@ internal static class DirectoryHistoryChecks
         for (int i = 0; i < 500; i++)
             history.RecordUpload(Path.Combine(root, $"sample-{i}"), $"/opt/{i}");
         history.RecordUpload(Path.Combine(root, "sample-0"), "/opt/updated");
-        history.Save(file);
-        history = DirectoryHistory.Load(file);
+        await history.SaveAsync(file);
+        history = await DirectoryHistory.LoadAsync(file);
         history.RecordUpload(Path.Combine(root, "sample-500"), "/opt/new");
-        history.Save(file);
-        history = DirectoryHistory.Load(file);
+        await history.SaveAsync(file);
+        history = await DirectoryHistory.LoadAsync(file);
         using var limited = JsonDocument.Parse(File.ReadAllText(file));
         Require(limited.RootElement.GetProperty("Uploads").EnumerateObject().Count() == 500 &&
             history.FindUpload(Path.Combine(root, "sample-0")) == "/opt/updated" &&
             history.FindUpload(Path.Combine(root, "sample-1")) == null &&
             history.FindUpload(Path.Combine(root, "sample-500")) == "/opt/new" &&
             !Directory.EnumerateFiles(folder, "*.tmp").Any(), "evict the oldest upload and clean up the temporary file");
-        Console.WriteLine("OK upload destination history, migration, privacy, isolation and eviction");
+        await CheckQueuedAccessAsync(file, source);
+        Console.WriteLine("OK upload destination history, migration, privacy, isolation, eviction and ordered snapshots");
+    }
+
+    /// <summary>模拟切换文件页、并行上传结束时的偏好更新，确认各次读取对应提交时的快照。</summary>
+    /// <param name="file">临时目录内两个工作台共用的偏好文件。</param>
+    /// <param name="source">记录上传目标用的本机路径。</param>
+    /// <returns>全部排队的偏好读写结束并验证后的任务。</returns>
+    static async Task CheckQueuedAccessAsync(string file, string source)
+    {
+        var first = await DirectoryHistory.LoadAsync(file);
+        var second = new DirectoryHistory();
+        var writes = new List<Task>();
+        var reads = new List<Task<DirectoryHistory>>();
+        for (int index = 0; index < 16; index++)
+        {
+            var history = index % 2 == 0 ? first : second;
+            string path = "/srv/test-" + index;
+            history.Recent.Clear();
+            history.Recent.Add(path);
+            history.Stars.Clear();
+            history.Stars.Add(path);
+            history.RecordUpload(source, path);
+            writes.Add(history.SaveAsync(file));
+            reads.Add(DirectoryHistory.LoadAsync(file));
+        }
+        await Task.WhenAll(writes);
+        var snapshots = await Task.WhenAll(reads);
+        for (int index = 0; index < snapshots.Length; index++)
+        {
+            var saved = snapshots[index];
+            string expected = "/srv/test-" + index;
+            Require(saved.Recent.SequenceEqual([expected]) && saved.Stars.SequenceEqual([expected]) &&
+                saved.FindUpload(source) == expected, "serialized snapshot " + index);
+        }
+        await File.WriteAllTextAsync(file, "{");
+        var broken = DirectoryHistory.LoadAsync(file);
+        var recovery = second.SaveAsync(file);
+        try { await broken; }
+        catch (JsonException) { }
+        await recovery;
+        Require(broken.IsFaulted && (await DirectoryHistory.LoadAsync(file)).FindUpload(source) == "/srv/test-15",
+            "failed history read does not block later writes");
     }
 
     /// <summary>断言非法路径在进入上传历史之前被拒绝。</summary>

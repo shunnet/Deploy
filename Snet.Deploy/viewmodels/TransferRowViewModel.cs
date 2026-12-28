@@ -115,6 +115,24 @@ internal sealed class TransferRowViewModel(string path, bool folder, long? size 
     /// <param name="value">正在传输的字节数。</param>
     public void Update(string state, string? detail = null, TransferProgress? value = null)
     {
+        if (state == "running" && CanPause && progress != null && value != null)
+        {
+            // 同一行传输时不反复刷新所有按钮、图标和布局绑定。
+            var previous = progress;
+            bool descriptionChanged = this.detail != (detail ?? value.Name);
+            progress = value;
+            this.detail = detail ?? value.Name;
+            if (descriptionChanged)
+                OnPropertyChanged(nameof(Detail));
+            if (previous.Total != value.Total)
+                OnPropertyChanged(nameof(Size));
+            if (previous.Total != value.Total || previous.Completed != value.Completed)
+            {
+                OnPropertyChanged(nameof(Percent));
+                OnPropertyChanged(nameof(Status));
+            }
+            return;
+        }
         if (state == "running")
             progress = value;
         State = state;

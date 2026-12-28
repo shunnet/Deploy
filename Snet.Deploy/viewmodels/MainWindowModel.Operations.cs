@@ -5,7 +5,7 @@ namespace Snet.Deploy;
 /// </summary>
 internal sealed partial class MainWindowModel
 {
-    CancellationTokenSource? batch;
+    UiCancellation? batch;
     readonly DeploymentReservations reservations = new();
     readonly Dictionary<Target, TaskCompletionSource> completion = new(ReferenceEqualityComparer.Instance);
 
@@ -34,7 +34,7 @@ internal sealed partial class MainWindowModel
     void StopWatching(Target server)
     {
         if (watching.Contains(server))
-            active.GetValueOrDefault(server)?.Cancel();
+            UiCancellation.Request(active.GetValueOrDefault(server));
     }
 
 
@@ -61,7 +61,7 @@ internal sealed partial class MainWindowModel
             Log(t.Name + Translate(" 请先编辑并保存，确认导入配置", " Review and save imported settings first"), target: t);
             return false;
         }
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, parent);
+        await using var linked = new UiCancellation(lifetime.Token, parent);
         active.Add(t, linked);
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         completion.Add(t, finished);
@@ -93,7 +93,8 @@ internal sealed partial class MainWindowModel
             Advance(t, 1);
         }
         UpdateRow(t);
-        Log(t.Name + " · " + Display(state), state == "部署中" ? "Deploy" : state == "连接中" ? "SSH" : "Info", target: t);
+        var prefix = state is "部署中" or "预检中" ? DeploymentLog.Server(t.Name) : t.Name + " · ";
+        Log(prefix + Display(state), state == "部署中" ? "Deploy" : state == "连接中" ? "SSH" : "Info", target: t);
         try
         {
             linked.Token.ThrowIfCancellationRequested();
@@ -111,7 +112,8 @@ internal sealed partial class MainWindowModel
                 if (!closing && ReferenceEquals(Current, t) && MonitorVisible && !MonitorPaused && monitoring == null)
                     _ = RunGuardedAsync(() => MonitorAsync(t));
             }
-            Log(t.Name + " · " + result, target: t);
+            if (state != "预检中")
+                Log(prefix + result, target: t);
             return true;
         }
         catch (Exception e)
@@ -129,7 +131,10 @@ internal sealed partial class MainWindowModel
             var detail = linked.IsCancellationRequested ? Translate("已请求停止，请核实远端状态", "Stop requested. Verify remote status.") : e.Message;
             if (state == "预检中")
             {
-                t.Report = linked.IsCancellationRequested ? "已取消" : detail;
+                if (linked.IsCancellationRequested)
+                    t.Report = "已取消";
+                else if (t.Report == "预检中")
+                    t.Report = detail;
                 if (reservations.Contains(t) && linked.IsCancellationRequested)
                 {
                     t.State = previousState;
@@ -142,7 +147,7 @@ internal sealed partial class MainWindowModel
                 t.LastDeploymentError = detail;
                 Advance(t, t.Stage, true);
             }
-            Log(t.Name + " · " + detail, linked.IsCancellationRequested ? "Warn" : "Error", target: t);
+            Log(prefix + detail, linked.IsCancellationRequested ? "Warn" : "Error", target: t);
             return false;
         }
         finally
@@ -161,7 +166,7 @@ internal sealed partial class MainWindowModel
                     if (queued)
                         pendingPreflight = null;
                     NotifyDetails();
-                    if (state is "连接中" or "部署中" or "预检中")
+                    if (state is "连接中" or "部署中" or "预检中" || FilesVisible && Files == null)
                         ResumeServerTools();
                     if (ReportVisible && (queued || !linked.IsCancellationRequested &&
                         (state == "连接中" || state == "部署中" && t.LastDeployment == DeploymentOutcome.Succeeded)))
@@ -186,9 +191,9 @@ internal sealed partial class MainWindowModel
             pendingPreflight = null;
             OnPropertyChanged(nameof(StatusReport));
         }
+        // 先取消正在工作的子令牌，避免随后同步取消预约时在界面线程中关闭 SSH 通道。
+        UiCancellation.Request(active.GetValueOrDefault(t));
         reservations.Cancel(t);
-        if (active.TryGetValue(t, out var c))
-            c.Cancel();
     }
 
     /// <summary>
@@ -198,10 +203,10 @@ internal sealed partial class MainWindowModel
     {
         pendingPreflight = null;
         OnPropertyChanged(nameof(StatusReport));
+        foreach (var source in active.Values.ToArray())
+            UiCancellation.Request(source);
         reservations.CancelAll();
-        batch?.Cancel();
-        foreach (var s in active.Values.ToArray())
-            s.Cancel();
+        UiCancellation.Request(batch);
     }
 
     /// <summary>
@@ -214,15 +219,16 @@ internal sealed partial class MainWindowModel
         t.Validate();
         if (t.Pin == "")
         {
-            using var probe = new Remote(t);
+            await using var probe = new Remote(t);
             var hash = await probe.ProbeAsync(ct);
+            ct.ThrowIfCancellationRequested();
             if (!await dialogs.ConfirmAsync(Translate("核对 SSH 主机指纹", "Verify SSH host key"), Translate($"{t.Host}:{t.Port}\nSHA256:{hash}\n\n请与服务器管理员提供的指纹核对，仅在一致时确认信任。", $"{t.Host}:{t.Port}\nSHA256:{hash}\n\nCompare with a fingerprint supplied by the administrator. Trust only if they match.")))
                 throw new Exception(Translate("未信任主机", "Host not trusted"));
             ct.ThrowIfCancellationRequested();
             await SaveAsync(items.Select(item => ReferenceEquals(item, t) ? t with { Pin = hash } : item).ToList(), packages);
             t.Pin = hash;
         }
-        using var r = new Remote(t);
+        await using var r = new Remote(t);
         var runtime = await EnsureRuntimeAsync(t, r, ct, false, true);
         await ReadSnapshotAsync(t, r, ct);
         return Translate("SSH 已连接 · ", "SSH connected · ") + "Linux " + t.Arch + " · " + runtime;
@@ -322,8 +328,9 @@ internal sealed partial class MainWindowModel
         {
             ct.ThrowIfCancellationRequested();
             var target = profile.Bind(t);
+            var context = new DeploymentLog(t.Name, profile.Name);
             checks.Add(profile.Name + " · " + target.Unit);
-            using var remote = new Remote(target);
+            await using var remote = new Remote(target);
             bool connecting = false;
             try
             {
@@ -339,11 +346,13 @@ internal sealed partial class MainWindowModel
                 if (!target.IsZip)
                     checks.Add(Translate("实际运行框架在发布后再次核对", "Runtime requirements will be verified after publishing"));
                 checks.Add(await remote.ApplyAsync("check", Guid.NewGuid().ToString("N"), ct));
+                Log(context.Format(Translate("预检通过", "Preflight passed")), target: t);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 failed = true;
                 checks.Add(e.Message);
+                Log(context.Format(Translate("预检失败 · ", "Preflight failed · ") + e.Message), "Error", t);
                 if (connecting && !remote.IsConnected)
                 {
                     t.SshVerified = false;
@@ -355,7 +364,7 @@ internal sealed partial class MainWindowModel
         }
         t.Report = string.Join("\n\n", checks);
         if (failed)
-            throw new Exception(t.Report);
+            throw new InvalidOperationException(Translate("预检未通过，详情见部署预检。", "Preflight failed. See Preflight for details."));
         return t.Report;
     }
 }

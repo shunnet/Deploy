@@ -134,6 +134,8 @@ public static class Package
     public static async Task<string> BuildAsync(Target s, string work, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (SynchronizationContext.Current != null)
+            await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         s.CheckSource();
         Directory.CreateDirectory(work);
         string zip = Path.Combine(work, "release.zip");
@@ -162,9 +164,18 @@ public static class Package
             using var p = StartPublisher(psi);
             var output = ReadDiagnosticsAsync(p.StandardOutput);
             var error = ReadDiagnosticsAsync(p.StandardError);
-            using var reg = ct.Register(() => { try { p.Kill(true); } catch (InvalidOperationException) { } });
-            await p.WaitForExitAsync();
-            await Task.WhenAll(output, error);
+            try
+            {
+                await p.WaitForExitAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // 进程树枚举和终止可能很慢，不在发起取消的 UI 线程上执行。
+                try { p.Kill(entireProcessTree: true); }
+                catch (InvalidOperationException) when (p.HasExited) { }
+                await p.WaitForExitAsync().ConfigureAwait(false);
+            }
+            await Task.WhenAll(output, error).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (p.ExitCode != 0)
                 throw new InvalidOperationException(PublishFailure(await output + Environment.NewLine + await error));

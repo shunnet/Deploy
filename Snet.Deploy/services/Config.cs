@@ -128,6 +128,9 @@ public static class Config
     /// <returns>文件完整写入后的任务。</returns>
     internal static async Task WriteExportAsync(string file, PortableWorkspace data, CancellationToken token)
     {
+        // 文件对话框允许网络路径，创建、替换和清理临时文件也可能等待磁盘。
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        token.ThrowIfCancellationRequested();
         var destination = Path.GetFullPath(file);
         if (destination.Equals(FileName, StringComparison.OrdinalIgnoreCase)
             || destination.Equals(FileName + ".bak", StringComparison.OrdinalIgnoreCase))

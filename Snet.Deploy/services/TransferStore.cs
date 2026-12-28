@@ -200,11 +200,13 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
     /// <summary>核对已传前缀。Ubuntu 优先就地计算 SHA256，只有纯 SFTP 环境才回读前缀。</summary>
     /// <param name="path">已验证的普通文件路径。</param>
     /// <param name="length">待校验的字节数。</param>
+    /// <param name="buffer">当前批次独占的流式复制缓冲区，避免为每个文件重复分配大数组。</param>
     /// <param name="options">暂停回调及传输设置。</param>
     /// <param name="token">中断摘要计算的令牌。</param>
     /// <returns>文件指定前缀的 SHA256 摘要。</returns>
-    internal async Task<byte[]> PrefixHashAsync(string path, long length, TransferOptions options, CancellationToken token)
+    internal async Task<byte[]> PrefixHashAsync(string path, long length, byte[] buffer, TransferOptions options, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         await options.WaitWhilePaused(token);
         if (session != null && supportsDigest != false)
         {
@@ -232,7 +234,6 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
         }
         await using var stream = await OpenAsync(path, false, token);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer = new byte[128 * 1024];
         while (length > 0)
         {
             await options.WaitWhilePaused(token);

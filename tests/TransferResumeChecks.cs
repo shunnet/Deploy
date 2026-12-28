@@ -25,10 +25,12 @@ internal sealed class TransferResumeChecks : IProgress<TransferProgress>
             await ResumeAsync(root.CreateSubdirectory("single"), false);
             await ResumeAsync(root.CreateSubdirectory("tree"), true);
             await ResumeAsync(root.CreateSubdirectory("crash-tree"), true, true);
+            await CompletePartialAsync(root.CreateSubdirectory("full-part"), false);
+            await CompletePartialAsync(root.CreateSubdirectory("damaged-full-part"), true);
             await AfterRenameAsync(root.CreateSubdirectory("crash-renamed"));
             await RejectCommittedEditAsync(root.CreateSubdirectory("edited-tree"), false);
             await RejectCommittedEditAsync(root.CreateSubdirectory("edited-crash-tree"), true);
-            Console.WriteLine("OK prewritten crash recovery, rename-before-journal-removal and same-length edits to committed files");
+            Console.WriteLine("OK prewritten crash recovery, full partial verification, rename-before-journal-removal and same-length edits to committed files");
             foreach (bool crash in new[] { false, true })
             {
                 foreach (var change in new[] { "add-empty", "add-populated", "remove-empty" })
@@ -169,6 +171,34 @@ internal sealed class TransferResumeChecks : IProgress<TransferProgress>
         }
         Require(!Directory.EnumerateFiles(task.Destination, "*.part", SearchOption.AllDirectories).Any(), "completed fragments removed");
         Require(Journal(root).Load(message => throw new IOException(message)).Count == 0, "completed journal removed");
+    }
+
+    /// <summary>模拟所有数据已写入但尚未改名时中断，保证仅在 SHA256 一致时提交完整分片。</summary>
+    /// <param name="root">当前场景独占的临时目录。</param>
+    /// <param name="damaged">是否破坏末字节以模拟等长内容损坏。</param>
+    /// <returns>完整分片验证、提交或保留的断言任务。</returns>
+    static async Task CompletePartialAsync(DirectoryInfo root, bool damaged)
+    {
+        var task = await PauseAsync(root, await PrepareAsync(root, false));
+        var fragment = PartialPath(task);
+        var output = task.Files.Values.Single().Path;
+        var bytes = await File.ReadAllBytesAsync(task.Source);
+        if (damaged)
+            bytes[^1] ^= 1;
+        await File.WriteAllBytesAsync(fragment, bytes);
+        var run = new TransferResumeChecks();
+        try
+        {
+            await run.ContinueAsync(task, Journal(root));
+            Require(!damaged && run.changes[0].Completed == bytes.Length && !File.Exists(fragment) &&
+                Enumerable.SequenceEqual(bytes, await File.ReadAllBytesAsync(output)), "verified full fragment committed");
+        }
+        catch (IOException) when (damaged)
+        {
+            Require(!File.Exists(output) && Enumerable.SequenceEqual(bytes, await File.ReadAllBytesAsync(fragment)) &&
+                Journal(root).Load(message => throw new IOException(message)).Single().Id == task.Id,
+                "damaged full fragment left uncommitted");
+        }
     }
 
     /// <summary>在文件已提交但预写计划未清理时模拟进程中断，重新核验后只能确认完成，不能重复写入。</summary>

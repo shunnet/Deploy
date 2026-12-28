@@ -19,50 +19,52 @@ public static class PackageRollout
         if (server.Pin == "")
             throw new InvalidOperationException(Translate("请先测试连接并确认指纹", "Test connection and verify host key first"));
         PackageCatalog.Materialize([server], profiles);
-        var prepared = new List<(Target Target, string File, string Label)>();
+        var prepared = new List<(Target Target, string File, DeploymentLog Context)>();
         foreach (var profile in PackageCatalog.Resolve(server, profiles))
         {
             token.ThrowIfCancellationRequested();
             var target = profile.Bind(server);
-            string label = server.Name + " / " + profile.Name + " · ";
+            var context = new DeploymentLog(server.Name, profile.Name);
             try
             {
                 advance(1);
-                log(label + target.Unit, "Deploy");
+                log(context.Format(Translate("正在预检 ", "Checking ") + target.Unit), "Deploy");
                 bool web = await Task.Run(() => SourceInfo.CheckPrerequisites(target), token);
-                using var remote = new Remote(target);
+                await using var remote = new Remote(target);
                 await ensureRuntime(target, remote, web, token);
                 server.Arch = target.Arch;
                 await remote.ApplyAsync("check", Guid.NewGuid().ToString("N"), token);
                 advance(2);
-                log(label + Translate("正在生成部署包", "Building package"), "Build");
+                log(context.Format(Translate("正在准备部署包", "Preparing package")), "Build");
                 var file = await build(target).WaitAsync(token);
                 if (!web && await Task.Run(() => SourceInfo.RequiresWeb(file, target.Entry), token))
                     await ensureRuntime(target, remote, true, token);
-                prepared.Add((target, file, label));
+                prepared.Add((target, file, context));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                throw new InvalidOperationException(label + ex.Message, ex);
+                throw new InvalidOperationException(context.ProgramMessage(ex.Message), ex);
             }
         }
         int done = 0;
-        foreach (var (target, file, label) in prepared)
+        foreach (var (target, file, context) in prepared)
         {
             token.ThrowIfCancellationRequested();
             try
             {
                 advance(3);
-                using var remote = new Remote(target);
+                await using var remote = new Remote(target);
                 bool uploaded = false;
-                var result = await remote.UploadAsync(file, message => log(label + message, uploaded ? "Deploy" : "SFTP"),
+                var result = await remote.UploadAsync(file, message => log(context.Format(message), uploaded ? "Deploy" : "SFTP"),
                     token, () => { uploaded = true; advance(4); });
                 done++;
-                log(label + result, "Info");
+                foreach (var line in result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    log(context.Format(line), "Info");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                throw new InvalidOperationException($"{done}/{prepared.Count} · " + label + ex.Message, ex);
+                var summary = Translate($"已完成 {done}/{prepared.Count}", $"Completed {done}/{prepared.Count}");
+                throw new InvalidOperationException(context.ProgramMessage(summary + " · " + ex.Message), ex);
             }
         }
         return Translate($"已部署 {done} 个包", $"Deployed {done} packages");

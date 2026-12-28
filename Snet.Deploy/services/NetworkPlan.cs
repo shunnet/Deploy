@@ -40,11 +40,11 @@ internal static class NetworkPlan
     /// <returns>不含认证信息的网络快照。</returns>
     public static async Task<NetworkSnapshot> ReadAsync(Remote remote, CancellationToken token)
     {
-        var live = await remote.RunAsync(Remote.Script("network"), token);
+        var live = await remote.RunAsync(Remote.Script("network"), token).ConfigureAwait(false);
         string? saved;
         try
         {
-            saved = await remote.RunAsync(Command(remote, "read", new { }), token, admin: true);
+            saved = await remote.RunAsync(Command(remote, "read", new { }), token, admin: true).ConfigureAwait(false);
         }
         catch (Exception) when (!token.IsCancellationRequested && remote.IsConnected)
         {
@@ -70,14 +70,14 @@ internal static class NetworkPlan
         if (error.Length != 0)
             throw new InvalidDataException(error);
         var request = new { device = adapter.Name, revision = snapshot.Revision, old = oldAddress, @new = newAddress, id = Guid.NewGuid().ToString("N") };
-        using var first = new Remote(target);
-        await first.OpenShellAsync(token);
-        var result = await first.RunAsync(Command(first, "apply", request), token, 80, true);
+        await using var first = new Remote(target);
+        await first.OpenShellAsync(token).ConfigureAwait(false);
+        var result = await first.RunAsync(Command(first, "apply", request), token, 80, true).ConfigureAwait(false);
         string backup = GetBackup(result);
         bool restored = false;
         try
         {
-            using var second = new Remote(target);
+            await using var second = new Remote(target);
             await second.OpenShellAsync(token);
             var confirmed = await second.RunAsync(Command(second, "confirm", request), token, 25, true);
             using var receipt = JsonDocument.Parse(confirmed);
@@ -95,7 +95,7 @@ internal static class NetworkPlan
             try
             {
                 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-                using var rollback = new Remote(target);
+                await using var rollback = new Remote(target);
                 var reply = await rollback.RunAsync(Command(rollback, "rollback", request), limit.Token, 55, true);
                 GetBackup(reply);
             }

@@ -39,11 +39,15 @@ internal sealed class TerminalSession : IDisposable
         token.ThrowIfCancellationRequested();
     }
 
-    /// <summary>在后台持续排空 SSH.NET 接收缓冲，保留跨包 UTF-8 字符和无换行的提示符。</summary>
+    /// <summary>用当前终端独享的后台线程排空同步读取流，避免等待远端输出时长期占用线程池。</summary>
     /// <param name="buffer">当前会话独享的界面输出缓存。</param>
     /// <returns>读取至 Shell 退出、连接中断或本地取消时完成的任务。</returns>
-    internal Task ReadAsync(TerminalBuffer buffer) =>
-        Task.Run(() => Read(shell!, buffer, lifetime.Token));
+    internal Task ReadAsync(TerminalBuffer buffer)
+    {
+        var token = lifetime.Token;
+        return Task.Factory.StartNew(() => Read(shell!, buffer, token), token,
+            TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
+    }
 
     /// <summary>按块读取并解码数据，不按行等待或在界面线程排队每一条输出。</summary>
     /// <param name="source">持续连接的字节流，由创建者管理生命周期。</param>

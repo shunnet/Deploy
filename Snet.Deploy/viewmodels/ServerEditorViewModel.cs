@@ -119,12 +119,15 @@ internal sealed class ServerEditorViewModel : EditorViewModel
         ConnectionStatus = Translate("正在连接 SSH…", "Connecting to SSH…");
         try
         {
+            // 命令和关窗事件只能同步 Cancel。令牌回调只转发请求，实际断开连接不阻塞窗口。
+            await using var operation = new UiCancellation();
+            using var registration = token.Register(() => UiCancellation.Request(operation));
             var target = CreateConnection();
             verified = null;
             if (target.Pin.Length == 0)
             {
-                using var probe = new Remote(target);
-                var hash = await probe.ProbeAsync(token);
+                await using var probe = new Remote(target);
+                var hash = await probe.ProbeAsync(operation.Token);
                 token.ThrowIfCancellationRequested();
                 string host = $"{target.Host}:{target.Port}\nSHA256:{hash}\n\n";
                 if (!await confirm(Translate("核对 SSH 主机指纹", "Verify SSH host key"), host +
@@ -133,8 +136,8 @@ internal sealed class ServerEditorViewModel : EditorViewModel
                 target.Pin = hash;
             }
             token.ThrowIfCancellationRequested();
-            using var remote = new Remote(target);
-            await remote.OpenShellAsync(token);
+            await using var remote = new Remote(target);
+            await remote.OpenShellAsync(operation.Token);
             token.ThrowIfCancellationRequested();
             verified = target;
             ConnectionStatus = Translate("SSH 认证成功。保存后记住指纹。", "SSH verified. Save to keep the host key.");

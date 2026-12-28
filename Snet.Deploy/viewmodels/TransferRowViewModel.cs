@@ -10,6 +10,7 @@ namespace Snet.Deploy;
 internal sealed class TransferRowViewModel(string path, bool folder, long? size = null, string? localDestination = null) : BindNotify
 {
     TransferProgress? progress;
+    string? detail;
 
     /// <summary>发送端路径。</summary>
     public string Source { get; } = path;
@@ -34,7 +35,7 @@ internal sealed class TransferRowViewModel(string path, bool folder, long? size 
     /// <summary>是否可从队列定位到上次上传位置。</summary>
     public bool HasLocation => UploadedDirectory != null;
 
-    /// <summary>失败和取消后的重试始终使用首次启动时锁定的目标目录。</summary>
+    /// <summary>断点续传和失败重试始终使用首次启动时锁定的目标目录。</summary>
     public string? RetryDestination { get; private set; }
 
     /// <summary>保存本次启动的目标，用于显示和重试。</summary>
@@ -43,6 +44,16 @@ internal sealed class TransferRowViewModel(string path, bool folder, long? size 
     {
         RetryDestination = destination;
         Update("running");
+    }
+
+    /// <summary>从持久化断点或本次暂停的最后一次进度还原队列行，继续时保留原目标。</summary>
+    /// <param name="destination">首次开始传输时选择的目标目录。</param>
+    /// <param name="saved">保存的断点，空值保留已有进度，尚未开始的条目仅显示暂停状态。</param>
+    internal void MarkPaused(string destination, TransferProgress? saved)
+    {
+        RetryDestination = destination;
+        progress = saved ?? progress;
+        Update("paused", progress?.Name);
     }
 
     /// <summary>队列显示名称。</summary>
@@ -58,11 +69,26 @@ internal sealed class TransferRowViewModel(string path, bool folder, long? size 
     /// <summary>是否可单独重试。</summary>
     public bool Retryable => State is "failed" or "cancelled";
 
+    /// <summary>仅当前正在传输的条目允许发起暂停。</summary>
+    public bool CanPause => State == "running";
+
+    /// <summary>暂停的条目通过继续命令使用原目录恢复传输。</summary>
+    public bool Paused => State == "paused";
+
+    /// <summary>在继续操作前显示原先选择的目标，避免用户误以为会传至当前目录。</summary>
+    public string ResumeHint => Paused ? Translate("继续传输到原目录", "Resume to original destination") + "\n" + RetryDestination : "";
+
+    /// <summary>右键立即上传不适用于下载记录、当前条目或已保存的断点。</summary>
+    public bool CanSend => LocalDestination == null && !CanPause && !Paused;
+
     /// <summary>文件大小或目录类型。</summary>
     public string Size => (progress?.Total ?? size) is { } length ? FileBrowserViewModel.SizeText(length) : Translate("文件夹", "Folder");
 
     /// <summary>当前传输进度百分比。</summary>
-    public double Percent => progress is { Total: > 0 } value ? value.Completed * 100d / value.Total : 0;
+    public double Percent => progress is { Total: > 0 } value ? Math.Clamp(value.Completed * 100d / value.Total, 0, 100) : 0;
+
+    /// <summary>活动和暂停行均保留实际进度环，预检和结束状态只显示文字。</summary>
+    public bool ShowProgress => (CanPause || Paused) && progress != null;
 
     /// <summary>本地化状态或实时进度。</summary>
     public string Status => State switch
@@ -73,12 +99,15 @@ internal sealed class TransferRowViewModel(string path, bool folder, long? size 
         "failed" => Translate("失败", "Failed"),
         "cancelled" => Translate("已取消", "Cancelled"),
         "running" when progress == null => Translate("预检中", "Checking"),
-        "running" => $"{Percent:0}%",
+        "paused" when progress == null => Translate("已暂停", "Paused"),
+        "running" or "paused" => $"{Percent:0}%",
         _ => Translate("等待中", "Queued")
     };
 
     /// <summary>悬停时显示源路径、当前文件、最终摘要或具体错误。</summary>
-    public string Detail { get; private set; } = path;
+    public string Detail => RetryDestination == null ? Source :
+        (Paused ? Translate("已暂停，继续时使用原目标目录。", "Paused. Resume uses the original destination.") + "\n" : "") +
+        $"{Source} → {RetryDestination}" + (detail == null ? "" : "\n" + detail);
 
     /// <summary>更新传输状态，保留已统计的目录大小。</summary>
     /// <param name="state">新的队列状态。</param>
@@ -89,8 +118,7 @@ internal sealed class TransferRowViewModel(string path, bool folder, long? size 
         if (state == "running")
             progress = value;
         State = state;
-        var status = detail ?? value?.Name;
-        Detail = RetryDestination == null ? Source : $"{Source} → {RetryDestination}" + (status == null ? "" : "\n" + status);
+        this.detail = detail ?? value?.Name;
         Refresh();
     }
 

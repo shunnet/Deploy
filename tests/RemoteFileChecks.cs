@@ -55,6 +55,8 @@ internal static class RemoteFileChecks
             create.Contains("os.fchown(created, uid, gid)") && !create.Contains("os.makedirs("), "exclusive creation and fixed ownership");
         Console.WriteLine("OK folder creation restricted to deployment locations, with literal paths and no command-line secrets");
 
+        CheckArchives(folders);
+
         const string nameWithSyntax = "/tmp/含空格 ' $() ; * ? \"";
         string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(nameWithSyntax));
         string ordinary = Decode(RemoteFiles.DeleteCommand(nameWithSyntax, true, false));
@@ -64,6 +66,37 @@ internal static class RemoteFileChecks
         Require(Decode(RemoteFiles.DeleteCommand("/tmp/test", true, true)).Contains("\nexpected_type=folder\nrecursive=1\n") &&
             Decode(RemoteFiles.DeleteCommand("/tmp/test", false, false)).Contains("\nexpected_type=file\nrecursive=0\n"), "explicit deletion flags");
         Console.WriteLine("OK remote files trust, cancellation, UTF-8 paths, protected locations and deletion flags");
+    }
+
+    /// <summary>确保解压菜单、建议目录和实际命令使用同一组格式及路径保护。</summary>
+    /// <param name="files">仅供取消检查的离线服务器会话。</param>
+    static void CheckArchives(RemoteFiles files)
+    {
+        foreach (string suffix in new[] { ".zip", ".RAR", ".7z", ".tar", ".TAR.gz", ".tgz", ".tar.bz2", ".tbz", ".tbz2",
+            ".tar.xz", ".txz", ".tar.lzma", ".tar.zst", ".tzst", ".gz", ".bz2", ".xz", ".lzma", ".zst" })
+            Require(RemoteArchive.FolderName("数据.01" + suffix) == "数据.01", "full archive extension " + suffix);
+        var entry = new RemoteEntry("demo.zip", "/tmp/demo.zip", false, false, 100, DateTime.Today, "", "");
+        Require(entry.IsArchive && !(entry with { IsLink = true }).IsArchive && !(entry with { IsDirectory = true }).IsArchive &&
+            !(entry with { Name = "file.zip.bak" }).IsArchive && RemoteArchive.FolderName("..zip") == "archive", "archive menu visibility");
+        const string source = "/tmp/上传 ' $() ; *.7z";
+        const string target = "/tmp/新文件夹 ' $() ; *";
+        var script = Decode(RemoteArchive.Command(source, target));
+        Require(script.StartsWith($"encoded_path='{Convert.ToBase64String(Encoding.UTF8.GetBytes(source))}'\n" +
+            $"encoded_destination='{Convert.ToBase64String(Encoding.UTF8.GetBytes(target))}'\n", StringComparison.Ordinal) &&
+            !script.Contains(source) && !script.Contains(target) && !script.Contains("sudo"), "archive input stays data");
+        foreach (string destination in new[] { source, "/tmp/../target", "/tmp/other/target", "/opt/target" })
+            Reject(() => RemoteArchive.Command(source, destination), "invalid extraction destination");
+        Reject(() => RemoteArchive.Command("/etc/test.zip", "/etc/test"), "protected extraction");
+        Reject(() => RemoteArchive.Command("/tmp/input.txt", target), "unsupported archive type");
+        Require(files.ExtractAsync(source, target, new CancellationToken(true)).IsCanceled, "cancel before extraction");
+        RemoteArchive.CheckResult("SNET_EXTRACTED");
+        foreach (string result in new[] { "", "SNET_EXISTS", "SNET_NO_LIBARCHIVE", "SNET_INVALID", "SNET_EXTRACTED extra" })
+        {
+            try { RemoteArchive.CheckResult(result); }
+            catch (IOException) { continue; }
+            throw new InvalidOperationException("Unexpected archive response accepted");
+        }
+        Console.WriteLine("OK archive formats, menu scope, safe literal arguments, cancellation and response validation");
     }
 
     /// <summary>在内存中解包命令以检查输入编码，绝不执行命令。</summary>

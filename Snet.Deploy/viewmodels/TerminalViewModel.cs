@@ -13,7 +13,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     private string draft = "";
     private int cursor;
     private bool disposed;
-    private bool awaitingCredential;
+    private TerminalInputMode mode;
 
     /// <summary>绑定当前服务器和窗口服务，等待工作台进入命令台再建立通道。</summary>
     /// <param name="target">工作台选中的服务器。</param>
@@ -26,13 +26,13 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         this.preview = preview;
         this.dialogs = dialogs;
         this.disconnected = disconnected;
-        SendCommand = new AsyncRelayCommand(() => SendAsync(false), () => Connected);
+        SendCommand = new AsyncRelayCommand(() => SendAsync(false), () => CanEnterCommand);
         InterruptCommand = new AsyncRelayCommand(() => SendAsync(true), () => Connected);
         ClearCommand = new RelayCommand(Clear);
         CopyCommand = new AsyncRelayCommand(CopyAsync);
         ReconnectCommand = new AsyncRelayCommand(StartAsync, () => !disposed && (session == null || Connected));
-        PreviousCommand = new RelayCommand(() => Navigate(-1));
-        NextCommand = new RelayCommand(() => Navigate(1));
+        PreviousCommand = new RelayCommand(() => Navigate(-1), () => CanEnterCommand);
+        NextCommand = new RelayCommand(() => Navigate(1), () => CanEnterCommand);
     }
 
     /// <summary>尚未发送的单行输入。</summary>
@@ -63,10 +63,38 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         private set
         {
             SetProperty(() => Connected, value);
-            SendCommand.NotifyCanExecuteChanged();
+            NotifyInput();
             InterruptCommand.NotifyCanExecuteChanged();
             ReconnectCommand.NotifyCanExecuteChanged();
         }
+    }
+
+    /// <summary>只有普通输入模式允许编辑命令及调取历史。</summary>
+    public bool CanEnterCommand => Connected && mode == TerminalInputMode.Command;
+
+    /// <summary>只在当前会话明确请求 sudo 密码时启用独立的掩码输入。</summary>
+    public bool SudoPrompt => Connected && mode == TerminalInputMode.Sudo;
+
+    /// <summary>同步输入控件、发送按钮和历史导航的可用状态。</summary>
+    private void NotifyInput()
+    {
+        OnPropertyChanged(nameof(CanEnterCommand));
+        OnPropertyChanged(nameof(SudoPrompt));
+        SendCommand.NotifyCanExecuteChanged();
+        PreviousCommand.NotifyCanExecuteChanged();
+        NextCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>切换输入通道，丢弃未发送的草稿，不把普通文本带入密码提示。</summary>
+    /// <param name="next">新一轮输入可用的通道。</param>
+    private void SetMode(TerminalInputMode next)
+    {
+        if (mode == next) return;
+        mode = next;
+        Input = draft = "";
+        cursor = history.Count;
+        NotifyInput();
+        Relocalize();
     }
 
     /// <summary>发送单行命令，允许空行回应终端提示。</summary>
@@ -188,38 +216,91 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     }
 
     /// <summary>粘贴内容不完整时提醒用户，保留当前输入和连接。</summary>
-    internal void RejectPaste() => Status = Translate("请粘贴单行命令，最多 4096 个字符。", "Paste one line, up to 4096 characters.");
+    internal void RejectPaste() => Status = Translate("请粘贴单行内容，最多 4096 个字符。", "Paste one line, up to 4096 characters.");
 
     /// <summary>语言切换时仅刷新当前连接提示，保留终端输出与历史。</summary>
     internal void Relocalize()
     {
         if (Connected)
-            Status = preview ? Translate("离线演示", "Offline preview") : Translate("已连接", "Connected");
+            Status = mode switch
+            {
+                TerminalInputMode.Sudo => Translate("请核对 sudo 提示后输入密码", "Verify the sudo prompt before typing"),
+                TerminalInputMode.Blocked => Translate("无法确认认证提示", "Unrecognized authentication prompt"),
+                TerminalInputMode.Waiting => Translate("等待服务器响应…", "Waiting for server…"),
+                _ => preview ? Translate("离线演示", "Offline preview") : Translate("已连接", "Connected")
+            };
         else if (session != null)
             Status = Translate("正在打开命令台…", "Opening terminal…");
     }
 
-    /// <summary>发送一次手动输入，不把 SSH 或 sudo 密码作为终端应答，不在本地重复回显。</summary>
+    /// <summary>仅接收本次手动填写的口令。提交前重新检查提示，独立发送一次，不回填、记录或重试。</summary>
+    /// <param name="password">掩码框中的单行内容，首尾空格原样保留。</param>
+    /// <returns>等待本次写入完成的任务，不代表服务器认证成功。</returns>
+    internal async Task SubmitPasswordAsync(string password)
+    {
+        if (disposed || !SudoPrompt) return;
+        if (Render())
+        {
+            if (SudoPrompt) Status = Translate("提示已更新，请重新核对后输入。", "Prompt changed. Verify before re-entering.");
+            return;
+        }
+        if (password.Length is 0 or > 4096 || password.Any(char.IsControl))
+        {
+            Status = Translate("请输入单行 sudo 密码。", "Enter a single-line sudo password.");
+            return;
+        }
+        SetMode(TerminalInputMode.Waiting);
+        if (preview)
+        {
+            buffer.Append("\n$ ");
+            Render();
+            return;
+        }
+        await WriteAsync(password + "\r");
+    }
+
+    /// <summary>向已验证的当前终端写入一次，失败时断开原会话，不把输入转移至新会话。</summary>
+    /// <param name="text">已验证的单行内容及回车，或中断字符。</param>
+    /// <returns>输入是否已提交给仍有效的当前会话。</returns>
+    private async Task<bool> WriteAsync(string text)
+    {
+        var current = session;
+        if (current == null) return false;
+        try
+        {
+            target.RequireVerifiedConnection();
+            await current.WriteAsync(text);
+            return session == current;
+        }
+        catch
+        {
+            if (session == current) await current.CancelAsync();
+            return false;
+        }
+    }
+
+    /// <summary>处理普通命令或中断。普通输入不能代替密码框，也不自动填写已保存的口令。</summary>
     /// <param name="interrupt">为真时仅发送中断字符。</param>
     /// <returns>单次发送任务。</returns>
     private async Task SendAsync(bool interrupt)
     {
-        if (!Connected || disposed) return;
-        var current = session;
-        string line = Input;
+        if (!Connected || disposed || !interrupt && !CanEnterCommand) return;
         Render();
+        if (!interrupt && !CanEnterCommand) return;
+        string line = Input;
         if (!interrupt && (line.Length > 4096 || line.Any(char.IsControl)))
         {
             Status = Translate("仅支持最多 4096 个字符的单行输入。", "Enter a single line of up to 4096 characters.");
             return;
         }
-        if (!interrupt && (awaitingCredential || ContainsCredential(line, target.Secret) || ContainsCredential(line, target.SudoPassword)))
+        if (!interrupt && (ContainsCredential(line, target.Secret) || ContainsCredential(line, target.SudoPassword)))
         {
             Input = "";
-            Status = Translate("不支持输入密码，请按 Ctrl+C 取消。", "Password input is disabled. Press Ctrl+C to cancel.");
+            Status = Translate("普通命令框不能发送密码，请等待 sudo 密码框。", "Wait for the sudo password field. Do not type passwords as commands.");
             return;
         }
         Input = "";
+        if (interrupt && !CanEnterCommand) SetMode(TerminalInputMode.Waiting);
         if (preview)
         {
             string reply = line switch
@@ -233,18 +314,8 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
             buffer.Append(interrupt ? "^C\n$ " : line + "\n" + reply + "\n$ ");
             Render();
         }
-        else
-        {
-            if (current == null || !target.SshVerified || !target.Approved || string.IsNullOrWhiteSpace(target.Pin)) return;
-            try { await current.WriteAsync(interrupt ? "\u0003" : line + "\r"); }
-            catch
-            {
-                if (session == current) await current.CancelAsync();
-                return;
-            }
-            if (session != current) return;
-        }
-        Status = preview ? Translate("离线演示", "Offline preview") : Translate("已连接", "Connected");
+        else if (!await WriteAsync(interrupt ? "\u0003" : line + "\r")) return;
+        Relocalize();
         if (!interrupt && !string.IsNullOrWhiteSpace(line) && !line.StartsWith(' ') && !IsSensitive(line) && history.LastOrDefault() != line)
         {
             if (history.Count == 50) history.RemoveAt(0);
@@ -259,10 +330,11 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     /// <returns>末行处于口令询问状态时返回真。</returns>
     internal static bool IsPasswordPrompt(string text)
     {
-        string last = text[(text.LastIndexOf('\n') + 1)..].TrimEnd();
-        return (last.EndsWith(':') || last.EndsWith('：') || last.EndsWith('?')) &&
+        var last = text.AsSpan(text.LastIndexOf('\n') + 1).TrimEnd();
+        return !last.IsEmpty && last[^1] is ':' or '：' or '?' &&
             (last.Contains("password", StringComparison.OrdinalIgnoreCase) || last.Contains("passphrase", StringComparison.OrdinalIgnoreCase)
-            || last.Contains("密码") || last.Contains("口令") || last.Contains("verification code", StringComparison.OrdinalIgnoreCase));
+            || last.Contains("密码", StringComparison.Ordinal) || last.Contains("口令", StringComparison.Ordinal) ||
+            last.Contains("verification code", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>识别已配置的口令，短口令只做全行比对，以免阻断无关输入。</summary>
@@ -284,18 +356,36 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     /// <param name="delta">相对历史位置，负数为向前。</param>
     private void Navigate(int delta)
     {
-        if (!Connected || history.Count == 0) return;
+        if (!CanEnterCommand || history.Count == 0) return;
         if (cursor == history.Count) draft = Input;
         cursor = Math.Clamp(cursor + delta, 0, history.Count);
         Input = cursor == history.Count ? draft : history[cursor];
     }
 
-    /// <summary>仅当收到新数据时更新输出。</summary>
-    private void Render()
+    /// <summary>仅当收到新数据时更新输出，提交口令时用来排除过期的提示。</summary>
+    /// <returns>本次是否收到了用户尚未看到的内容。</returns>
+    private bool Render()
     {
-        if (buffer.ReadChanges() is not { } text) return;
-        awaitingCredential = IsPasswordPrompt(text);
+        if (buffer.ReadChanges() is not { } text) return false;
+        ApplyOutput(text);
+        return true;
+    }
+
+    /// <summary>按终端最后一行选择输入方式，仅放行明确的 sudo 密码提示。</summary>
+    /// <param name="text">已过滤终端控制序列的完整显示快照。</param>
+    internal void ApplyOutput(string text)
+    {
         Output = text;
+        if (!IsPasswordPrompt(text))
+        {
+            SetMode(TerminalInputMode.Command);
+            return;
+        }
+        var last = text.AsSpan(text.LastIndexOf('\n') + 1).Trim();
+        bool sudo = (last.StartsWith("[sudo]", StringComparison.Ordinal) ||
+                     last.StartsWith("[sudo: authenticate]", StringComparison.Ordinal)) &&
+                    (last.Contains("password", StringComparison.OrdinalIgnoreCase) || last.Contains("密码", StringComparison.Ordinal));
+        SetMode(sudo ? TerminalInputMode.Sudo : TerminalInputMode.Blocked);
     }
 
     /// <summary>清空当前输出与待显示内容。</summary>
@@ -303,6 +393,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     {
         buffer.Clear();
         Output = "";
+        if (SudoPrompt) SetMode(TerminalInputMode.Blocked);
     }
 
     /// <summary>复制当前终端的纯文本，剪贴板异常不影响会话。</summary>
@@ -332,8 +423,8 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         var previous = session;
         session = null;
         if (previous != null) _ = previous.CancelAsync();
-        awaitingCredential = false;
         Connected = false;
+        mode = TerminalInputMode.Command;
         ForgetInput();
         Clear();
     }

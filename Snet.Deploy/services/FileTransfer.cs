@@ -65,7 +65,11 @@ internal sealed class FileTransfer(Target target) : IDisposable, IAsyncDisposabl
                     if (Path.GetFileName(path).Length == 0)
                         throw new InvalidDataException(Translate("请选择文件夹，不能上传整个驱动器。", "Select a folder, not an entire drive."));
                 }
-                var store = new TransferStore(await ConnectAsync(item.Token));
+                // 恢复未开传的排队项也会开启 SHA256，不允许将已选的校验降级。
+                if (options.Checkpoint is { } saved && (saved.Download == upload || saved.Verify && !options.Verify ||
+                    saved.Source != path || saved.Destination != folder || saved.Folder != (upload && Directory.Exists(path))))
+                    throw new InvalidDataException(Translate("续传来源、方向或目标已变化。", "The transfer source, direction or destination changed."));
+                var store = new TransferStore(await ConnectAsync(item.Token), remote);
                 var batch = upload ? new TransferBatch(new(), store, options) : new TransferBatch(store, new(), options);
                 return await batch.RunAsync(path, folder, item.Token);
             }

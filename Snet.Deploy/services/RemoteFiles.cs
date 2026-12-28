@@ -26,6 +26,24 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
     /// <summary>当前的文件浏览连接是否仍可用。</summary>
     public bool IsConnected => client?.IsConnected == true;
 
+    /// <summary>打开文件页时只读查询上次异常退出的单文件长度。目录树等用户点继续再统一预检。</summary>
+    /// <param name="item">与本次已验证服务器匹配的中断记录。</param>
+    /// <param name="token">目录浏览取消令牌。</param>
+    /// <returns>接收端当前长度对应的暂估进度，无法推断时为空。</returns>
+    internal async Task<TransferProgress?> MeasureAsync(TransferCheckpoint item, CancellationToken token)
+    {
+        if (item.Folder || !item.InFlight || !item.Files.TryGetValue(item.Source, out var file) ||
+            file.Skipped || (file.TemporaryId ?? file.ReservedId) is not { } id)
+            return null;
+        var receiver = item.Download ? new TransferStore() : new TransferStore(Client);
+        if (receiver.Child(item.Destination, Path.GetFileName(file.Path)) != file.Path)
+            return null;
+        var temp = receiver.PartialPath(file.Path, id);
+        var actual = await receiver.StatAsync(temp, token).ConfigureAwait(false);
+        return actual != null && actual.Length <= file.Stamp.Length
+            ? new TransferProgress(actual.Length, file.Stamp.Length, Path.GetFileName(file.Path)) : null;
+    }
+
     /// <summary>获取已打开的 SFTP 连接，禁止在读取目录时隐式重连。</summary>
     SftpClient Client => client is { IsConnected: true } active ? active :
         throw new IOException(Translate("文件连接已断开，请重新测试 SSH。", "File connection lost. Test SSH again."));
@@ -220,6 +238,24 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
             throw new InvalidDataException(Translate("该路径不支持 sudo 创建。", "This path does not allow sudo creation."));
         var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(path));
         return Remote.Script("file-create", session.AdminPrefix(true) + $"deploy_user='{target.User}'\nencoded_path='{encoded}'\n");
+    }
+
+    /// <summary>以登录用户身份在 Ubuntu 上解压到同级新目录，不传回压缩包内容。</summary>
+    /// <param name="path">当前目录中的压缩包。</param>
+    /// <param name="destination">用户确认的解压目录。</param>
+    /// <param name="token">服务器操作的取消令牌。</param>
+    /// <returns>脚本完成且 SFTP 确认目标目录后结束。</returns>
+    public async Task ExtractAsync(string path, string destination, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var command = RemoteArchive.Command(WritablePath(path), WritablePath(destination));
+        if (!(await ExistingAsync(path, token).ConfigureAwait(false)).IsRegularFile)
+            throw new IOException(Translate("请选择普通压缩文件。", "Choose a regular archive file."));
+        if (await RemotePath.TryGetAsync(Client, destination, token).ConfigureAwait(false) != null)
+            RemoteArchive.CheckResult("SNET_EXISTS");
+        var session = remote ?? throw new ObjectDisposedException(nameof(RemoteFiles));
+        RemoteArchive.CheckResult(await session.RunAsync(command, token, 1800).ConfigureAwait(false));
+        await RemotePath.EnsureDirectoryAsync(Client, destination, false, token).ConfigureAwait(false);
     }
 
     /// <summary>在同一目录中重命名文件或文件夹，拒绝覆盖任何已有条目。</summary>

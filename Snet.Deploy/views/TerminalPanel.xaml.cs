@@ -16,17 +16,22 @@ public partial class TerminalPanel : UserControl
     {
         InitializeComponent();
         DataObject.AddPastingHandler(TerminalInput, CheckPaste);
+        DataObject.AddPastingHandler(SudoInput, CheckPaste);
+        SudoInput.IsVisibleChanged += HandleInputState;
+        InputNotice.IsVisibleChanged += HandleInputState;
+        DataContextChanged += (_, _) => SudoInput.Password = "";
         TerminalInput.IsVisibleChanged += HandleInputState;
         TerminalInput.IsEnabledChanged += HandleInputState;
     }
 
     /// <summary>拒绝多行、控制字符或会被输入框截断的粘贴，避免发送半条命令。</summary>
-    /// <param name="sender">命令输入框。</param>
+    /// <param name="sender">普通命令或独立口令输入框。</param>
     /// <param name="e">当前粘贴操作。</param>
     void CheckPaste(object sender, DataObjectPastingEventArgs e)
     {
+        var input = (TextBox)sender;
         if (e.DataObject.GetData(DataFormats.UnicodeText) is not string text || text.Any(char.IsControl) ||
-            text.Length > TerminalInput.MaxLength - TerminalInput.Text.Length + TerminalInput.SelectionLength)
+            text.Length > input.MaxLength - input.Text.Length + input.SelectionLength)
         {
             e.CancelCommand();
             if (DataContext is TerminalViewModel terminal)
@@ -39,8 +44,28 @@ public partial class TerminalPanel : UserControl
     /// <param name="e">输入框可见性或可用性变化。</param>
     void HandleInputState(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (e.NewValue is true && TerminalInput.IsVisible && TerminalInput.IsEnabled)
+        if (sender == SudoInput && e.NewValue is false)
+        {
+            bool expired = SudoInput.Password.Length > 0 && DataContext is TerminalViewModel { CanEnterCommand: true };
+            SudoInput.Password = "";
+            // 提示在打字过程中超时，后续字符不能自动落入普通命令行。
+            if (expired)
+                Dispatcher.InvokeAsync(() => { if (TerminalInput.IsVisible) TerminalOutput.Focus(); }, DispatcherPriority.Input);
+        }
+        if (e.NewValue is true)
             Dispatcher.InvokeAsync(MoveCaretToEnd, DispatcherPriority.Input);
+    }
+
+    /// <summary>只在用户确定提交时获取口令，先清空控件，再交由当前会话发送。</summary>
+    /// <param name="sender">提交按钮或密码框。</param>
+    /// <param name="e">点击或回车事件。</param>
+    async void SendPassword(object sender, RoutedEventArgs e)
+    {
+        if (!SudoInput.IsVisible || DataContext is not TerminalViewModel { SudoPrompt: true } terminal) return;
+        string password = SudoInput.Password;
+        SudoInput.Password = "";
+        await terminal.SubmitPasswordAsync(password);
+        if (DataContext == terminal && terminal.SudoPrompt) MoveCaretToEnd();
     }
 
     /// <summary>点击历史或发送按钮后，等待按钮命令完成本次输入更新再恢复键盘焦点。</summary>
@@ -52,8 +77,14 @@ public partial class TerminalPanel : UserControl
     /// <summary>将光标放到命令末尾，切换到其他页面时取消定位。</summary>
     void MoveCaretToEnd()
     {
-        if (TerminalInput.IsVisible && TerminalInput.IsEnabled && TerminalInput.Focus())
-            TerminalInput.CaretIndex = TerminalInput.Text.Length;
+        if (InputNotice.IsVisible)
+        {
+            InputNotice.Focus();
+            return;
+        }
+        TextBox input = SudoInput.IsVisible ? SudoInput : TerminalInput;
+        if (input.IsVisible && input.IsEnabled && input.Focus())
+            input.CaretIndex = input.Text.Length;
     }
 
     /// <summary>键盘和工具栏共用命令，选中文字时保留文本框原生的复制快捷键。</summary>
@@ -68,6 +99,12 @@ public partial class TerminalPanel : UserControl
                 (TerminalOutput.IsKeyboardFocusWithin && TerminalOutput.SelectionLength > 0))
                 return;
             command = InterruptButton.Command;
+        }
+        else if (e.OriginalSource == SudoInput && Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) SendPassword(SudoInput, e);
+            return;
         }
         else if (TerminalInput.IsKeyboardFocusWithin && Keyboard.Modifiers == ModifierKeys.None)
         {

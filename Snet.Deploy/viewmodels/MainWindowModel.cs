@@ -386,6 +386,9 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
             return false;
         if (active.Count == 0 && batch == null && reservations.Count == 0)
             return true;
+        foreach (var server in active.Keys)
+            if (browsers.TryGetValue(server, out var browser))
+                browser.RequestPause();
         StopAll();
         Log(Translate("正在取消任务，请稍后关闭。", "Cancelling, close again shortly."));
         return false;

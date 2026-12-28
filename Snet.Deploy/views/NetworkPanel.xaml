@@ -44,14 +44,14 @@
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Grid Margin="0,4">
+    <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="0.4*" MinWidth="156" MaxWidth="212"/>
-            <ColumnDefinition Width="25"/>
+            <ColumnDefinition Width="0.4*" MinWidth="176" MaxWidth="240"/>
+            <ColumnDefinition Width="1"/>
             <ColumnDefinition/>
         </Grid.ColumnDefinitions>
-        <DockPanel>
-            <DockPanel DockPanel.Dock="Top" Height="40">
+        <DockPanel Margin="12,0,6,8">
+            <DockPanel DockPanel.Dock="Top" Height="44">
                 <ui:Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Command="{Binding RefreshNetworkCommand}"
                            ToolTip="{local:Text '重新读取所有网卡','Refresh adapters'}">
                     <md:PackIcon Kind="Refresh"/>
@@ -98,8 +98,8 @@
                 </ui:ListView.ItemTemplate>
             </ui:ListView>
         </DockPanel>
-        <Border Grid.Column="1" Width="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
-        <snet:TextBlockEx Grid.Column="2" Text="{Binding NetworkStatus}" Style="{StaticResource Muted}"
+        <Border x:Name="AdapterDivider" Grid.Column="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+        <snet:TextBlockEx Grid.Column="2" Margin="12" Text="{Binding NetworkStatus}" Style="{StaticResource Muted}"
                           TextWrapping="Wrap" HorizontalAlignment="Center"/>
         <ui:DynamicScrollViewer x:Name="DetailsScroller" Grid.Column="2" DataContext="{Binding Network}" HorizontalScrollBarVisibility="Disabled"
                                 VerticalScrollBarVisibility="Auto">
@@ -112,13 +112,13 @@
                     </Style.Triggers>
                 </Style>
             </ui:DynamicScrollViewer.Style>
-            <StackPanel Margin="0,0,6,0">
-                <Grid MinHeight="40" DataContext="{Binding Selected}" SizeChanged="ArrangeHeading">
+            <StackPanel>
+                <Grid Margin="12,0" MinHeight="44" DataContext="{Binding Selected}" SizeChanged="ArrangeHeading">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <StackPanel Orientation="Horizontal" MinHeight="38">
+                    <StackPanel Orientation="Horizontal" MinHeight="44">
                         <md:PackIcon Kind="{Binding Icon}" Margin="0,0,8,0"/>
                         <snet:TextBlockEx Text="{Binding Info.Name}" Style="{StaticResource Heading}" MaxWidth="130"
                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Info.Name}"/>
@@ -128,8 +128,8 @@
                     <snet:TextBlockEx x:Name="MacAddress" Text="{Binding Mac}" Style="{StaticResource Muted}" ToolTip="{Binding Mac}"
                                       HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" MaxWidth="170"/>
                 </Grid>
-                <Border Style="{StaticResource NetworkDivider}"/>
-                <Grid Margin="0,12">
+                <Border x:Name="AdapterHeaderLine" Style="{StaticResource NetworkDivider}"/>
+                <Grid Margin="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width=".84*"/>
                         <ColumnDefinition/>
@@ -148,8 +148,8 @@
                         <snet:TextBlockEx Text="{Binding Selected.Dns}" Style="{StaticResource NetworkValue}"/>
                     </StackPanel>
                 </Grid>
-                <Border Style="{StaticResource NetworkDivider}"/>
-                <DockPanel Height="44">
+                <Border x:Name="AddressHeaderLine" Style="{StaticResource NetworkDivider}"/>
+                <DockPanel Margin="12,0" Height="44">
                     <ui:Button x:Name="AddAddress" DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Command="{Binding AddCommand}"
                                Visibility="{Binding Selected.Info.Editable,Converter={StaticResource Visible}}"
                                ToolTip="{local:Text '添加固定 IPv4','Add static IPv4'}">
@@ -159,7 +159,7 @@
                     <snet:TextBlockEx Text="{local:Text 'IP 地址','IP addresses'}" FontWeight="SemiBold"/>
                     <snet:TextBlockEx Text="{Binding Selected.Rows.Length}" Margin="8,0,0,0" Style="{StaticResource Muted}"/>
                 </DockPanel>
-                <ItemsControl ItemsSource="{Binding Selected.Rows}">
+                <ItemsControl Margin="12,0" ItemsSource="{Binding Selected.Rows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <DockPanel MinHeight="40">
@@ -187,7 +187,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Border x:Name="AddressForm" Margin="0,8,0,0" Padding="10" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                <Border x:Name="AddressForm" Margin="12,8,12,0" Padding="10" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                         Visibility="{Binding Editing,Converter={StaticResource Visible}}">
                     <Grid SizeChanged="ArrangeForm">
                         <Grid.ColumnDefinitions>
@@ -216,12 +216,12 @@
                         </StackPanel>
                     </Grid>
                 </Border>
-                <snet:TextBlockEx Text="{Binding Error}" Style="{StaticResource EditorError}"/>
-                <DockPanel Margin="0,16,0,4">
+                <snet:TextBlockEx Text="{Binding Error}" Style="{StaticResource EditorError}" Margin="12,6,12,0"/>
+                <DockPanel Margin="12,16,12,4">
                     <md:PackIcon Kind="ShieldCheckOutline" Margin="0,0,8,0"/>
                     <snet:TextBlockEx Text="{Binding Selected.Hint}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
                 </DockPanel>
-                <snet:TextBlockEx Text="{Binding Selected.Verification}" TextWrapping="Wrap" Style="{StaticResource Muted}"/>
+                <snet:TextBlockEx Margin="12,0,12,8" Text="{Binding Selected.Verification}" TextWrapping="Wrap" Style="{StaticResource Muted}"/>
             </StackPanel>
         </ui:DynamicScrollViewer>
     </Grid>

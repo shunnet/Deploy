@@ -1,12 +1,17 @@
 using Renci.SshNet;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Snet.Deploy;
 
 /// <summary>提供本机或 SFTP 端的文件操作，两种传输方向共用同一套临时文件与冲突处理逻辑。</summary>
 /// <param name="client">由 Remote 持有的已验证连接，空值表示本机。</param>
-internal sealed class TransferStore(SftpClient? client = null)
+/// <param name="session">在同一台 Ubuntu 主机就地计算断点摘要的命令通道。</param>
+internal sealed class TransferStore(SftpClient? client = null, Remote? session = null)
 {
+    bool? supportsDigest;
+
     /// <summary>是否使用本机文件系统，仅本机来源允许递归枚举。</summary>
     public bool Local => client == null;
 
@@ -159,6 +164,86 @@ internal sealed class TransferStore(SftpClient? client = null)
     /// <summary>远端临时内容先限制为所有者读写，避免写入尚未完成时被其他用户读取。</summary>
     /// <param name="path">刚刚独占创建的空临时文件。</param>
     public void Protect(string path) => client?.ChangePermissions(path, 600);
+
+    /// <summary>从程序生成的随机标识还原同目录分片路径，不接受外部传入的临时文件名。</summary>
+    /// <param name="target">本次预检确认的最终文件路径。</param>
+    /// <param name="id">创建分片时的随机标识。</param>
+    /// <returns>与原目标同级的临时文件路径。</returns>
+    internal string PartialPath(string target, Guid id) =>
+        Child(Local ? Path.GetDirectoryName(target)! : RemotePath.Parent(target), $".snet-{id:N}.part");
+
+    /// <summary>不截断地重新打开已验证的分片，只有实际长度仍与校验值一致时才允许追加。</summary>
+    /// <param name="path">断点记录对应的分片路径。</param>
+    /// <param name="stamp">校验前读取的分片状态。</param>
+    /// <param name="token">取消重新打开操作的令牌。</param>
+    /// <returns>已定位到分片末尾的可写流。</returns>
+    internal async Task<Stream> ContinueAsync(string path, TransferStamp stamp, CancellationToken token)
+    {
+        if (await StatAsync(path, token) != stamp)
+            throw new IOException(Translate("续传分片已变化。", "The partial file has changed."));
+        Stream output = client == null
+            ? new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous)
+            : await client.OpenAsync(path, FileMode.Open, FileAccess.Write, token);
+        try
+        {
+            if (output.Length != stamp.Length || output.Seek(stamp.Length, SeekOrigin.Begin) != stamp.Length)
+                throw new IOException(Translate("无法定位到续传位置。", "Cannot seek to the saved offset."));
+            return output;
+        }
+        catch
+        {
+            await output.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>核对已传前缀。Ubuntu 优先就地计算 SHA256，只有纯 SFTP 环境才回读前缀。</summary>
+    /// <param name="path">已验证的普通文件路径。</param>
+    /// <param name="length">待校验的字节数。</param>
+    /// <param name="options">暂停回调及传输设置。</param>
+    /// <param name="token">中断摘要计算的令牌。</param>
+    /// <returns>文件指定前缀的 SHA256 摘要。</returns>
+    internal async Task<byte[]> PrefixHashAsync(string path, long length, TransferOptions options, CancellationToken token)
+    {
+        await options.WaitWhilePaused(token);
+        if (session != null && supportsDigest != false)
+        {
+            var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(RemotePath.Normalize(path)));
+            var command = Remote.Script("file-prefix", FormattableString.Invariant($"encoded_path='{encoded}'\nlength={length}\n"));
+            try
+            {
+                // 仅支持 SFTP 的服务可能拒绝执行命令但不关闭通道，限制首次等待时间。
+                using var check = CancellationTokenSource.CreateLinkedTokenSource(token, options.PauseToken);
+                bool small = length <= 64L << 20;
+                var canExecute = small || supportsDigest == true || (await session.RunAsync("command -v python3", check.Token, 4)).Length > 0;
+                var result = canExecute ? await session.RunAsync(command, check.Token, small ? 5 : 900) : "";
+                if (result.Length == 64 && result.All(char.IsAsciiHexDigit))
+                {
+                    supportsDigest = true;
+                    return Convert.FromHexString(result);
+                }
+            }
+            catch (Exception) when (options.PauseToken.IsCancellationRequested) { throw new TransferPausedException(); }
+            catch (Exception) when (!token.IsCancellationRequested && client?.IsConnected == true)
+            {
+                // 仅开放 SFTP 或未安装 Python 的账户仍须完成全量前缀比对。
+            }
+            supportsDigest = false;
+        }
+        await using var stream = await OpenAsync(path, false, token);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[128 * 1024];
+        while (length > 0)
+        {
+            await options.WaitWhilePaused(token);
+            var count = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, length)), token);
+            if (count == 0)
+                throw new EndOfStreamException(Translate("续传校验时文件长度已变化。", "File length changed during resume verification."));
+            hash.AppendData(buffer, 0, count);
+            length -= count;
+        }
+        return hash.GetHashAndReset();
+    }
 
     /// <summary>仅在用户选择覆盖且目标未发生可检测变化时原子替换，其余使用禁止覆盖的改名操作。</summary>
     /// <param name="temp">已关闭并校验的临时文件。</param>

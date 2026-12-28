@@ -58,6 +58,7 @@ internal static class Language
         "连接中" => "Connecting",
         "传输中" => "Transferring",
         "管理文件" => "Managing files",
+        "解压中" => "Extracting",
         "设置网络" => "Updating network",
         "已连接" => "Online",
         "预检中" => "Checking",

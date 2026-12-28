@@ -12,10 +12,38 @@ public partial class FilesPanel : UserControl
     {
         InitializeComponent();
         PreviewKeyDown += PanelKey;
+        foreach (var area in new UIElement[] { DirectoryBar, DirectoryPane })
+        {
+            area.PreviewMouseDown += DirectoryMouseButton;
+            area.PreviewMouseUp += DirectoryMouseButton;
+            area.CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseBack, DirectoryNavigation));
+            area.CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseForward, DirectoryNavigation));
+        }
     }
 
     /// <summary>当前绑定的服务器会话。</summary>
     FileBrowserViewModel? Browser => DataContext as FileBrowserViewModel;
+
+    /// <summary>只在远程目录区域响应侧键。按下时跳转一次，释放时截断默认导航，避免重复跳转。</summary>
+    /// <param name="sender">地址栏或远程目录面板。</param>
+    /// <param name="e">鼠标按下或释放事件。</param>
+    void DirectoryMouseButton(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton is not (MouseButton.XButton1 or MouseButton.XButton2))
+            return;
+        e.Handled = true;
+        if (e.RoutedEvent == Mouse.PreviewMouseDownEvent)
+            Browser?.BrowseCommand.Execute(e.ChangedButton == MouseButton.XButton1 ? "back" : "forward");
+    }
+
+    /// <summary>兼容将侧键映射为 Windows 浏览导航命令的鼠标驱动。</summary>
+    /// <param name="sender">接收到导航命令的远程目录区域。</param>
+    /// <param name="e">前进或后退命令。</param>
+    void DirectoryNavigation(object sender, ExecutedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        Browser?.BrowseCommand.Execute(e.Command == NavigationCommands.BrowseBack ? "back" : "forward");
+    }
 
     /// <summary>窄窗口收起辅助标题，矮窗口让两个列表都可操作。</summary>
     /// <param name="sender">文件视图。</param>
@@ -24,15 +52,18 @@ public partial class FilesPanel : UserControl
     {
         bool compact = e.NewSize.Height < 310;
         bool narrow = e.NewSize.Width < 630;
-        LocalHeight.Height = new(Math.Clamp((e.NewSize.Height - 72) * .44, 66, 134));
-        DropWidth.Width = new(narrow || compact ? 0 : 190);
-        DropButton.Visibility = narrow || compact ? Visibility.Collapsed : Visibility.Visible;
-        DirectoryTitle.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         bool tiny = e.NewSize.Height < 225;
-        SideWidth.Width = new(tiny ? 0 : narrow ? 128 : 196);
+        int inset = tiny ? 2 : compact ? 4 : 8;
+        var padding = new Thickness(inset);
+        if (!padding.Equals(Resources["FilePaneInset"]))
+            Resources["FilePaneInset"] = padding;
+        // 最小窗口也给 35 高的队列标题和带进度环的首行保留完整空间。
+        LocalHeight.Height = new(Math.Clamp((e.NewSize.Height - 72) * .44, 79 + inset * 2, 142));
+        SideWidth.Width = new(tiny ? 0 : narrow ? 136 : 204);
+        DropWidth.Width = narrow || compact ? new GridLength(0) : SideWidth.Width;
+        DropDivider.Visibility = narrow || compact ? Visibility.Collapsed : Visibility.Visible;
+        DirectoryTitle.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         DirectoryBranch.Visibility = tiny ? Visibility.Collapsed : Visibility.Visible;
-        AddressHeight.Height = new(compact ? 36 : 46);
-        FooterHeight.Height = new(compact ? 36 : 44);
         HeadingHeight.Height = new(compact ? 0 : 28);
     }
 
@@ -44,6 +75,7 @@ public partial class FilesPanel : UserControl
         EntryMenu.IsOpen = false;
         QueueMenu.IsOpen = false;
         EntryMenu.DataContext = QueueMenu.DataContext = null;
+        QueueActions.DataContext = null;
         if (e.NewValue is FileBrowserViewModel model)
         {
             model.Query = "";
@@ -114,14 +146,14 @@ public partial class FilesPanel : UserControl
         e.Handled = true;
     }
 
-    /// <summary>绑定当前队列项，下载记录不提供上传命令。</summary>
+    /// <summary>固定右键命中的队列项，同时使各菜单项随所在服务器的传输状态更新。</summary>
     /// <param name="anchor">键盘打开时的定位控件，鼠标右键传空。</param>
     internal void ShowQueueMenu(UIElement? anchor)
     {
         if (LocalList.SelectedItem is not TransferRowViewModel row)
             return;
         QueueMenu.DataContext = Browser;
-        SendNow.Visibility = row.LocalDestination == null ? Visibility.Visible : Visibility.Collapsed;
+        QueueActions.DataContext = row;
         QueueMenu.PlacementTarget = anchor ?? LocalList;
         QueueMenu.Placement = anchor == null ? PlacementMode.MousePoint : PlacementMode.Bottom;
         QueueMenu.IsOpen = true;
@@ -146,13 +178,13 @@ public partial class FilesPanel : UserControl
         e.Handled = e.Key is Key.Apps or Key.Delete;
     }
 
-    /// <summary>将菜单选择交给队列模型。</summary>
-    /// <param name="sender">菜单按钮。</param>
+    /// <summary>行按钮与右键菜单都传递实际点击的队列项，独立于当前选中行。</summary>
+    /// <param name="sender">队列行或菜单中的操作按钮。</param>
     /// <param name="e">点击事件。</param>
     async void QueueItemAction(object sender, RoutedEventArgs e)
     {
         QueueMenu.IsOpen = false;
-        if (sender is FrameworkElement { Tag: string action } && LocalList.SelectedItem is TransferRowViewModel row &&
+        if (sender is FrameworkElement { Tag: string action, DataContext: TransferRowViewModel row } &&
             Browser is { } browser)
             await browser.QueueActionAsync(row, action);
     }

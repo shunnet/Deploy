@@ -26,6 +26,16 @@ internal static class FileDialogChecks
         if (!rename.CanAccept)
             throw new InvalidOperationException("Ubuntu permits renaming by case");
 
+        var output = new RemoteNameViewModel(parent, "轨迹.01.tar.gz", true);
+        if (!output.CanAccept || output.Name != "轨迹.01" || !output.Hint.Contains("轨迹.01.tar.gz") || output.Title == rename.Title)
+            throw new InvalidOperationException("Archive output must suggest a new folder and identify the source");
+        output.Name = "轨迹.01.tar.gz";
+        if (output.CanAccept)
+            throw new InvalidOperationException("Extraction must keep the original archive");
+        output.Name = "../outside";
+        if (output.CanAccept || output.Error == "")
+            throw new InvalidOperationException("Extraction outside the archive folder");
+
         string path = parent + "/model.json";
         var conflict = new FileConflictViewModel(path);
         if (conflict.Path != path || !conflict.CanAccept || conflict.Choice != ConflictChoice.Skip || conflict.ApplyAll ||

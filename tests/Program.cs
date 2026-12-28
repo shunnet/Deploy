@@ -42,6 +42,8 @@ internal static class Program
             RemoteFileChecks.Run();
             FileDialogChecks.Run();
             DirectoryHistoryChecks.Run(root.FullName);
+            TransferJournalChecks.Run();
+            await TransferResumeChecks.RunAsync();
             await FileTransferChecks.RunAsync();
             var file = Path.Combine(root.FullName, "Demo.csproj");
             var server = new Target

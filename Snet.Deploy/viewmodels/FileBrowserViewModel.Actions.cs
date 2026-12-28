@@ -77,7 +77,10 @@ internal sealed partial class FileBrowserViewModel
             bool child = action == "child" && folder;
             if (child)
                 action = "new";
-            if (action is not ("new" or "rename" or "delete") || action != "new" && (entry == null || entry.IsLink || !RemotePath.CanModify(entry.Path)))
+            bool extract = action == "extract";
+            if (action is not ("new" or "rename" or "delete" or "extract") ||
+                action != "new" && (entry == null || entry.IsLink || !RemotePath.CanModify(entry.Path)) ||
+                extract && entry?.IsArchive != true)
                 return;
             var parent = CurrentPath;
             string? destinationPath = null;
@@ -91,7 +94,7 @@ internal sealed partial class FileBrowserViewModel
             else
             {
                 var container = child ? entry!.Path : parent;
-                var name = dialogs.PromptName(container, action == "new" ? null : entry!.Name);
+                var name = dialogs.PromptName(container, action == "new" ? null : entry!.Name, extract);
                 if (name == null)
                     return;
                 destinationPath = RemotePath.Child(container, name);
@@ -102,12 +105,17 @@ internal sealed partial class FileBrowserViewModel
             UpdateActions();
             try
             {
-                await operate(target, "管理文件", async token =>
+                await operate(target, extract ? "解压中" : "管理文件", async token =>
                 {
                     await using var remote = new RemoteFiles(target);
                     try
                     {
                         await remote.OpenAsync(token);
+                        if (extract)
+                        {
+                            await remote.ExtractAsync(entry!.Path, destinationPath!, token);
+                            return Translate("已解压到 ", "Extracted to ") + destinationPath;
+                        }
                         if (action == "new")
                         {
                             var created = await remote.CreateAsync(destinationPath!, token, async () =>
@@ -184,7 +192,7 @@ internal sealed partial class FileBrowserViewModel
             "/opt/snet" => ["gateway", "monitor"],
             "/opt/snet/gateway" => ["config", "Gateway.dll"],
             "/opt/snet/monitor/config" => ["model.json"],
-            "/opt/snet/monitor" => ["config", "models", "logs", "backups", "Monitor.dll", "appsettings.json", ".cache"],
+            "/opt/snet/monitor" => ["config", "models", "logs", "backups", "Monitor.dll", "appsettings.json", "backup.tar.gz", ".cache"],
             "/opt/snet/monitor/models" => ["labels.txt", "detector.onnx"],
             "/var" => ["log"],
             _ => []

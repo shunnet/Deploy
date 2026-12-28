@@ -246,6 +246,13 @@
                             </StackPanel>
                         </Viewbox>
                     </Border>
+                    <Grid Grid.Row="1" Visibility="{Binding FilesVisible,Converter={StaticResource Visible}}">
+                        <local:FilesPanel x:Name="FilesPane" DataContext="{Binding Files}"/>
+                    </Grid>
+                    <local:NetworkPanel x:Name="NetworkPane" Grid.Row="1" Visibility="{Binding NetworkVisible,Converter={StaticResource Visible}}"/>
+                    <Grid Grid.Row="1" Visibility="{Binding TerminalVisible,Converter={StaticResource Visible}}">
+                        <local:TerminalPanel x:Name="TerminalPane" DataContext="{Binding Terminal}"/>
+                    </Grid>
                     <Grid Grid.Row="1" Margin="16,8">
                         <StackPanel
                             Visibility="{Binding NoTarget,Converter={StaticResource Visible}}"
@@ -494,13 +501,6 @@
                                 Grid.Row="1"
                                 Style="{StaticResource Readout}"
                                 Text="{Binding VersionText,Mode=OneWay}"/>
-                        </Grid>
-                        <Grid Visibility="{Binding FilesVisible,Converter={StaticResource Visible}}">
-                            <local:FilesPanel x:Name="FilesPane" DataContext="{Binding Files}"/>
-                        </Grid>
-                        <local:NetworkPanel x:Name="NetworkPane" Visibility="{Binding NetworkVisible,Converter={StaticResource Visible}}"/>
-                        <Grid Visibility="{Binding TerminalVisible,Converter={StaticResource Visible}}">
-                            <local:TerminalPanel x:Name="TerminalPane" DataContext="{Binding Terminal}"/>
                         </Grid>
                         <Grid x:Name="MonitorPanel" Visibility="{Binding CanMonitor,Converter={StaticResource Visible}}">
                             <Grid.RowDefinitions>

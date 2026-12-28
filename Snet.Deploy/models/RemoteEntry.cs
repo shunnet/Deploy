@@ -10,4 +10,8 @@ namespace Snet.Deploy;
 /// <param name="Permissions">属主、属组和其他用户的读写执行权限。</param>
 /// <param name="Owner">由 SFTP 返回的用户与组编号。</param>
 internal sealed record RemoteEntry(string Name, string Path, bool IsDirectory, bool IsLink, long Size,
-    DateTime Modified, string Permissions, string Owner);
+    DateTime Modified, string Permissions, string Owner)
+{
+    /// <summary>目录或符号链接即使带压缩后缀，也不显示解压菜单。</summary>
+    public bool IsArchive => !IsDirectory && !IsLink && RemoteArchive.FolderName(Name) != null;
+}

@@ -132,6 +132,14 @@ Use a writable application folder. The `config` directory beside the executable 
 
 Row menus provide service control, startup policy, status and journal views. Stop all live status and journal viewers from the log header or use a row’s stop icon for that viewer. This leaves the service running.
 
+## ⌨️ SSH terminal
+
+The [terminal](images/wpf-terminal-en.png) opens a separate shell on the verified server. Enter sends one line. ↑ and ↓ recall commands from this session. Switching tabs or servers closes the shell and clears local history.
+
+For a `sudo` command you initiated, check the server and command before using the masked [sudo password field](images/wpf-terminal-sudo-en.png). Press Enter or click Send once. Wait for a new prompt before retrying, or press Ctrl+C to cancel.
+
+The terminal recognizes common English and Chinese `[sudo]` and `[sudo: authenticate]` prompts. These prompts come from the remote host. Never enter a password in the ordinary command field. Saved credentials are never auto-filled and password replies stay out of local command history. Other interactive authentication prompts and full-screen applications are unsupported.
+
 ## 📁 Upload files and folders
 
 Open [Files](images/wpf-files-en.png) between Terminal and Settings. Use the plug button to connect if prompted. The first visit opens the active package's existing Ubuntu folder or the login user's home directory. Returning to the tab refreshes the last folder browsed on that server.
@@ -140,11 +148,27 @@ Open [Files](images/wpf-files-en.png) between Terminal and Settings. Use the plu
 - **Click a previously uploaded item** to open its last successful destination. Folder uploads open the remote top-level folder. Items without a successful upload or with a missing destination leave the browser unchanged. Re-adding the same local path restores this link. The last 500 mappings are isolated by server, port, account and host fingerprint. Local paths are stored only as SHA256 digests.
 
 1. Use the file or folder buttons to select multiple items, or drag a mix of files and folders onto the queue. Uploads preserve the top-level folder, subfolders, hidden files and empty folders. Uploading `assets` to `/opt/snet/models` produces `/opt/snet/models/assets`.
-2. Enter an existing absolute path or navigate with the tree, favorites and recent locations. Click a folder to target it, double-click to open it, or press Esc to clear the selection. Ctrl+F filters the current folder. Use the eye icon to show hidden items and F5 to refresh.
+2. Enter an existing absolute path or navigate with the tree, favorites and recent locations. Click a folder to target it, double-click to open it, or press Esc to clear the selection. Over the address bar, directory tree or file list, use mouse side button 1 to go back and button 2 to go forward. Each server keeps its own navigation history for the session. Ctrl+F filters the current folder and F5 refreshes it. The list hides names beginning with a dot.
 3. Check the target in the footer and click the cloud upload icon. Enable the shield for optional SHA256 read-back verification. Existing folders are merged. For file conflicts choose Skip (default), Keep both or Overwrite. Apply to all lasts only for this batch.
-4. Pause, resume or cancel a running transfer. Completed files and created folders remain after cancellation. Retry uses the original destination. Each server has its own in-memory queue.
+4. Each active transfer shows its percentage inside a progress ring. Pause from the row or footer and wait for the log to confirm that progress was saved. Reconnect to the same server and open Files. Click the green play icon in a row to resume one item, or use the footer to resume the batch. The context menu also offers **Resume transfer**. Browsing elsewhere does not change the original destination.
+
+### ⏯️ Recover interrupted transfers
+
+This covers file and folder uploads and single-file downloads. Before writing data, the app saves an encrypted plan in `config/files/transfers`. The receiver writes a hidden `.snet-*.part` file in the destination folder. After restarting, use the same Windows account and config folder, server, port, SSH account and verified host fingerprint. Restored tasks wait for you to choose Resume.
+
+- Resume checks the actual length of the partial file, compares SHA256 hashes of the prefix and transfers only the remaining bytes. A folder upload skips completed files after verifying their contents. SFTP-only hosts and servers without Python 3 require an SFTP read-back for verification.
+- Resumed transfers always compare SHA256 hashes of both complete files before the final rename, even with the shield off. A mismatch stops the operation and preserves the files for inspection. Completed tasks are removed from the recovery journal.
+- Pause preserves progress. Cancel may remove an unfinished partial file while keeping previously committed files and directories. Removing a paused task or clearing the queue discards its local record and leaves any partial files on the receiver for manual cleanup. Items added to the queue but never submitted are session-only. Server exports exclude transfer records.
 
 Right-click a queued item to open its location, copy its path, move it to the top, upload immediately or remove it. Right-click a remote entry to download a single file, inspect properties, copy its path, bookmark a folder, create a subfolder, rename or delete. File operations use the login account by default and reject link traversal and protected locations. If SFTP denies folder creation in the active deployment directory or its parent, the app can ask for one-time sudo approval at root-managed deployment locations under `/opt`, `/srv` or `/var/www`. Only the requested new folder is created for the login account. Existing permissions stay unchanged. Assisted creation and deletion require Python 3 on Ubuntu. Deleting a non-empty folder requires a second confirmation. Favorites, recent paths and upload locations are stored in `config/files` by server, account and verified fingerprint and are excluded from server exports. Offline preview uses simulated folders and never transfers data.
+
+### 📦 Extract on Ubuntu
+
+Right-click an archive in the lower Ubuntu file list and select **Extract to new folder…**. Accept the suggested name or change it. For example, `backup.tar.gz` expands into a sibling folder named `backup`. The server extracts the contents and the file list refreshes automatically. The original archive and any existing items are preserved.
+
+- Python 3 handles ZIP, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, TAR.LZMA and their single-file compression formats, including the TGZ, TBZ, TBZ2 and TXZ extensions.
+- RAR, RAR5, 7z, ZST, TAR.ZST and TZST require libarchive. If prompted, install `libarchive-tools` on Ubuntu and retry.
+- The SSH account must have write access to the current folder. Encrypted or split archives, links and special files are unsupported. Each operation allows up to 100,000 entries and 200 times the archive size, with the limit clamped to 8–256 GiB and 64 MiB reserved for free disk space.
 
 ## 🧪 Build and verify
 

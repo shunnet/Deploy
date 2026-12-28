@@ -46,13 +46,14 @@ internal sealed class FileDialogs
         return picker.ShowDialog(Owner) == true ? picker.FolderNames : [];
     }
 
-    /// <summary>在同一父目录内新建子目录或更改条目名称。</summary>
+    /// <summary>在同一父目录内新建、解压或更改条目名称。</summary>
     /// <param name="parent">所在的远端绝对路径。</param>
-    /// <param name="original">重命名时为当前名称，新建时为空。</param>
+    /// <param name="original">重命名或解压时为当前名称，新建时为空。</param>
+    /// <param name="extract">是否以解压模式打开名称编辑框。</param>
     /// <returns>验证通过的新名称，取消或未修改时返回空。</returns>
-    public string? PromptName(string parent, string? original)
+    public string? PromptName(string parent, string? original, bool extract = false)
     {
-        var editor = new RemoteNameViewModel(parent, original);
+        var editor = new RemoteNameViewModel(parent, original, extract);
         var dialog = new WorkspaceDialog(Owner, editor.Title, 540, 282, editor) { MinHeight = 282 };
         dialog.Accept.ToolTip = editor.Title;
         dialog.Accept.IsDefault = true;

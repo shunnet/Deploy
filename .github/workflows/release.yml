@@ -25,6 +25,7 @@ jobs:
           bash tests/monitor.sh
           bash tests/rollout.sh
           /usr/bin/python3 -B tests/netplan_test.py
+          /usr/bin/python3 -B tests/file_extract_test.py
 
   verify:
     runs-on: windows-latest

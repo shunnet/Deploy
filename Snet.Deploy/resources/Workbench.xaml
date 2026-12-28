@@ -116,6 +116,17 @@
         <Setter Property="Width" Value="25"/>
         <Setter Property="Height" Value="25"/>
     </Style>
+    <!-- 文件页和命令台共用 34 高的内容区，分隔线独立计入栏高。 -->
+    <Style x:Key="PanelBar" TargetType="Border">
+        <Setter Property="Padding" Value="4,3"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+    </Style>
+    <Style x:Key="PanelTool" TargetType="ui:Button" BasedOn="{StaticResource CompactButton}">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Margin" Value="1,0"/>
+    </Style>
     <!-- 页签各留 3，叠加容器边距后，四周和相邻页签之间均为 6。 -->
     <Style x:Key="NavigationTab" TargetType="ui:Button" BasedOn="{StaticResource ActionButton}">
         <Setter Property="Margin" Value="3,0"/>
@@ -287,8 +298,8 @@
             </Trigger>
         </Style.Triggers>
     </Style>
-    <!-- 命令台、网卡编辑共用 Snet 输入框，聚焦时跟随工作台前景色。 -->
-    <Style x:Key="ToolInput" TargetType="snet:TextBoxEx">
+    <!-- 以共同基类为模板目标，让 Snet 输入框和 WPF-UI 密码框共用工作台焦点颜色。 -->
+    <Style x:Key="ToolInput" TargetType="TextBox">
         <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -299,7 +310,7 @@
         <Setter Property="IsUndoEnabled" Value="False"/>
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="snet:TextBoxEx">
+                <ControlTemplate TargetType="TextBox">
                     <Border x:Name="InputSurface" Background="{TemplateBinding Background}" CornerRadius="5"
                             BorderThickness="1" BorderBrush="Transparent">
                         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False"

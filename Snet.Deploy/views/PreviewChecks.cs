@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Snet.Windows.Core.handler;
@@ -726,6 +727,52 @@ internal static class PreviewChecks
             throw new InvalidOperationException("Original package folder");
     }
 
+    /// <summary>从真实列表发送鼠标侧键按下和松开，核对目录历史、队列隔离以及改走新目录后的前进边界。</summary>
+    /// <param name="view">已加载目录树和文件列表的文件页。</param>
+    /// <param name="files">具有演示目录的当前服务器会话。</param>
+    /// <returns>按浏览顺序逐次核对地址栏、当前目录和事件处理结果的任务。</returns>
+    static async Task CheckDirectoryMouseAsync(FilesPanel view, FileBrowserViewModel files)
+    {
+        const string root = "/opt/snet/monitor";
+        const string models = root + "/models";
+        const string config = root + "/config";
+        async Task ClickAsync(FrameworkElement area, MouseButton button, string expected)
+        {
+            foreach (var routedEvent in new[] { UIElement.PreviewMouseDownEvent, UIElement.PreviewMouseUpEvent })
+            {
+                var input = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, button) { RoutedEvent = routedEvent };
+                area.RaiseEvent(input);
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+                if (input.Handled != (area != view.LocalList) || files.CurrentPath != expected || files.Address != expected)
+                    throw new InvalidOperationException($"{area.Name} {button} {routedEvent.Name} handled={input.Handled}, expected {expected}, got {files.CurrentPath} / {files.Address}");
+            }
+        }
+
+        await files.BrowseAsync(models);
+        await files.BrowseAsync(config);
+        await files.BrowseAsync("refresh");
+        await files.BrowseAsync(config);
+        await files.LocateAsync(root + "/absent");
+        await ClickAsync(view.LocalList, MouseButton.XButton1, config);
+        await ClickAsync(view.RemoteList, MouseButton.XButton1, models);
+        await ClickAsync(view.SideList, MouseButton.XButton1, root);
+        await ClickAsync(view.SideList, MouseButton.XButton2, models);
+        await ClickAsync(view.RemoteList, MouseButton.XButton2, config);
+        await ClickAsync(view.PathBox, MouseButton.XButton1, models);
+        await files.BrowseAsync("up");
+        await ClickAsync(view.RemoteList, MouseButton.XButton2, root);
+
+        // 部分鼠标驱动向当前控件发送系统浏览命令，仍应沿用刚才的侧键历史。
+        NavigationCommands.BrowseBack.Execute(null, view.RemoteList);
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        if (files.CurrentPath != models || files.Address != models)
+            throw new InvalidOperationException("BrowseBack did not follow directory history");
+        NavigationCommands.BrowseForward.Execute(null, view.RemoteList);
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        if (files.CurrentPath != root || files.Address != root)
+            throw new InvalidOperationException("BrowseForward did not follow directory history");
+    }
+
     /// <summary>按文字首行实际排版位置检查名称和图标，避免文字控件撑满整行时误判居中。</summary>
     /// <param name="list">传输队列、目录树或远程明细列表。</param>
     static void CheckFileRowAlignment(Ui.ListView list)
@@ -752,6 +799,180 @@ internal static class PreviewChecks
         }
     }
 
+    /// <summary>检查百分比只出现一次且居于进度环中央，未开始和完成后不保留进度环。</summary>
+    /// <param name="view">已加载的文件页。</param>
+    /// <param name="files">只包含演示数据的传输队列。</param>
+    /// <param name="small">是否为最小窗口。</param>
+    /// <returns>各个传输阶段的排版验证任务。</returns>
+    static async Task CheckProgressRingAsync(FilesPanel view, FileBrowserViewModel files, bool small)
+    {
+        var item = new TransferRowViewModel(@"D:\Publish\Ubuntu2404_x86_64_CUDA128.tar", false, 4L << 30);
+        files.Queue.Insert(0, item);
+        view.LocalList.ScrollIntoView(item);
+        try
+        {
+            foreach (var percent in new[] { 0, 10, 67, 100 })
+            {
+                item.Update("running", value: new TransferProgress((4L << 30) * percent / 100, 4L << 30, item.Name));
+                await Task.Delay(80);
+                view.UpdateLayout();
+                var row = (FrameworkElement)view.LocalList.ItemContainerGenerator.ContainerFromItem(item);
+                var ring = Descendants(view.LocalList).OfType<Ui.ProgressRing>().Single(control => control.IsVisible);
+                var label = Descendants(row).OfType<TextBlockEx>().Single(text => text.Text == $"{percent}%");
+                var center = label.TranslatePoint(new Point(label.ActualWidth / 2, label.ActualHeight / 2), ring);
+                if (ring.IsIndeterminate || Math.Abs(ring.Progress - percent) > .1 ||
+                    Math.Abs(center.X - ring.ActualWidth / 2) > 1 || Math.Abs(center.Y - ring.ActualHeight / 2) > 1 ||
+                    label.ActualWidth > ring.ActualWidth - 6 || ring.ActualHeight + 2 > row.ActualHeight)
+                    throw new InvalidOperationException($"File progress {ring.Progress}, label {label.RenderSize} at {center}, ring {ring.RenderSize}, row {row.RenderSize}");
+                CheckFileRowAlignment(view.LocalList);
+                if (percent == 67)
+                    await CheckResumeRowAsync(view, files, item, small);
+                if (percent is 10 or 100)
+                    Capture(Window.GetWindow(view), $"progress-{percent}{(small ? "-small" : "")}.png");
+            }
+            item.Update("done");
+            view.UpdateLayout();
+            if (Descendants(view.LocalList).OfType<Ui.ProgressRing>().Any(ring => ring.IsVisible))
+                throw new InvalidOperationException("Unexpected ring on a completed or queued file");
+        }
+        finally
+        {
+            view.QueueMenu.IsOpen = false;
+            files.Queue.Remove(item);
+            files.Relocalize();
+            view.UpdateLayout();
+        }
+    }
+
+    /// <summary>模拟暂停前后的真实队列行，检查原目标、百分比、可用操作以及离线点击保护。</summary>
+    /// <param name="view">主工作台中的文件页。</param>
+    /// <param name="files">使用演示数据的队列模型。</param>
+    /// <param name="item">已收到百分之六十七进度的测试条目。</param>
+    /// <param name="small">是否处于最小窗口尺寸。</param>
+    /// <returns>完成行、菜单和底部继续入口的检查。</returns>
+    static async Task CheckResumeRowAsync(FilesPanel view, FileBrowserViewModel files, TransferRowViewModel item, bool small)
+    {
+        const string destination = "/home/deploy/downloads";
+        var row = (FrameworkElement)view.LocalList.ItemContainerGenerator.ContainerFromItem(item);
+        var pause = Descendants(row).OfType<Ui.Button>().Single(button => Equals(button.Tag, "pause"));
+        var resume = Descendants(row).OfType<Ui.Button>().Single(button => Equals(button.Tag, "resume"));
+        if (!pause.IsVisible || resume.IsVisible || item.CanSend)
+            throw new InvalidOperationException("Unexpected running transfer actions");
+
+        item.MarkPaused(destination, null);
+        files.Relocalize();
+        view.UpdateLayout();
+        var ring = Descendants(row).OfType<Ui.ProgressRing>().Single(control => control.IsVisible);
+        if (item.Status != "67%" || Math.Abs(ring.Progress - 67) > .1 || !item.Detail.Contains(destination) ||
+            resume.ToolTip is not string hint || !hint.Contains(destination) ||
+            pause.IsVisible || !resume.IsVisible || !resume.IsEnabled || !view.ResumeBatch.IsVisible ||
+            !view.ResumeBatch.IsEnabled || view.ResumeBatch.Command != files.QueueCommand ||
+            !Equals(view.ResumeBatch.CommandParameter, "resume"))
+            throw new InvalidOperationException("Paused row lost progress, original destination or resume controls");
+        CheckFileRowAlignment(view.LocalList);
+        Capture(Window.GetWindow(view), small ? "files-paused-small.png" : "files-paused.png");
+
+        resume.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        if (files.Message.Length == 0 || !item.Paused || item.RetryDestination != destination || files.Running)
+            throw new InvalidOperationException("Resume button bypassed offline preview or changed the transfer");
+        await files.ActionCommand.ExecuteAsync("dismiss");
+        if (small)
+            return;
+
+        view.LocalList.SelectedItem = item;
+        view.ShowQueueMenu(view.LocalList);
+        await Task.Delay(120);
+        if (!view.ResumeItem.IsVisible || !view.ResumeItem.IsEnabled || view.SendNow.IsVisible || view.PauseItem.IsVisible)
+            throw new InvalidOperationException("Paused queue menu must offer resume instead of a fresh upload");
+        Capture((FrameworkElement)view.QueueMenu.Child, "queue-paused-menu.png");
+        var address = files.Address;
+        try
+        {
+            files.Address = "uncommitted";
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.DataBind);
+            if (resume.IsEnabled || view.ResumeItem.IsEnabled || view.ResumeBatch.IsEnabled)
+                throw new InvalidOperationException("Resume actions must honor the file browser's ready state");
+        }
+        finally { files.Address = address; }
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.DataBind);
+        view.ResumeItem.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        if (view.QueueMenu.IsOpen || files.Message.Length == 0 || !item.Paused || files.Running)
+            throw new InvalidOperationException("Resume menu did not dispatch to the paused row");
+        await files.ActionCommand.ExecuteAsync("dismiss");
+    }
+
+    /// <summary>按渲染位置检查文件页各分隔线是否连续，以及底栏控件是否居中。</summary>
+    /// <param name="view">已完成布局的文件页。</param>
+    /// <param name="navigation">文件页上方的页签栏。</param>
+    static void CheckFilePanelEdges(FilesPanel view, FrameworkElement navigation)
+    {
+        Rect Bounds(FrameworkElement element) => new(element.TranslatePoint(new Point(), view), element.RenderSize);
+        bool FullWidth(Rect bounds) => Math.Abs(bounds.Left) <= 1 && Math.Abs(bounds.Right - view.ActualWidth) <= 1;
+        var tabs = Bounds(navigation);
+        var bar = Bounds(view.DirectoryBar);
+        var footer = Bounds(view.FileFooter);
+        if (!FullWidth(tabs) || Math.Abs(tabs.Bottom) > 1 || !FullWidth(bar) || !FullWidth(footer) ||
+            Math.Abs(footer.Bottom - view.ActualHeight) > 1 || view.DirectoryBar.BorderThickness != new Thickness(0, 1, 0, 1) ||
+            view.FileFooter.BorderThickness.Top != 1)
+            throw new InvalidOperationException($"File panel {view.RenderSize}, tabs {tabs}, address {bar}, footer {footer}");
+
+        if (view.DirectoryBranch.IsVisible)
+        {
+            var branch = Bounds(view.DirectoryBranch);
+            if (view.DirectoryBranch.BorderThickness.Right != 1 || Math.Abs(branch.Top - bar.Bottom) > 1 ||
+                Math.Abs(branch.Bottom - footer.Top) > 1)
+                throw new InvalidOperationException($"Directory divider {branch}, address {bar}, footer {footer}");
+            if (view.DropDivider.IsVisible)
+            {
+                var drop = Bounds(view.DropDivider);
+                if (view.DropDivider.BorderThickness.Right != 1 || Math.Abs(drop.Right - branch.Right) > 1 ||
+                    Math.Abs(drop.Top - tabs.Bottom) > 1 || Math.Abs(drop.Bottom - bar.Top) > 1)
+                    throw new InvalidOperationException($"Drop divider {drop}, directory divider {branch}, tabs {tabs}, address {bar}");
+            }
+        }
+
+        var stroke = view.FileFooter.BorderThickness;
+        var center = (footer.Top + stroke.Top + footer.Bottom - stroke.Bottom) / 2;
+        foreach (var control in new FrameworkElement[] { view.Upload, view.Disk, view.TargetLabel, view.TargetFolder, view.TargetIcon, view.UploadIcon })
+        {
+            var bounds = Bounds(control);
+            if (!control.IsVisible || Math.Abs(bounds.Top + bounds.Height / 2 - center) > 1)
+                throw new InvalidOperationException($"File footer {control.Name} {bounds}, expected center {center}");
+        }
+        // 两端图标尺寸不同，分别测量图标中心到相邻边缘的距离，避免按钮热区掩盖过大的留白。
+        void CheckInsets(Rect row, Thickness lines, FrameworkElement start, FrameworkElement end)
+        {
+            var left = Bounds(start);
+            var right = Bounds(end);
+            var gaps = new[] { left.Left + left.Width / 2 - row.Left, row.Right - right.Right + right.Width / 2,
+                right.Top + right.Height / 2 - row.Top - lines.Top, row.Bottom - lines.Bottom - right.Bottom + right.Height / 2 };
+            if (!start.IsVisible || !end.IsVisible || gaps.Max() - gaps.Min() > 1)
+                throw new InvalidOperationException($"Unequal {start.Name} / {end.Name} insets: {string.Join(", ", gaps)}");
+        }
+        CheckInsets(footer, stroke, view.TargetIcon, view.UploadIcon);
+        var divider = view.DirectoryBar.BorderThickness;
+        CheckInsets(bar, divider, view.DirectoryTitle.IsVisible ? view.DirectoryIcon : view.HomeIcon, view.SearchIcon);
+        var input = Bounds(view.FilterBox.IsVisible ? view.FilterBox : view.PathBox);
+        var top = bar.Top + divider.Top;
+        var bottom = bar.Bottom - divider.Bottom;
+        if (Math.Abs(bottom - top - (footer.Height - stroke.Top - stroke.Bottom)) > 1 ||
+            Math.Abs((input.Top - top) - (bottom - input.Bottom)) > 1 || Math.Abs(input.Height - view.Upload.ActualHeight) > 1)
+            throw new InvalidOperationException($"File bar {bar}, input {input}, footer {footer}");
+
+        var queue = Bounds(view.QueueBar);
+        var queueLines = view.QueueBar.BorderThickness;
+        var queueLeft = view.DropDivider.IsVisible ? Bounds(view.DropDivider).Right : 0;
+        var icon = Bounds(view.QueueIcon);
+        if (queueLines != new Thickness(0, 0, 0, 1) || Math.Abs(queue.Left - queueLeft) > 1 ||
+            Math.Abs(queue.Right - view.ActualWidth) > 1 || Math.Abs(queue.Top - tabs.Bottom) > 1 ||
+            Math.Abs(queue.Height - queueLines.Bottom - (bottom - top)) > 1 ||
+            Math.Abs(icon.Top + icon.Height / 2 - (queue.Top + queue.Bottom - queueLines.Bottom) / 2) > 1)
+            throw new InvalidOperationException($"Transfer bar {queue}, expected left {queueLeft}, tabs {tabs}, address {bar}, icon {icon}");
+        CheckInsets(queue, queueLines, view.QueueIcon, view.ClearIcon);
+    }
+
     /// <summary>离线检查目录自动读取、目标选择、右键、文件夹队列和服务器隔离。</summary>
     /// <param name="window">预览窗口。</param>
     /// <param name="model">只含演示数据的工作台。</param>
@@ -763,7 +984,7 @@ internal static class PreviewChecks
         await Task.Delay(160);
         var view = Descendants(window).OfType<FilesPanel>().Single();
         if (!view.IsVisible || model.Files is not { } files || !files.Ready || !files.CanUpload ||
-            files.Entries.Length != 6 || view.AddFolders.Command != files.QueueCommand ||
+            files.Entries.Length != 7 || view.AddFolders.Command != files.QueueCommand ||
             !view.AddFolders.IsVisible || view.Upload.Command != files.UploadCommand || !view.DropArea.AllowDrop ||
             view.RemoteList.ActualHeight < 24 || view.LocalList.ActualHeight < 24)
             throw new InvalidOperationException($"File tab loading or layout {view.RenderSize}, {view.RemoteList.RenderSize}, {view.LocalList.RenderSize}");
@@ -773,10 +994,13 @@ internal static class PreviewChecks
         await Task.Delay(100);
         if (files.Selected?.IsDirectory != true || files.TargetPath != "/opt/snet/monitor/models")
             throw new InvalidOperationException("File target selection");
+        var navigation = Descendants(window).OfType<Workbench>().Single().NavigationBar;
+        CheckFilePanelEdges(view, navigation);
         Capture(window, small ? "files-small.png" : "files.png");
         CheckFileRowAlignment(view.LocalList);
         CheckFileRowAlignment(view.RemoteList);
         CheckFileRowAlignment(view.SideList);
+        await CheckProgressRingAsync(view, files, small);
         if (!small)
         {
             view.ShowMenu(view.RemoteList, files.Entries[0]);
@@ -786,7 +1010,22 @@ internal static class PreviewChecks
                 Equals(button.CommandParameter, "rename") && button.IsEnabled && button.Command == files.MenuCommand))
                 throw new InvalidOperationException("File row menu");
             Capture(popup, "files-menu.png");
+            var extract = Descendants(popup).OfType<Ui.Button>().Single(button => Equals(button.CommandParameter, "extract"));
+            if (extract.IsVisible)
+                throw new InvalidOperationException("Extraction must be hidden for folders");
             view.EntryMenu.IsOpen = false;
+            var archive = files.Entries.Single(entry => entry.IsArchive);
+            view.ShowMenu(view.RemoteList, archive);
+            await Task.Delay(130);
+            if (!extract.IsVisible || !extract.IsEnabled || extract.Command != files.MenuCommand)
+                throw new InvalidOperationException("Missing extraction command");
+            Capture(popup, "files-extract-menu.png");
+            view.EntryMenu.IsOpen = false;
+            var capture = CaptureDialogAsync(window, "files-extract-dialog.png");
+            var name = new FileDialogs().PromptName(files.CurrentPath, archive.Name, true);
+            await capture;
+            if (name != null)
+                throw new InvalidOperationException("Dismissed extraction returned a folder");
             if (files.TargetPath != "/opt/snet/monitor/models")
                 throw new InvalidOperationException("Context menu changed upload path");
             view.LocalList.SelectedIndex = 1;
@@ -800,6 +1039,7 @@ internal static class PreviewChecks
                 throw new InvalidOperationException("Move queued upload");
             await files.QueueActionAsync(files.Queue[1], "top");
             await CheckFileLinksAsync(model, view, files);
+            await CheckDirectoryMouseAsync(view, files);
             files.Selected = files.Entries.Single(entry => entry.Name == "models");
             var sample = Directory.CreateTempSubdirectory("snet-files-");
             var folder = sample.CreateSubdirectory("层级 A");
@@ -837,11 +1077,20 @@ internal static class PreviewChecks
             }
             files.QueueCommand.Execute("verify");
             model.SelectedRow = model.Rows[1];
-            if (model.Files == files || model.Files?.Verify == true || files.Ready)
+            if (model.Files is not { } other || other == files || other.Verify || files.Ready)
                 throw new InvalidOperationException("Stale server file context");
+            var initial = other.CurrentPath;
+            await other.BrowseAsync("back");
+            if (other.CurrentPath != initial)
+                throw new InvalidOperationException("New server inherited directory history");
+            await other.BrowseAsync("/var/log");
             model.SelectedRow = model.Rows[0];
             if (model.Files != files || !files.Verify)
                 throw new InvalidOperationException("Lost original server file context");
+            await files.BrowseAsync("back");
+            if (files.CurrentPath != "/opt/snet/monitor/models")
+                throw new InvalidOperationException("Lost directory history when switching servers");
+            await files.BrowseAsync("forward");
             files.QueueCommand.Execute("verify");
         }
         files.Query = "model";
@@ -863,13 +1112,131 @@ internal static class PreviewChecks
         if (!files.Starred)
             throw new InvalidOperationException("Favorite folder");
         await files.BrowseAsync("star");
-        await files.BrowseAsync("hidden");
-        if (files.Entries.Length != 7)
-            throw new InvalidOperationException("Show hidden items");
-        await files.BrowseAsync("hidden");
+        if (files.Entries.Any(item => item.Name.StartsWith('.')))
+            throw new InvalidOperationException("Unexpected dotfile in directory listing");
+        var addressHeight = view.DirectoryBar.ActualHeight;
+        view.SearchToggle.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        view.UpdateLayout();
+        if (!view.FilterBox.IsVisible || view.PathBox.IsVisible || view.DirectoryBar.ActualHeight != addressHeight)
+            throw new InvalidOperationException("Switching to file search changed the address bar layout");
+        CheckFilePanelEdges(view, navigation);
+        view.SearchToggle.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        view.UpdateLayout();
+        if (!view.PathBox.IsVisible || view.FilterBox.IsVisible || view.DirectoryBar.ActualHeight != addressHeight)
+            throw new InvalidOperationException("Restoring the directory path changed the address bar layout");
         await files.UploadCommand.ExecuteAsync(null);
         if (files.Message.Length == 0 || files.Queue.Any(row => row.State != "waiting"))
             throw new InvalidOperationException("Preview attempted an upload");
+        await files.ActionCommand.ExecuteAsync("dismiss");
+        var queued = files.Queue.ToArray();
+        var selection = view.LocalList.SelectedItem;
+        try
+        {
+            files.Queue.Clear();
+            files.Relocalize();
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+            view.UpdateLayout();
+            if (view.LocalList.HasItems || files.CanUpload || view.Upload.IsEnabled)
+                throw new InvalidOperationException("Empty transfer queue still has items or permits upload");
+            CheckFilePanelEdges(view, navigation);
+            Capture(window, small ? "files-empty-small.png" : "files-empty.png");
+        }
+        finally
+        {
+            foreach (var item in queued)
+                files.Queue.Add(item);
+            files.Relocalize();
+            view.LocalList.SelectedItem = selection;
+            view.UpdateLayout();
+        }
+    }
+
+    /// <summary>以页签和服务器详情内容边界为基准，检查设置与命令台的实际分隔线。</summary>
+    /// <param name="view">已切换到设置或命令台的工作台。</param>
+    static void CheckServerToolEdges(Workbench view)
+    {
+        Rect Bounds(FrameworkElement element) => new(element.TranslatePoint(new Point(), view), element.RenderSize);
+        var tabs = Bounds(view.NavigationBar);
+        var network = view.NetworkPane;
+        if (network.IsVisible)
+        {
+            var area = Bounds((FrameworkElement)view.ServerDetails.Content);
+            var divider = Bounds(network.AdapterDivider);
+            if (!network.AdapterDivider.IsVisible || divider.Width != 1 || Math.Abs(divider.Top - tabs.Bottom) > 1 ||
+                Math.Abs(divider.Bottom - area.Bottom) > 1)
+                throw new InvalidOperationException($"Adapter divider {divider}, tabs {tabs}, details {area}");
+            foreach (var line in new[] { network.AdapterHeaderLine, network.AddressHeaderLine })
+            {
+                var bounds = Bounds(line);
+                if (!line.IsVisible || bounds.Height != 1 || Math.Abs(bounds.Left - divider.Right) > 1 ||
+                    Math.Abs(bounds.Right - tabs.Right) > 1)
+                    throw new InvalidOperationException($"{line.Name} {bounds}, adapter divider {divider}, tabs {tabs}, viewport {network.DetailsScroller.ViewportWidth}");
+            }
+            return;
+        }
+
+        var header = view.TerminalPane.TerminalBar;
+        var bar = Bounds(header);
+        if (!header.IsVisible || header.BorderThickness != new Thickness(0, 0, 0, 1) || bar.Height != 35 ||
+            Math.Abs(bar.Top - tabs.Bottom) > 1 || Math.Abs(bar.Left - tabs.Left) > 1 || Math.Abs(bar.Right - tabs.Right) > 1)
+            throw new InvalidOperationException($"Terminal header {bar}, tabs {tabs}");
+    }
+
+    /// <summary>以模拟提示验证实际掩码控件、回车与按钮提交及离开提示时的输入清理。</summary>
+    /// <param name="window">用于检查大小窗口布局的离线窗口。</param>
+    /// <param name="panel">真实命令台控件。</param>
+    /// <param name="shell">离线会话，不连接远端。</param>
+    /// <param name="small">是否使用最小窗口。</param>
+    /// <returns>完成掩码与键盘交互检查的任务。</returns>
+    static async Task CheckSudoInputAsync(MainWindow window, TerminalPanel panel, TerminalViewModel shell, bool small)
+    {
+        const string sample = "sample-only";
+        var input = panel.SudoInput;
+        shell.ApplyOutput(shell.Output + "sudo -v\n" + Translate("[sudo: authenticate] 密码： ", "[sudo: authenticate] Password: "));
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        if (!input.IsVisible || input.Password.Length != 0 || panel.TerminalInput.IsVisible || panel.PreviousButton.IsVisible ||
+            input.ActualWidth < 150 || input.IsUndoEnabled || input.RevealButtonEnabled)
+            throw new InvalidOperationException("Masked sudo input layout");
+        input.SelectedText = sample;
+        if (input.Password != sample || input.Text.Contains(sample) || shell.Input.Length != 0)
+            throw new InvalidOperationException("Password must stay in the masked control");
+        Capture(window, small ? "terminal-sudo-small.png" : "terminal-sudo.png");
+        if (window.IsActive && !input.IsKeyboardFocusWithin)
+            throw new InvalidOperationException($"Sudo focus moved to {(Keyboard.FocusedElement as FrameworkElement)?.Name}, enabled={input.IsEnabled}, focusable={input.Focusable}, notice={panel.InputNotice.IsVisible}");
+        var key = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(input), Environment.TickCount, Key.Enter)
+            { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        input.RaiseEvent(key);
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        if (!key.Handled || input.IsVisible || input.Password.Length != 0 || !panel.TerminalInput.IsVisible || shell.Output.Contains(sample))
+            throw new InvalidOperationException($"Masked Enter handled={key.Handled}, prompt={shell.SudoPrompt}, visible={input.IsVisible}, cleared={input.Password.Length == 0}, command={panel.TerminalInput.IsVisible}");
+        shell.ApplyOutput("[sudo] password for deploy: ");
+        window.UpdateLayout();
+        input.Password = sample;
+        panel.SubmitPasswordButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        if (input.Password.Length != 0 || !shell.CanEnterCommand || shell.Output.Contains(sample))
+            throw new InvalidOperationException("Masked submit button");
+        shell.ApplyOutput("[sudo] password for deploy: ");
+        window.UpdateLayout();
+        input.Password = sample;
+        await shell.InterruptCommand.ExecuteAsync(null);
+        window.UpdateLayout();
+        if (input.Password.Length != 0 || !shell.CanEnterCommand)
+            throw new InvalidOperationException("Masked input on interrupt");
+        shell.ApplyOutput("[sudo: authenticate] 密码： ");
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        input.Password = sample;
+        shell.ApplyOutput("sudo: timed out\n$ ");
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        if (input.Password.Length != 0 || panel.TerminalInput.IsKeyboardFocusWithin || shell.Input.Length != 0)
+            throw new InvalidOperationException("Expired sudo prompt returned typing to the command line");
+        shell.ApplyOutput("[sudo] password for deploy: ");
+        window.UpdateLayout();
+        input.Password = sample;
+        shell.ClearCommand.Execute(null);
+        window.UpdateLayout();
+        if (input.Password.Length != 0 || !panel.InputNotice.IsVisible || shell.CanEnterCommand || shell.SudoPrompt)
+            throw new InvalidOperationException("Clearing output retained a password prompt");
+        await shell.InterruptCommand.ExecuteAsync(null);
     }
 
     /// <summary>通过真实控件检查多网卡编辑、主机隔离与命令台的离线演示交互。</summary>
@@ -887,6 +1254,7 @@ internal static class PreviewChecks
             editor.Devices.Length != 5 || !editor.Selected.IsSsh || editor.Selected.Rows[0].Editable ||
             view.NetworkPane.Adapters.SelectedItem != editor.Selected || view.NetworkPane.AddAddress.Command != editor.AddCommand)
             throw new InvalidOperationException("Network tab or SSH address protection");
+        CheckServerToolEdges(view);
         if (small)
             Capture(window, "network-small-overview.png");
         var editableRow = editor.Selected.Rows.Single(row => row.Editable);
@@ -922,6 +1290,7 @@ internal static class PreviewChecks
         if (model.Network != null || !view.TerminalPane.IsVisible || view.NetworkPane.IsVisible ||
             model.Terminal is not { Connected: true } shell || view.TerminalPane.SendButton.Command != shell.SendCommand)
             throw new InvalidOperationException("Terminal binding");
+        CheckServerToolEdges(view);
         foreach (var command in new[] { "pwd", "echo Snet.Deploy" })
         {
             view.TerminalPane.TerminalInput.Text = command;
@@ -931,16 +1300,20 @@ internal static class PreviewChecks
         if (!view.TerminalPane.TerminalOutput.Text.Contains("/home/deploy") || shell.Input.Length > 0)
             throw new InvalidOperationException("Terminal preview output");
         Capture(window, small ? "terminal-small.png" : "terminal.png");
+        await CheckSudoInputAsync(window, view.TerminalPane, shell, small);
         shell.Input = "unsent";
         model.TabCommand.Execute("5");
         if (model.Terminal != shell || shell.Input != "unsent")
             throw new InvalidOperationException("Reselecting Terminal discarded the active shell");
         if (!small)
         {
+            shell.ApplyOutput("[sudo] password for deploy: ");
+            window.UpdateLayout();
+            view.TerminalPane.SudoInput.Password = "discard-on-switch";
             model.SelectedRow = model.Rows[1];
             window.UpdateLayout();
             if (model.Terminal == shell || model.Terminal?.Input != "" || view.TerminalPane.TerminalInput.Text != "" ||
-                model.Terminal.Output.Contains("/home/deploy"))
+                view.TerminalPane.SudoInput.Password.Length != 0 || model.Terminal.Output.Contains("/home/deploy"))
                 throw new InvalidOperationException("Terminal host isolation");
             model.SelectedRow = model.Rows[0];
         }

@@ -16,6 +16,9 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     readonly string historyFile;
     DirectoryHistory history = new();
+    // 最近访问会去重，前进和后退则需要保留同一会话中往返访问的顺序。
+    readonly List<string> visitedDirectories = [];
+    int directoryIndex = -1;
     CancellationTokenSource? read;
     RemoteListing? listing;
     RemoteFiles? idleBrowser;
@@ -24,7 +27,6 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     string group = "tree";
     bool visible;
     bool changing;
-    bool showHidden;
     bool historyLoaded;
     bool historyWritable;
 
@@ -46,6 +48,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         this.log = log;
         this.disconnected = disconnected;
         historyFile = DirectoryHistory.StorePath(target);
+        journal = new TransferJournal(target);
         BrowseCommand = new AsyncRelayCommand<string>(BrowseAsync, _ => !changing);
         ActionCommand = new AsyncRelayCommand<string>(action => ActAsync(action, Selected));
         MenuCommand = new AsyncRelayCommand<string>(action => ActAsync(action, MenuEntry));
@@ -82,7 +85,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <summary>连接发生变更后拒绝复用原主机的待传文件和选择。</summary>
     public bool MatchesServer => DirectoryHistory.StorePath(target) == historyFile;
 
-    /// <summary>地址栏跳转、刷新、返回上级和侧栏切换。</summary>
+    /// <summary>地址栏跳转、前进后退、刷新、返回上级和侧栏切换。</summary>
     public IAsyncRelayCommand<string> BrowseCommand { get; }
 
     /// <summary>对当前目录或显式选择的条目执行操作。</summary>
@@ -132,9 +135,6 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <summary>当前访问的目录是否已收藏。</summary>
     public bool Starred => history.Stars.Contains(CurrentPath);
 
-    /// <summary>是否显示以点开头的文件。</summary>
-    public bool ShowHidden => showHidden;
-
     /// <summary>侧栏当前模式。</summary>
     public string Group => group;
 
@@ -174,6 +174,12 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             }
             catch (Exception ex) { log(target, ex.Message); }
         }
+        if (!preview)
+        {
+            await (restore ??= LoadPausedAsync());
+            if (!visible || !MatchesServer)
+                return;
+        }
         Relocalize();
         if (Running || target.ActivePackageId == Guid.Empty || listing != null && viewedPackage == target.ActivePackageId)
             await ReadAsync(listing?.Path);
@@ -205,10 +211,15 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <returns>同步界面或完成异步跳转的任务。</returns>
     public async Task BrowseAsync(string? action)
     {
-        if (!visible || changing || action == null)
+        if (!visible || changing || action == null || !MatchesServer)
             return;
         switch (action)
         {
+            case "back" or "forward":
+                var index = directoryIndex + (action == "back" ? -1 : 1);
+                if (read == null && index >= 0 && index < visitedDirectories.Count)
+                    await ReadAsync(visitedDirectories[index], visitIndex: index);
+                return;
             case "tree" or "stars" or "recent":
                 group = action;
                 RefreshShortcuts();
@@ -216,11 +227,6 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             case "star":
                 if (listing != null)
                     ToggleStar(CurrentPath);
-                return;
-            case "hidden":
-                showHidden = !showHidden;
-                OnPropertyChanged(nameof(ShowHidden));
-                Filter();
                 return;
             case "open" when Selected is not { IsDirectory: true, IsLink: false }: return;
         }
@@ -234,6 +240,25 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             _ => action
         };
         await ReadAsync(path);
+    }
+
+    /// <summary>仅在成功读取目录后移动历史位置。后退后访问新目录会替换前进分支，刷新不改变历史。</summary>
+    /// <param name="path">服务器返回的规范化目录。</param>
+    /// <param name="visitIndex">前进或后退的目标位置，普通访问时为空。</param>
+    void RecordVisit(string path, int? visitIndex)
+    {
+        if (visitIndex is int index)
+        {
+            directoryIndex = index;
+            return;
+        }
+        if (directoryIndex >= 0 && visitedDirectories[directoryIndex] == path)
+            return;
+        visitedDirectories.RemoveRange(directoryIndex + 1, visitedDirectories.Count - directoryIndex - 1);
+        visitedDirectories.Add(path);
+        if (visitedDirectories.Count > 100)
+            visitedDirectories.RemoveAt(0);
+        directoryIndex = visitedDirectories.Count - 1;
     }
 
     /// <summary>离开文件页后释放空闲通道，正在读取的请求由其自身清理。</summary>
@@ -259,8 +284,9 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <param name="path">绝对目录，首次使用服务器返回的主目录。</param>
     /// <param name="locating">自动联动时先确认存在，失败不清空当前有效内容。</param>
     /// <param name="entering">刚进入页签时即使指定包不存在也刷新旧位置或登录主目录。</param>
+    /// <param name="visitIndex">沿当前服务器的浏览历史跳转时指定目标位置。</param>
     /// <returns>读取任务。</returns>
-    async Task ReadAsync(string? path, bool locating = false, bool entering = false)
+    async Task ReadAsync(string? path, bool locating = false, bool entering = false, int? visitIndex = null)
     {
         read?.Cancel();
         using var source = new CancellationTokenSource();
@@ -268,7 +294,8 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         if (!locating)
         {
             Message = "";
-            Selected = null;
+            if (!visitIndex.HasValue)
+                Selected = null;
         }
         UpdateActions();
         bool failedConnection = false;
@@ -308,6 +335,8 @@ internal sealed partial class FileBrowserViewModel : BindNotify
                         path = listing?.Path ?? home;
                         result = await remote.ListAsync(path, source.Token);
                     }
+                    if (!Running)
+                        await MeasureInterruptedAsync(remote, source.Token);
                 }
                 catch
                 {
@@ -322,9 +351,10 @@ internal sealed partial class FileBrowserViewModel : BindNotify
                         await ReleaseAsync(remote);
                 }
             }
-            if (read != source || !visible)
+            if (read != source || !visible || !MatchesServer)
                 return;
             Message = "";
+            RecordVisit(result.Path, visitIndex);
             if (locating || listing?.Path != result.Path)
                 SetProperty(() => Query, "");
             listing = result;
@@ -369,7 +399,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     void Filter()
     {
         Selected = null;
-        Entries = listing?.Entries.Where(item => (showHidden || !item.Name.StartsWith('.')) &&
+        Entries = listing?.Entries.Where(item => !item.Name.StartsWith('.') &&
             item.Name.Contains(Query, StringComparison.OrdinalIgnoreCase)).ToArray() ?? [];
         OnPropertyChanged(nameof(Entries));
         OnPropertyChanged(nameof(EmptyText));
@@ -435,6 +465,8 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         OnPropertyChanged(nameof(EmptyText));
         OnPropertyChanged(nameof(CanUpload));
         OnPropertyChanged(nameof(CanDownload));
+        OnPropertyChanged(nameof(CanResume));
+        OnPropertyChanged(nameof(HasPaused));
         BrowseCommand.NotifyCanExecuteChanged();
         UploadCommand.NotifyCanExecuteChanged();
     }

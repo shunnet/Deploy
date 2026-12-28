@@ -49,6 +49,7 @@ internal static class TerminalChecks
         Require(terminal.Input == "echo $(pwd)", "previous command");
         terminal.NextCommand.Execute(null);
         Require(terminal.Input == "draft", "restore draft");
+        await CheckSudoAsync(terminal, target);
         string before = terminal.Output;
         foreach (string input in new[] { target.Secret, target.SudoPassword, "pwd\necho demo", "demo\u0003", new string('x', 4097) })
         {
@@ -68,6 +69,48 @@ internal static class TerminalChecks
         await terminal.StartAsync();
         Require(!terminal.Connected && !terminal.SendCommand.CanExecute(null) && terminal.Output == "" && lost == 0, "terminal disposal");
         Console.WriteLine("OK terminal trust, bounded stream, ANSI, offline input, history and disposal");
+    }
+
+    /// <summary>以模拟终端快照检查 sudo 提示、单次应答、非 sudo 拦截与历史隔离。</summary>
+    /// <param name="terminal">已经输入普通命令的离线命令台。</param>
+    /// <param name="target">仅含合成凭据的模拟服务器。</param>
+    /// <returns>所有模拟交互完成时结束的任务。</returns>
+    private static async Task CheckSudoAsync(TerminalViewModel terminal, Target target)
+    {
+        const string prompt = "$ sudo bash install.sh\n[sudo: authenticate] 密码： ";
+        terminal.ApplyOutput(prompt);
+        Require(terminal.SudoPrompt && !terminal.CanEnterCommand && terminal.Input == "" &&
+            !terminal.SendCommand.CanExecute(null) && !terminal.PreviousCommand.CanExecute(null), "sudo separates input and history");
+        terminal.PreviousCommand.Execute(null);
+        Require(terminal.Input == "", "cannot navigate in password field");
+        foreach (var invalid in new[] { "", "two\nlines", "abc\u0003", new string('x', 4097) })
+        {
+            await terminal.SubmitPasswordAsync(invalid);
+            Require(terminal.SudoPrompt && terminal.Output == prompt, "reject invalid password input");
+        }
+        await terminal.SubmitPasswordAsync(target.SudoPassword);
+        Require(terminal.CanEnterCommand && !terminal.SudoPrompt && !terminal.Output.Contains(target.SudoPassword), "no local password echo");
+        string after = terminal.Output;
+        await terminal.SubmitPasswordAsync(target.SudoPassword);
+        Require(terminal.Output == after, "stale password submission");
+        terminal.PreviousCommand.Execute(null);
+        Require(terminal.Input == "echo $(pwd)", "no password in command history");
+        terminal.NextCommand.Execute(null);
+        Require(terminal.Input == "", "no password or stale draft");
+        terminal.ApplyOutput("Sorry, try again.\n[sudo] password for deploy: ");
+        Require(terminal.SudoPrompt, "english retry");
+        terminal.ApplyOutput("sudo: timed out\n$ ");
+        await terminal.SubmitPasswordAsync(target.Secret);
+        Require(terminal.CanEnterCommand && terminal.Output.EndsWith("$ "), "timeout never routes password into shell");
+        terminal.ApplyOutput("Password: ");
+        Require(!terminal.SudoPrompt && !terminal.CanEnterCommand, "unrelated password prompt stays blocked");
+        await terminal.InterruptCommand.ExecuteAsync(null);
+        Require(terminal.CanEnterCommand, "interrupt unblocks command entry");
+        terminal.ApplyOutput("[sudo] deploy 的密码：");
+        Require(terminal.SudoPrompt, "localized retry");
+        await terminal.InterruptCommand.ExecuteAsync(null);
+        Require(!terminal.SudoPrompt && terminal.CanEnterCommand && terminal.Input == "", "cancel sudo prompt");
+        Console.WriteLine("OK sudo prompts, explicit submission, retry, timeout, cancellation and history isolation");
     }
 
     /// <summary>验证构造阶段已拒绝不可信目标，不发起任何连接。</summary>

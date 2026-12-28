@@ -87,7 +87,7 @@ public partial class Workbench : System.Windows.Controls.UserControl
         Add("SystemFillColorCriticalBrush", "[ Error ]", "Exception", "异常", "failed", "失败", "FALSE");
         Add("SystemFillColorCautionBrush", "[ Warn ]");
         Add("PaletteLightBlueBrush", "[ SSH ]");
-        Add("PaletteCyanBrush", "[ Build ]", "[ SFTP ]");
+        Add("PaletteCyanBrush", "[ Build ]", "[ SFTP ]", "[ Install ]");
         Add("SystemFillColorSuccessBrush", "[ Deploy ]");
         handler.SetKeywords(keywords);
         OutputBox.TextArea.TextView.Redraw();

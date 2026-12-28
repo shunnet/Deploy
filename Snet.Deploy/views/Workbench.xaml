@@ -591,7 +591,18 @@
                                     </Style.Triggers>
                                 </Style>
                             </StackPanel.Style>
-                            <md:PackIcon Kind="LanDisconnect" Width="38" Height="38" Opacity=".7" HorizontalAlignment="Center"/>
+                            <md:PackIcon Width="38" Height="38" Opacity=".7" HorizontalAlignment="Center">
+                                <md:PackIcon.Style>
+                                    <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
+                                        <Setter Property="Kind" Value="LanDisconnect"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShowingInstallation}" Value="True">
+                                                <Setter Property="Kind" Value="DownloadOutline"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </md:PackIcon.Style>
+                            </md:PackIcon>
                             <snet:TextBlockEx Text="{Binding ConnectionPrompt}" Style="{StaticResource Muted}"
                                 Margin="12,12,12,8" TextAlignment="Center" TextWrapping="Wrap"/>
                             <ui:Button Style="{StaticResource ActionButton}" HorizontalAlignment="Center"

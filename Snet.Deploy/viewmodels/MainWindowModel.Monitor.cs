@@ -126,6 +126,8 @@ internal sealed partial class MainWindowModel
                 return "";
             if (HasConnection(target))
                 return MonitorVisible ? samplingError : "";
+            if (installationStages.TryGetValue(target.SessionId, out var stage))
+                return stage;
             if (!preview && (readOnly || !target.Approved))
                 return readOnly ? Translate("配置只读，请先检查本地配置文件。", "Read-only configuration. Check the local configuration file.")
                     : Translate("请先编辑并保存服务器，确认导入配置。", "Review and save the imported server first.");
@@ -148,6 +150,9 @@ internal sealed partial class MainWindowModel
 
     string samplingError = "";
 
+    /// <summary>安装依赖时 SSH 已握手，不再显示断开图标。</summary>
+    public bool ShowingInstallation => Current is { } target && installationStages.ContainsKey(target.SessionId) && !HasConnection(target);
+
     /// <summary>只有已确认配置并且目标空闲时才允许发起连接测试。</summary>
     public bool CanTestConnection => ConnectionPrompt.Length > 0 && Current is { } target &&
         (preview || (!readOnly && target.Approved)) && target.State != "连接中" && !IsBusy(target);
@@ -162,6 +167,7 @@ internal sealed partial class MainWindowModel
     void NotifyConnection()
     {
         OnPropertyChanged(nameof(ConnectionPrompt));
+        OnPropertyChanged(nameof(ShowingInstallation));
         OnPropertyChanged(nameof(CanTestConnection));
         OnPropertyChanged(nameof(CanMonitor));
     }

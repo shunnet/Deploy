@@ -124,7 +124,17 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     /// <param name="timeout">命令超时秒数。</param>
     /// <returns>异步执行完成后的结果文本。</returns>
     /// <param name="admin">是否经 SSH 标准输入传递一次会话授权。</param>
-    public async Task<string> RunAsync(string command, CancellationToken ct, int timeout = 25, bool admin = false)
+    public Task<string> RunAsync(string command, CancellationToken ct, int timeout = 25, bool admin = false) =>
+        RunCommandAsync(command, ct, timeout, admin, null);
+
+    /// <summary>共用 SSH 命令和授权通道。只有依赖安装实时消费输出，其余命令保留原有整段结果协议。</summary>
+    /// <param name="command">已准备好的 SSH 命令。</param>
+    /// <param name="ct">请求中止远程命令的令牌。</param>
+    /// <param name="timeout">命令超时秒数。</param>
+    /// <param name="admin">是否通过独立标准输入发送授权。</param>
+    /// <param name="installProgress">接收安装阶段的回调，普通命令留空。</param>
+    /// <returns>普通命令的完整输出或流式安装的末尾诊断。</returns>
+    async Task<string> RunCommandAsync(string command, CancellationToken ct, int timeout, bool admin, Action<string>? installProgress)
     {
         // 复用连接时 OpenShellAsync 会同步完成，仍需在后台创建、执行和释放命令通道。
         if (SynchronizationContext.Current != null)
@@ -146,10 +156,26 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
             }
             finally { Array.Clear(bytes); }
         }
-        await execution.ConfigureAwait(false);
+        string output, error;
+        if (installProgress == null)
+        {
+            await execution.ConfigureAwait(false);
+            output = cmd.Result.Trim();
+            error = cmd.ExitStatus == 0 ? "" : cmd.Error.Trim();
+        }
+        else
+        {
+            (output, error) = await RuntimeInstallOutput.FollowAsync(execution, cmd.OutputStream, cmd.ExtendedOutputStream,
+                installProgress, ct).ConfigureAwait(false);
+            if (password.Length > 0)
+            {
+                output = output.Replace(password, "***", StringComparison.Ordinal);
+                error = error.Replace(password, "***", StringComparison.Ordinal);
+            }
+        }
         if (cmd.ExitStatus != 0)
-            throw new Exception(Translate($"远程命令退出 {cmd.ExitStatus}  {cmd.Error.Trim()} {cmd.Result.Trim()}", $"Remote exit {cmd.ExitStatus}  {cmd.Error.Trim()} {cmd.Result.Trim()}"));
-        return cmd.Result.Trim();
+            throw new Exception(Translate($"远程命令退出 {cmd.ExitStatus}  {error} {output}", $"Remote exit {cmd.ExitStatus}  {error} {output}"));
+        return output;
     }
 
     /// <summary>
@@ -222,10 +248,19 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     /// <param name="web">是否同时需要 ASP.NET Core 运行时。</param>
     /// <param name="token">中断安装的取消令牌。</param>
     /// <returns>安装脚本返回的诊断文本。</returns>
-    public Task<string> InstallRuntimeAsync(RuntimeCheck found, bool web, CancellationToken token)
+    public Task<string> InstallRuntimeAsync(RuntimeCheck found, bool web, CancellationToken token) =>
+        InstallRuntimeAsync(found, web, token, null);
+
+    /// <summary>执行已确认的安装，按阶段报告进度，不把安装脚本退出视为运行时验证成功。</summary>
+    /// <param name="found">安装前检测出的依赖。</param>
+    /// <param name="web">是否需要 ASP.NET Core。</param>
+    /// <param name="token">控制远程命令取消的令牌。</param>
+    /// <param name="progress">接收已识别阶段的后台回调，留空使用原始输出模式。</param>
+    /// <returns>安装命令的输出或诊断尾部。</returns>
+    internal Task<string> InstallRuntimeAsync(RuntimeCheck found, bool web, CancellationToken token, Action<string>? progress)
     {
         t.Validate();
-        return RunAsync(Script("install", $"requested='{found.Missing(t.Net, web)}'\n" + AdminPrefix(true)), token, 600, true);
+        return RunCommandAsync(Script("install", $"requested='{found.Missing(t.Net, web)}'\n" + AdminPrefix(true)), token, 600, true, progress);
     }
 
     /// <summary>提供无凭据的授权函数，sudo 不读命令行密码、不缓存授权。</summary>

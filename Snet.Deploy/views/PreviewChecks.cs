@@ -1659,6 +1659,58 @@ internal static class PreviewChecks
         await shell.InterruptCommand.ExecuteAsync(null);
     }
 
+    /// <summary>模拟安装器静默下载，在命令尚未结束时检查当前阶段、日志和主机隔离。</summary>
+    /// <param name="window">已显示的离线窗口。</param>
+    /// <param name="model">当前正在测试连接的工作台。</param>
+    /// <returns>进度更新和还原检查。</returns>
+    static async Task CheckRuntimeLogAsync(MainWindow window, MainWindowModel model)
+    {
+        var server = model.Current!;
+        var original = model.ConnectionPrompt;
+        var view = Descendants(window).OfType<Workbench>().Single();
+        string download = Translate("正在下载 .NET SDK", "Downloading the .NET SDK");
+        string elapsed = server.Name + " · " + download + Translate(" · 已用时 ", " · Elapsed ");
+        model.SelectedRow!.Update();
+        using var output = new Renci.SshNet.Common.PipeStream();
+        using var error = new Renci.SshNet.Common.PipeStream();
+        var command = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        output.Write("SNET_INSTALL:script\nSNET_INSTALL:sdk\ndotnet-install: Attempting to download using primary link\n"u8);
+        var watch = RuntimeInstallProgress.WatchAsync(
+            callback => RuntimeInstallOutput.FollowAsync(command.Task, output, error, callback, CancellationToken.None),
+            Translate("正在安装 dotnet-sdk-11.0", "Installing dotnet-sdk-11.0"),
+            stage => model.ReportInstallation(server, stage), CancellationToken.None);
+        try
+        {
+            for (int i = 0; i < 200 && !view.OutputBox.Text.Contains(elapsed); i++)
+                await Task.Delay(75);
+            if (watch.IsCompleted || !model.ShowingInstallation || model.CanTestConnection ||
+                !model.ConnectionPrompt.StartsWith(download) || !view.OutputBox.Text.Contains("[ Install ]") ||
+                !view.OutputBox.Text.Contains(elapsed) || !view.OutputBox.Text.Contains(server.Name + " · " + model.ConnectionPrompt))
+                throw new InvalidOperationException("Silent SDK install did not update both the prompt and the live log");
+            Capture(window, "runtime-install.png");
+            var other = model.Rows[0].Server;
+            model.ReportInstallation(other, RuntimeInstallOutput.Describe("SNET_INSTALL:apt-update"));
+            model.ReportInstallation(other, "");
+            if (!model.ConnectionPrompt.StartsWith(download))
+                throw new InvalidOperationException("Another installation overwrote the current server's progress");
+            var selected = model.SelectedRow;
+            model.SelectedRow = model.Rows[0];
+            if (model.ShowingInstallation || model.ConnectionPrompt.StartsWith(download))
+                throw new InvalidOperationException("An installation followed the selection to an unrelated server");
+            model.SelectedRow = selected;
+            if (!model.ShowingInstallation || !model.ConnectionPrompt.StartsWith(download))
+                throw new InvalidOperationException("Returning to the installing server lost its progress");
+        }
+        finally
+        {
+            command.TrySetResult();
+            await watch;
+            model.ReportInstallation(server, "");
+        }
+        if (model.ShowingInstallation || model.ConnectionPrompt != original)
+            throw new InvalidOperationException("Installation status was not cleared");
+    }
+
     /// <summary>对照图标和文字实际行框的中心，避免模板中控件拉伸导致文字靠上。</summary>
     /// <param name="items">已完成布局的预检或版本列表。</param>
     static void CheckResultLabels(System.Windows.Controls.ItemsControl items)
@@ -1970,7 +2022,10 @@ internal static class PreviewChecks
                 model.TabCommand.Execute(tab);
                 if (model.CanTestConnection || model.ConnectionPrompt.Length == 0)
                     throw new InvalidOperationException("Duplicate connection action");
+                if (tab == "0")
+                    await CheckRuntimeLogAsync(window, model);
                 model.Current.State = "离线";
+                model.SelectedRow!.Update();
                 model.Current.SshVerified = true;
                 model.TabCommand.Execute(tab);
                 window.UpdateLayout();

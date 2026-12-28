@@ -38,6 +38,7 @@ internal static class Program
             NetworkInventoryChecks.Run();
             PackageVisitChecks.Run(Require);
             DeploymentDetailChecks.Run(Require, Reject);
+            await RuntimeInstallOutputChecks.RunAsync(Require);
             DiskInventoryChecks.Run(Require);
             VolumeMountChecks.Run();
             await UploadSpaceChecks.RunAsync();

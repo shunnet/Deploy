@@ -235,6 +235,23 @@ internal sealed partial class MainWindowModel
     }, "已连接"));
 
     readonly SemaphoreSlim installationGate = new(1, 1);
+    readonly Dictionary<Guid, string> installationStages = [];
+
+    /// <summary>按会话标识更新安装步骤，切换服务器后继续写入原主机的日志。</summary>
+    /// <param name="target">本次安装对应的服务器或部署包绑定副本。</param>
+    /// <param name="stage">已本地化的进度，空字符串表示清除临时状态。</param>
+    internal void ReportInstallation(Target target, string stage)
+    {
+        if (stage.Length == 0)
+            installationStages.Remove(target.SessionId);
+        else if (!closing)
+        {
+            installationStages[target.SessionId] = stage;
+            Log(target.Name + " · " + stage, "Install", target);
+        }
+        if (!closing && Current?.SessionId == target.SessionId)
+            NotifyConnection();
+    }
 
     /// <summary>自动匹配架构及运行时，批量任务逐台确认安装，拒绝时仍允许 SSH 测试成功。</summary>
     /// <param name="target">需要检查运行环境的发布目标。</param>
@@ -248,9 +265,15 @@ internal sealed partial class MainWindowModel
         var found = await remote.DetectAsync(token);
         if (found.Missing(target.Net, web) != "")
         {
-            await installationGate.WaitAsync(token);
+            bool entered = false;
             try
             {
+                if (installationGate.CurrentCount == 0)
+                    ReportInstallation(target, Translate("等待其他服务器的依赖安装结束…", "Waiting for another server's dependency installation…"));
+                await installationGate.WaitAsync(token);
+                entered = true;
+                if (installationStages.ContainsKey(target.SessionId))
+                    ReportInstallation(target, Translate("正在重新检测依赖", "Rechecking dependencies"));
                 found = await remote.DetectAsync(token);
                 if (found.Missing(target.Net, web) != "")
                 {
@@ -267,14 +290,27 @@ internal sealed partial class MainWindowModel
                         throw new InvalidOperationException(message);
                     }
                     token.ThrowIfCancellationRequested();
-                    Log(target.Name + Translate(" · 正在安装 ", " · Installing ") + package, target: target);
-                    await remote.InstallRuntimeAsync(found, web, token);
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    await RuntimeInstallProgress.WatchAsync(
+                        progress => remote.InstallRuntimeAsync(found, web, token, progress),
+                        Translate("正在安装 ", "Installing ") + package,
+                        stage => ReportInstallation(target, stage), token);
+                    ReportInstallation(target, Translate("正在复检运行时和系统依赖", "Verifying the runtime and system dependencies"));
                     found = await remote.DetectAsync(token);
-                    if (found.Missing(target.Net, web) != "")
-                        throw new InvalidOperationException(Translate("安装后仍未检测到 ", "Still missing after installation: ") + package);
+                    token.ThrowIfCancellationRequested();
+                    if (found.Missing(target.Net, web) is { Length: > 0 } missing)
+                        throw new InvalidOperationException(Translate("安装后仍未检测到 ", "Still missing after installation: ") + missing);
+                    var seconds = watch.Elapsed.TotalSeconds;
+                    Log(target.Name + Translate($" · {package} 安装并验证通过 · 用时 {seconds:F1} 秒",
+                        $" · {package} installed and verified · {seconds:F1} s"), "Info", target);
                 }
             }
-            finally { installationGate.Release(); }
+            finally
+            {
+                if (entered)
+                    installationGate.Release();
+                ReportInstallation(target, "");
+            }
         }
         return (found.Web ? ".NET + ASP.NET Core " : ".NET ") + target.Net + ".0";
     }

@@ -89,16 +89,36 @@ test "$(net=30 bash "$root/probe.sh")" = "x64 - core ok ok" || test "$(net=30 ba
 bash "$root/probe.sh" | grep -Fq "$root/bin/dotnet core ok ok"
 echo 'echo "Microsoft.AspNetCore.App 11.0.1"' >> "$root/bin/dotnet"
 bash "$root/probe.sh" | grep -Fq "$root/bin/dotnet web ok ok"
-(
-    elevate(){ echo "$*" >> "$root/apt-trace"; }
-    curl(){ : > dotnet-install.sh; }
-    apt-cache(){ test "$1" = show; }
-    requested='dotnet-sdk-11.0 python3 util-linux'
-    source Snet.Deploy/services/install.sh
-)
-grep -Fxq 'env DEBIAN_FRONTEND=noninteractive apt-get -y --no-remove install python3 util-linux' "$root/apt-trace"
-grep -Fxq './dotnet-install.sh --version latest --install-dir /usr/share/dotnet --channel 11.0' "$root/apt-trace"
-echo "OK isolated runtime detection and simulated APT"
+# Keep the script's own errexit behavior even when testing a failed installation.
+cat > "$root/install.sh" <<'EOF'
+elevate() {
+    # Deliberately omit the newline to check that stages always start on a new line.
+    printf '%s' "$*"
+    if [[ "$1" == ./dotnet-install.sh ]]; then return "$sdk_status"; fi
+}
+curl() { printf curl; : > dotnet-install.sh; }
+EOF
+cat Snet.Deploy/services/install.sh >> "$root/install.sh"
+check_install() {
+    local status=0
+    requested="$1" sdk_status="$2" bash "$root/install.sh" > "$root/install-trace" || status=$?
+    test "$status" -eq "$2"
+    # Failed installers can leave the final line unterminated.
+    diff -u <(printf '%s\n' "$3") <(awk 'NF' "$root/install-trace")
+}
+apt_trace='SNET_INSTALL:apt-update
+apt-get update -qq
+SNET_INSTALL:apt-install
+env DEBIAN_FRONTEND=noninteractive apt-get -y --no-remove install python3 util-linux'
+sdk_trace='SNET_INSTALL:script
+curl
+SNET_INSTALL:sdk
+./dotnet-install.sh --version latest --install-dir /usr/share/dotnet --channel 11.0'
+check_install 'dotnet-sdk-11.0 python3 util-linux' 0 "$apt_trace"$'\n'"$sdk_trace"$'\nSNET_INSTALL:done'
+check_install 'python3 util-linux' 0 "$apt_trace"$'\nSNET_INSTALL:done'
+check_install 'dotnet-sdk-11.0' 0 "$sdk_trace"$'\nSNET_INSTALL:done'
+check_install 'dotnet-sdk-11.0' 42 "$sdk_trace"
+echo "OK isolated runtime detection, installation stages and failed SDK exit status"
 run check 0
 reject 'No managed unit' run rollback 1
 test -z "$(ls -A "$base")"

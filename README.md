@@ -149,6 +149,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 ### 🐧 Ubuntu 目标要求
 
 - SSH/SFTP、Bash、systemd、Python 3、flock、标准 Linux 工具及相应的 .NET Runtime。Web 项目还需要匹配的 ASP.NET Core Runtime。HTTP 探测使用 Python 标准库。测试连接、预检、部署会识别架构和 dotnet。自动预检只报告缺失依赖，连接测试或部署时经确认后使用 sudo 安装并复检。Python、flock 和所需的 curl 走 APT。缺少 .NET 时从 https://dot.net/v1/dotnet-install.sh 下载官方脚本，默认执行 `sudo ./dotnet-install.sh --version latest --install-dir /usr/share/dotnet --channel 11.0`。其他版本按包指定的主版本调整通道。Web 运行时按实际发布包核对。取消安装不影响 SSH 登录，依赖未满足时停止部署。导入自检不会安装。
+- 安装期间可在运行日志中查看各台服务器的 `[ Install ]` 记录，跟踪依赖安装、SDK 下载、解压和复检。安装器连续 10 秒没有报告新阶段时，日志会再次显示当前阶段和累计耗时，直至命令结束。
 - 无需管理员权限时可勾选「用户级服务」，目录须可写，例如用户家目录下的独立子目录。此时使用 systemctl --user，登录自启受用户会话和 linger 状态影响，不自动更改 linger。默认仍为系统级服务。
 - 系统服务需要账号获准执行安装和服务管理。sudo 密码留空使用 SSH 登录密码，私钥口令不会复用。无需密码时支持已授权的非交互 sudo。密码通过已核验的 SSH 通道标准输入传递。预检检查重启授权，其他命令仍由服务器逐项授权。工具不修改 sudoers。
 - 发布包经 SFTP 暂存到远端 `/tmp`，解压到目标的 `releases/<id>`。服务从 `current` 链接启动，旧版由 `previous` 指向。不会直接接管非空的未托管目录或其他程序的同名服务。

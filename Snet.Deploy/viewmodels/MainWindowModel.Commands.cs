@@ -47,6 +47,11 @@ internal sealed partial class MainWindowModel
     public IAsyncRelayCommand CopyCommand => copyCommand ??= new AsyncRelayCommand(() => RunGuardedAsync(() => dialogs.CopyAsync(Output)));
     private IAsyncRelayCommand? copyCommand;
 
+    /// <summary>复制当前页完整的预检或版本信息，包含可换行的错误详情和目录。</summary>
+    public IAsyncRelayCommand CopyResultsCommand => copyResultsCommand ??= new AsyncRelayCommand(() =>
+        RunGuardedAsync(() => dialogs.CopyAsync(VersionsVisible ? VersionText : StatusReport)));
+    private IAsyncRelayCommand? copyResultsCommand;
+
     /// <summary>切换下一页。</summary>
     public IRelayCommand NextCommand => nextCommand ??= new RelayCommand(() => ChangePage(1));
     private IRelayCommand? nextCommand;

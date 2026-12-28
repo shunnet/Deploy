@@ -31,7 +31,8 @@ public sealed record PackageProfile(Guid Id, string Name, Target Settings)
         ActivePackageId = Id, SessionId = host.SessionId,
         LastDeployment = host.LastDeployment, LastDeploymentError = host.LastDeploymentError,
         Arch = host.Arch, DotnetPath = host.DotnetPath, PackageIds = host.PackageIds,
-        Snapshot = host.Snapshot, History = host.History, SshVerified = host.SshVerified, State = host.State, Report = host.Report, Stage = host.Stage, Interrupted = host.Interrupted
+        Snapshot = host.Snapshot, History = host.History, SshVerified = host.SshVerified, State = host.State,
+        Report = host.Report, CheckResults = host.CheckResults, Stage = host.Stage, Interrupted = host.Interrupted
     };
 
     /// <summary>沿用启动配置中的首个协议和端口，用服务器地址替换本地监听地址。</summary>

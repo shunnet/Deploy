@@ -15,10 +15,14 @@
         </Grid.Resources>
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
-        <DockPanel Grid.Row="1" Margin="8,8,6,0">
-            <ui:Button DockPanel.Dock="Right" Command="{Binding TestCommand}" ToolTip="{local:Text '测试 SSH 连接','Test SSH connection'}">
+        <snet:PropertyControl x:Name="ConnectionPanel" IsEnabled="{Binding CanEdit}"
+            SectionTitle="{local:Text '服务器与 SSH', 'Server and SSH'}" BasicsData="{Binding Connection,Mode=OneWay}"/>
+        <!-- Snet 属性标题只接收文本。操作区与右侧标题对齐，锁定表单时仍可取消测试。 -->
+        <Grid x:Name="ConnectionActions" HorizontalAlignment="Right" VerticalAlignment="Top"
+              Height="{Binding Height,ElementName=PackagesHeader}" Margin="0,1,3,0">
+            <ui:Button x:Name="TestConnectionButton" Command="{Binding TestCommand}" ToolTip="{local:Text '测试 SSH 连接','Test SSH connection'}">
                 <ui:Button.Style>
-                    <Style TargetType="ui:Button" BasedOn="{StaticResource ActionButton}">
+                    <Style TargetType="ui:Button" BasedOn="{StaticResource CompactButton}">
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsTesting}" Value="True">
                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -28,10 +32,12 @@
                 </ui:Button.Style>
                 <md:PackIcon Kind="LanConnect"/>
             </ui:Button>
-            <ui:Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Command="{Binding CancelTestCommand}"
+            <ui:Button x:Name="CancelTestButton" Style="{StaticResource CompactButton}" Command="{Binding CancelTestCommand}"
                        Visibility="{Binding IsTesting,Converter={StaticResource Visible}}" ToolTip="{local:Text '取消连接测试','Cancel SSH test'}">
                 <md:PackIcon Kind="StopCircleOutline"/>
             </ui:Button>
+        </Grid>
+        <DockPanel Grid.Row="1" Margin="8,8,8,0">
             <md:PackIcon Kind="Fingerprint" Style="{StaticResource FieldIcon}"/>
             <snet:TextBlockEx TextWrapping="Wrap">
                 <snet:TextBlockEx.Style>
@@ -39,15 +45,13 @@
                         <Setter Property="Text" Value="{Binding ConnectionStatus}"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding ConnectionStatus}" Value="">
-                                <Setter Property="Text" Value="{local:Text '可先测试 SSH 连接，首次连接请核对主机指纹。','Test SSH here. Verify the host key on first connection.'}"/>
+                                <Setter Property="Text" Value="{local:Text '点击右上角图标测试 SSH，首次连接请核对主机指纹。','Test SSH from the header. Verify the host key on first connection.'}"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </snet:TextBlockEx.Style>
             </snet:TextBlockEx>
         </DockPanel>
-        <snet:PropertyControl x:Name="ConnectionPanel" IsEnabled="{Binding CanEdit}"
-            SectionTitle="{local:Text '服务器与 SSH', 'Server and SSH'}" BasicsData="{Binding Connection,Mode=OneWay}"/>
         <DockPanel Grid.Row="1" Grid.Column="2" Margin="8,8,8,0">
             <md:PackIcon Kind="SortVariant" Style="{StaticResource FieldIcon}"/>
             <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
@@ -58,7 +62,7 @@
                   md:GroupBoxAssist.HeaderPadding="5,0,3,0" md:ElevationAssist.Elevation="Dp1">
             <GroupBox.Header>
                 <DockPanel x:Name="PackagesHeader" Height="31">
-                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource CompactButton}"
+                    <ui:Button x:Name="AddPackageButton" DockPanel.Dock="Right" Style="{StaticResource CompactButton}"
                                Command="{Binding AddPackageCommand}" ToolTip="{local:Text '新建并勾选部署包','Create and select package'}">
                         <md:PackIcon Kind="Plus"/>
                     </ui:Button>

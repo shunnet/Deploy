@@ -176,7 +176,19 @@ public sealed record Target
     /// <summary>
     /// 最近一次预检的详细结果或操作错误。
     /// </summary>
-    [JsonIgnore] public string Report { get; set; } = "尚未检查";
+    [JsonIgnore]
+    public string Report
+    {
+        get => CheckResults.Count == 0 ? field : string.Join("\n\n", CheckResults.Select(item => item.Report));
+        set
+        {
+            field = value;
+            CheckResults = [];
+        }
+    } = "尚未检查";
+
+    /// <summary>当前主机最近一次完整预检的逐包结果，重新连接、取消或修改配置时随报告失效。</summary>
+    [JsonIgnore] internal IReadOnlyList<PreflightResult> CheckResults { get; set; } = [];
 
     /// <summary>
     /// 有序资源样本，切换真实服务器时重新采集。

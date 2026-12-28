@@ -1,0 +1,215 @@
+<UserControl x:Class="Snet.Deploy.DeploymentResults"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:snet="https://snet.cn"
+    xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:Snet.Deploy">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/resources/Workbench.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="ResultCard" TargetType="Border">
+                <Setter Property="Margin" Value="0,0,0,8"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="5"/>
+            </Style>
+            <Style x:Key="ResultTitle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                <Setter Property="CornerRadius" Value="4"/>
+                <Setter Property="Padding" Value="12,8"/>
+                <Setter Property="MinHeight" Value="38"/>
+            </Style>
+            <Style x:Key="ResultLine" TargetType="DockPanel">
+                <Setter Property="Margin" Value="0,3"/>
+            </Style>
+            <Style x:Key="ResultLabel" TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
+                <Setter Property="Width" Value="88"/>
+            </Style>
+            <Style x:Key="ResultValue" TargetType="snet:TextBoxEx" BasedOn="{StaticResource Readout}">
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="MinHeight" Value="0"/>
+                <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <DataTemplate DataType="{x:Type local:PreflightResult}">
+                <Border Style="{StaticResource ResultCard}">
+                    <StackPanel>
+                        <Border Style="{StaticResource ResultTitle}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <md:PackIcon Margin="0,0,6,0">
+                                        <md:PackIcon.Style>
+                                            <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
+                                                <Setter Property="Kind" Value="InformationOutline"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Passed}" Value="True">
+                                                        <Setter Property="Kind" Value="CheckCircleOutline"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Failed}" Value="True">
+                                                        <Setter Property="Kind" Value="AlertCircleOutline"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </md:PackIcon.Style>
+                                    </md:PackIcon>
+                                    <snet:TextBlockEx x:Name="CheckStatus" Style="{StaticResource PrimaryText}" Text="{Binding Status}" FontSize="13"/>
+                                </StackPanel>
+                                <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,8,0"/>
+                                <snet:TextBlockEx x:Name="CheckTitle" Style="{StaticResource PrimaryText}" TextWrapping="Wrap">
+                                    <Run Text="{Binding Name,Mode=OneWay}" FontWeight="SemiBold"/>
+                                    <Run Text="  ·  " Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    <Run Text="{Binding Unit,Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13"/>
+                                </snet:TextBlockEx>
+                            </DockPanel>
+                        </Border>
+                        <StackPanel Margin="12,5">
+                            <DockPanel Style="{StaticResource ResultLine}">
+                                <md:PackIcon Style="{StaticResource FieldIcon}" Kind="FolderOpenOutline"/>
+                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{local:Text '发布来源','Source'}"/>
+                                <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding SourceText}" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource ResultLine}" x:Name="RuntimeRow">
+                                <md:PackIcon Style="{StaticResource FieldIcon}" Kind="Memory"/>
+                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{local:Text '运行框架','Runtime'}"/>
+                                <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding RuntimeText}" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource ResultLine}" x:Name="RemoteRow">
+                                <md:PackIcon Style="{StaticResource FieldIcon}" Kind="ServerNetwork"/>
+                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{local:Text '远端环境','Server'}"/>
+                                <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding RemoteText}" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource ResultLine}" Visibility="{Binding Failed,Converter={StaticResource Visible}}">
+                                <md:PackIcon Style="{StaticResource FieldIcon}" Kind="AlertCircleOutline" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{local:Text '失败原因','Error'}"/>
+                                <snet:TextBoxEx Style="{StaticResource ResultValue}" Text="{Binding Error,Mode=OneWay}"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Runtime}" Value="">
+                        <Setter TargetName="RuntimeRow" Property="Visibility" Value="Collapsed"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding RemoteText}" Value="">
+                        <Setter TargetName="RemoteRow" Property="Visibility" Value="Collapsed"/>
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:ReleaseRecord}">
+                <Border Style="{StaticResource ResultCard}">
+                    <StackPanel>
+                        <Border Style="{StaticResource ResultTitle}">
+                            <DockPanel>
+                                <md:PackIcon x:Name="ReleaseIcon" Kind="History" Margin="0,0,8,0"/>
+                                <snet:TextBlockEx x:Name="ReleaseLabel" Style="{StaticResource PrimaryText}" Text="{Binding Label}" FontWeight="SemiBold" Margin="0,0,12,0"/>
+                                <snet:TextBlockEx x:Name="ReleaseNumber" Style="{StaticResource Heading}"
+                                                  Text="{Binding Number}" TextAlignment="Right" TextWrapping="Wrap"/>
+                            </DockPanel>
+                        </Border>
+                        <DockPanel Margin="12,10" Visibility="{Binding HasRelease,Converter={StaticResource Visible}}">
+                            <md:PackIcon Style="{StaticResource FieldIcon}" Kind="FolderOpenOutline"/>
+                            <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{local:Text '发布目录','Directory'}"/>
+                            <snet:TextBoxEx Style="{StaticResource ResultValue}" Text="{Binding Path,Mode=OneWay}"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                        <Setter TargetName="ReleaseIcon" Property="Kind" Value="TagOutline"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding HasRelease}" Value="False">
+                        <Setter TargetName="ReleaseNumber" Property="FontSize" Value="13"/>
+                        <Setter TargetName="ReleaseNumber" Property="FontWeight" Value="Normal"/>
+                        <Setter TargetName="ReleaseNumber" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <DockPanel Visibility="{Binding ReportVisible,Converter={StaticResource Visible}}">
+            <Border x:Name="PreflightBar" DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0"
+                               ToolTip="{local:Text '复制预检结果','Copy preflight results'}" Command="{Binding CopyResultsCommand}">
+                        <md:PackIcon Kind="ContentCopy"/>
+                    </ui:Button>
+                    <md:PackIcon Kind="ClipboardCheckOutline" Margin="0,0,8,0"/>
+                    <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '预检结果','Preflight results'}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="8,0,0,0" Text="{Binding PreflightItems.Count}"
+                                      Visibility="{Binding HasItems,ElementName=Checks,Converter={StaticResource Visible}}"/>
+                </DockPanel>
+            </Border>
+            <ui:DynamicScrollViewer x:Name="ChecksScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                    DataContext="{Binding PreflightItems}" DataContextChanged="ResetResultsScroll">
+                <ItemsControl x:Name="Checks" Margin="12,8,12,0" ItemsSource="{Binding}"/>
+            </ui:DynamicScrollViewer>
+        </DockPanel>
+        <DockPanel Visibility="{Binding VersionsVisible,Converter={StaticResource Visible}}">
+            <Border x:Name="ReleasesBar" DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0"
+                               ToolTip="{local:Text '回滚上一版','Restore previous'}" Command="{Binding RollbackCommand}"
+                               IsEnabled="{Binding CanRestoreRelease}" ToolTipService.ShowOnDisabled="True">
+                        <md:PackIcon Kind="Undo">
+                            <md:PackIcon.Style>
+                                <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
+                                    <Style.Triggers>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Opacity" Value=".4"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </md:PackIcon.Style>
+                        </md:PackIcon>
+                    </ui:Button>
+                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0,0,4,0"
+                               ToolTip="{local:Text '复制版本记录','Copy release history'}" Command="{Binding CopyResultsCommand}">
+                        <md:PackIcon Kind="ContentCopy"/>
+                    </ui:Button>
+                    <md:PackIcon Kind="History" Margin="0,0,8,0"/>
+                    <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '版本记录','Releases'}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="10,0" Text="{Binding ActivePackage}" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </Border>
+            <ui:DynamicScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                    DataContext="{Binding ReleaseItems}" DataContextChanged="ResetResultsScroll">
+                <ItemsControl x:Name="Releases" Margin="12,8,12,0" ItemsSource="{Binding}"/>
+            </ui:DynamicScrollViewer>
+        </DockPanel>
+        <DockPanel Margin="12,44,12,0" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <DockPanel.Style>
+                <Style TargetType="DockPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding ReportVisible}" Value="True"/>
+                                <Condition Binding="{Binding HasItems,ElementName=Checks}" Value="False"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Setter Property="Tag" Value="{Binding StatusReport}"/>
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding VersionsVisible}" Value="True"/>
+                                <Condition Binding="{Binding HasItems,ElementName=Releases}" Value="False"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Setter Property="Tag" Value="{Binding VersionText}"/>
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
+            <md:PackIcon Kind="InformationOutline" Margin="0,0,8,0"/>
+            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                              Text="{Binding Tag,RelativeSource={RelativeSource AncestorType=DockPanel}}"/>
+        </DockPanel>
+    </Grid>
+</UserControl>

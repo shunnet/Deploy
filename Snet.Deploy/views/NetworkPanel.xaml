@@ -50,17 +50,19 @@
             <ColumnDefinition Width="1"/>
             <ColumnDefinition/>
         </Grid.ColumnDefinitions>
-        <DockPanel Margin="12,0,6,8">
-            <DockPanel DockPanel.Dock="Top" Height="44">
-                <ui:Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Command="{Binding RefreshNetworkCommand}"
-                           ToolTip="{local:Text '重新读取所有网卡','Refresh adapters'}">
-                    <md:PackIcon Kind="Refresh"/>
-                </ui:Button>
-                <md:PackIcon Kind="Lan" Margin="0,0,8,0"/>
-                <snet:TextBlockEx Text="{local:Text '网卡','Adapters'}" FontWeight="SemiBold"/>
-                <snet:TextBlockEx Text="{Binding Network.Devices.Length}" Margin="8,0,0,0" Style="{StaticResource Muted}"/>
-            </DockPanel>
-            <ui:ListView x:Name="Adapters" SelectionChanged="ResetDetailsScroll" Style="{StaticResource FlatList}" ItemContainerStyle="{StaticResource AdapterRow}"
+        <DockPanel>
+            <Border x:Name="AdapterBar" DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0" Command="{Binding RefreshNetworkCommand}"
+                               ToolTip="{local:Text '重新读取所有网卡','Refresh adapters'}">
+                        <md:PackIcon Kind="Refresh"/>
+                    </ui:Button>
+                    <md:PackIcon Kind="Lan" Margin="0,0,8,0"/>
+                    <snet:TextBlockEx Text="{local:Text '网卡','Adapters'}" FontWeight="SemiBold"/>
+                    <snet:TextBlockEx Text="{Binding Network.Devices.Length}" Margin="8,0,0,0" Style="{StaticResource Muted}"/>
+                </DockPanel>
+            </Border>
+            <ui:ListView x:Name="Adapters" Margin="12,5,6,5" SelectionChanged="ResetDetailsScroll" Style="{StaticResource FlatList}" ItemContainerStyle="{StaticResource AdapterRow}"
                          ItemsSource="{Binding Network.Devices}" SelectedItem="{Binding Network.Selected,Mode=TwoWay}"
                          ScrollViewer.VerticalScrollBarVisibility="Auto">
                 <ui:ListView.ItemTemplate>
@@ -113,12 +115,13 @@
                 </Style>
             </ui:DynamicScrollViewer.Style>
             <StackPanel>
-                <Grid Margin="12,0" MinHeight="44" DataContext="{Binding Selected}" SizeChanged="ArrangeHeading">
+                <Grid Margin="12,0" DataContext="{Binding Selected}" SizeChanged="ArrangeHeading">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <StackPanel Orientation="Horizontal" MinHeight="44">
+                    <!-- 单行标题和下方 1 DIP 分隔线与左侧网卡栏等高。窄窗口另起一行显示 MAC。 -->
+                    <StackPanel Orientation="Horizontal" MinHeight="43">
                         <md:PackIcon Kind="{Binding Icon}" Margin="0,0,8,0"/>
                         <snet:TextBlockEx Text="{Binding Info.Name}" Style="{StaticResource Heading}" MaxWidth="130"
                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Info.Name}"/>
@@ -149,16 +152,18 @@
                     </StackPanel>
                 </Grid>
                 <Border x:Name="AddressHeaderLine" Style="{StaticResource NetworkDivider}"/>
-                <DockPanel Margin="12,0" Height="44">
-                    <ui:Button x:Name="AddAddress" DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Command="{Binding AddCommand}"
-                               Visibility="{Binding Selected.Info.Editable,Converter={StaticResource Visible}}"
-                               ToolTip="{local:Text '添加固定 IPv4','Add static IPv4'}">
-                        <md:PackIcon Kind="Plus"/>
-                    </ui:Button>
-                    <md:PackIcon Kind="IpNetworkOutline" Margin="0,0,8,0"/>
-                    <snet:TextBlockEx Text="{local:Text 'IP 地址','IP addresses'}" FontWeight="SemiBold"/>
-                    <snet:TextBlockEx Text="{Binding Selected.Rows.Length}" Margin="8,0,0,0" Style="{StaticResource Muted}"/>
-                </DockPanel>
+                <Border x:Name="AddressBar" Style="{StaticResource DetailBar}">
+                    <DockPanel>
+                        <ui:Button x:Name="AddAddress" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0" Command="{Binding AddCommand}"
+                                   Visibility="{Binding Selected.Info.Editable,Converter={StaticResource Visible}}"
+                                   ToolTip="{local:Text '添加固定 IPv4','Add static IPv4'}">
+                            <md:PackIcon Kind="Plus"/>
+                        </ui:Button>
+                        <md:PackIcon Kind="IpNetworkOutline" Margin="0,0,8,0"/>
+                        <snet:TextBlockEx Text="{local:Text 'IP 地址','IP addresses'}" FontWeight="SemiBold"/>
+                        <snet:TextBlockEx Text="{Binding Selected.Rows.Length}" Margin="8,0,0,0" Style="{StaticResource Muted}"/>
+                    </DockPanel>
+                </Border>
                 <ItemsControl Margin="12,0" ItemsSource="{Binding Selected.Rows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>

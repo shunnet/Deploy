@@ -189,7 +189,7 @@ internal sealed partial class MainWindowModel
         if (ReferenceEquals(pendingPreflight, t))
         {
             pendingPreflight = null;
-            OnPropertyChanged(nameof(StatusReport));
+            NotifyPreflight();
         }
         // 先取消正在工作的子令牌，避免随后同步取消预约时在界面线程中关闭 SSH 通道。
         UiCancellation.Request(active.GetValueOrDefault(t));
@@ -202,7 +202,7 @@ internal sealed partial class MainWindowModel
     void StopAll()
     {
         pendingPreflight = null;
-        OnPropertyChanged(nameof(StatusReport));
+        NotifyPreflight();
         foreach (var source in active.Values.ToArray())
             UiCancellation.Request(source);
         reservations.CancelAll();
@@ -288,7 +288,7 @@ internal sealed partial class MainWindowModel
             return;
         pendingPreflight = null;
         StartPreflight(pending);
-        OnPropertyChanged(nameof(StatusReport));
+        NotifyPreflight();
     }
 
     /// <summary>进入预检页或连接完成时仅检查当前目标，正在执行的预检不重复排队。</summary>
@@ -302,15 +302,15 @@ internal sealed partial class MainWindowModel
             if (target.State != "预检中")
             {
                 pendingPreflight = target;
-                OnPropertyChanged(nameof(StatusReport));
+                NotifyPreflight();
             }
             return;
         }
         if (preview)
         {
-            target.Report = Translate("离线演示 · 未连接服务器", "Offline preview · No server contacted") + "\n\n" +
-                string.Join("\n", PackageCatalog.Resolve(target, packages).Select(profile => profile.Name + " · " + profile.Settings.Unit));
-            OnPropertyChanged(nameof(StatusReport));
+            target.CheckResults = PackageCatalog.Resolve(target, packages).Select(profile =>
+                new PreflightResult(profile.Name, profile.Settings.Unit, profile.Settings.IsZip, false, $".NET {profile.Settings.Net}.0")).ToArray();
+            NotifyPreflight();
             return;
         }
         _ = RunGuardedAsync(() => RunOperationAsync(target, "预检中", ct => CheckPackagesAsync(target, ct), "预检通过"));
@@ -322,36 +322,36 @@ internal sealed partial class MainWindowModel
     /// <returns>逐包检查结果。</returns>
     async Task<string> CheckPackagesAsync(Target t, CancellationToken ct)
     {
-        var checks = new List<string>();
+        var checks = new List<PreflightResult>();
         bool failed = false;
         foreach (var profile in PackageCatalog.Resolve(t, packages))
         {
             ct.ThrowIfCancellationRequested();
             var target = profile.Bind(t);
             var context = new DeploymentLog(t.Name, profile.Name);
-            checks.Add(profile.Name + " · " + target.Unit);
+            string framework = "";
             await using var remote = new Remote(target);
             bool connecting = false;
             try
             {
                 var web = await Task.Run(() => SourceInfo.CheckPrerequisites(target), ct);
-                checks.Add(Translate("本地路径及发布来源检查通过", "Local source check passed"));
                 connecting = true;
                 // 自动预检只读取依赖，不能在用户发起部署时中断正在执行的安装。
                 var runtime = await remote.DetectAsync(ct);
                 t.Arch = target.Arch;
                 if (runtime.Missing(target.Net, web) is { Length: > 0 } missing)
                     throw new InvalidOperationException(Translate("缺少依赖，部署时将询问是否安装 · ", "Missing dependencies. Deployment will prompt for installation · ") + missing);
-                checks.Add((runtime.Web ? ".NET + ASP.NET Core " : ".NET ") + target.Net + ".0");
-                if (!target.IsZip)
-                    checks.Add(Translate("实际运行框架在发布后再次核对", "Runtime requirements will be verified after publishing"));
-                checks.Add(await remote.ApplyAsync("check", Guid.NewGuid().ToString("N"), ct));
+                framework = (runtime.Web ? ".NET + ASP.NET Core " : ".NET ") + target.Net + ".0";
+                var result = await remote.ApplyAsync("check", Guid.NewGuid().ToString("N"), ct);
+                ct.ThrowIfCancellationRequested();
+                checks.Add(new(profile.Name, target.Unit, target.IsZip, true, framework, result));
                 Log(context.Format(Translate("预检通过", "Preflight passed")), target: t);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
+                ct.ThrowIfCancellationRequested();
                 failed = true;
-                checks.Add(e.Message);
+                checks.Add(new(profile.Name, target.Unit, target.IsZip, connecting, framework, Error: e.Message));
                 Log(context.Format(Translate("预检失败 · ", "Preflight failed · ") + e.Message), "Error", t);
                 if (connecting && !remote.IsConnected)
                 {
@@ -362,9 +362,12 @@ internal sealed partial class MainWindowModel
                 }
             }
         }
-        t.Report = string.Join("\n\n", checks);
+        ct.ThrowIfCancellationRequested();
+        t.CheckResults = checks;
         if (failed)
-            throw new InvalidOperationException(Translate("预检未通过，详情见部署预检。", "Preflight failed. See Preflight for details."));
+            throw new InvalidOperationException(t.SshVerified
+                ? Translate("预检未通过，详情见部署预检。", "Preflight failed. See Preflight for details.")
+                : Translate("SSH 已断开，预检中止。请查看运行日志并重新连接。", "SSH disconnected. Check the activity log and reconnect to run preflight again."));
         return t.Report;
     }
 }

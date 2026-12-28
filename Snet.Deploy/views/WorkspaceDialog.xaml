@@ -122,14 +122,29 @@
             <DataTemplate DataType="{x:Type local:RolloutEditorViewModel}">
                 <ui:Card Style="{StaticResource Surface}" Margin="0">
                     <ui:DynamicScrollViewer x:Name="RolloutPanel"
+                                            VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="14,4">
-                            <DockPanel MinHeight="46">
-                                <md:PackIcon Kind="LayersOutline" Width="17" Height="17" Margin="0,0,8,0"/>
-                                <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '分批发布', 'Batch rollout'}"/>
-                                <snet:TextBlockEx Style="{StaticResource Muted}" Margin="12,0,0,0" Text="{Binding PolicyText}" TextWrapping="Wrap"/>
-                            </DockPanel>
-                            <Border Style="{StaticResource Section}" Padding="0,4">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Grid.Resources>
+                                <Style x:Key="RolloutSection" TargetType="Border" BasedOn="{StaticResource PanelBar}">
+                                    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                    <Setter Property="Padding" Value="12,4"/>
+                                </Style>
+                            </Grid.Resources>
+                            <Border x:Name="RolloutBar" Style="{StaticResource RolloutSection}" MinHeight="44">
+                                <DockPanel>
+                                    <md:PackIcon Kind="LayersOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                                    <snet:TextBlockEx Style="{StaticResource Heading}" VerticalAlignment="Center" Text="{local:Text '分批发布', 'Batch rollout'}"/>
+                                    <snet:TextBlockEx Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0" Text="{Binding PolicyText}" TextWrapping="Wrap"/>
+                                </DockPanel>
+                            </Border>
+                            <Border Grid.Row="1" Style="{StaticResource RolloutSection}">
                                 <Grid MinHeight="42">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -157,12 +172,13 @@
                                         Style="{StaticResource ActionButton}"
                                         ToolTip="{local:Text '增加', 'Increase'}"
                                         Command="{Binding MoreCommand}"
+                                        Margin="2,0,0,0"
                                         Grid.Column="3">
                                         <md:PackIcon Kind="Plus"/>
                                     </ui:Button>
                                 </Grid>
                             </Border>
-                            <Border Style="{StaticResource Section}" Padding="0,4">
+                            <Border Grid.Row="2" Style="{StaticResource RolloutSection}">
                                 <Grid MinHeight="42">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -179,12 +195,12 @@
                                         IsChecked="{Binding StopAfterFailure,Mode=TwoWay}"/>
                                 </Grid>
                             </Border>
-                            <DockPanel MinHeight="56">
+                            <DockPanel Grid.Row="3" MinHeight="42" Margin="12,4">
                                 <md:PackIcon Kind="InformationOutline" Width="17" Height="17" Margin="0,0,8,0"/>
-                                <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                <snet:TextBlockEx Style="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap"
                                     Text="{local:Text '预计批数按当前项目范围计算，搜索和翻页不影响部署范围。', 'The estimate covers the selected project. Search and pagination do not limit deployment.'}"/>
                             </DockPanel>
-                        </StackPanel>
+                        </Grid>
                     </ui:DynamicScrollViewer>
                 </ui:Card>
             </DataTemplate>

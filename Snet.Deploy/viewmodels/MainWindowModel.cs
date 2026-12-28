@@ -122,7 +122,17 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <summary>目标的预检报告。</summary>
     public string StatusReport => pendingPreflight != null
         ? Translate("当前任务结束后自动预检…", "Preflight will start when the current task finishes…")
-        : DisplayReport(Current?.Report ?? "尚未检查");
+        : Current is { CheckResults.Count: > 0 } target ? target.Report : DisplayReport(Current?.Report ?? "尚未检查");
+
+    /// <summary>仅展示当前服务器的有效结果，等待任务完成时不复用旧卡片。</summary>
+    public IReadOnlyList<PreflightResult> PreflightItems => ReportVisible && pendingPreflight == null ? Current!.CheckResults : [];
+
+    /// <summary>报告、等待提示和卡片列表始终一起刷新。</summary>
+    void NotifyPreflight()
+    {
+        OnPropertyChanged(nameof(StatusReport));
+        OnPropertyChanged(nameof(PreflightItems));
+    }
 
     /// <summary>服务作用域和启动策略。</summary>
     public string ServiceMode => (Current?.UserService == true ? Translate("用户级", "User") : Translate("系统级", "System")) + (Current?.Enable == true ? Translate("  ·  自启", "  ·  Enabled") : Translate("  ·  手动", "  ·  Manual"))
@@ -203,8 +213,6 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
             row.RefreshVersionLabel();
         Terminal?.Relocalize();
         Files?.Relocalize();
-        if (Tab == 4 && versionOutput != null)
-            VersionText = FormatVersions(versionOutput);
         OnPropertyChanged(string.Empty);
     }
 
@@ -321,7 +329,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         OnPropertyChanged(nameof(Endpoint));
         OnPropertyChanged(nameof(StartCommand));
         OnPropertyChanged(nameof(Listen));
-        OnPropertyChanged(nameof(StatusReport));
+        NotifyPreflight();
         OnPropertyChanged(nameof(VersionText));
         OnPropertyChanged(nameof(ServiceMode));
         OnPropertyChanged(nameof(CurrentName));

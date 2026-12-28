@@ -4,12 +4,27 @@ namespace Snet.Deploy;
 internal sealed partial class MainWindowModel
 {
     UiCancellation? versionSource;
-    string? versionOutput;
 
-    /// <summary>当前服务器所选部署包的版本记录或查询提示。</summary>
+    /// <summary>当前服务的两个版本槽位，重新读取时先清空，避免显示其他包的目录。</summary>
+    public IReadOnlyList<ReleaseRecord> ReleaseItems
+    {
+        get => GetProperty(() => ReleaseItems) ?? [];
+        private set
+        {
+            SetProperty(() => ReleaseItems, value);
+            OnPropertyChanged(nameof(VersionText));
+            OnPropertyChanged(nameof(CanRestoreRelease));
+        }
+    }
+
+    /// <summary>必须读取到上一版本的目录才允许从当前页面回滚。</summary>
+    public bool CanRestoreRelease => ReleaseItems is [_, { HasRelease: true }];
+
+    /// <summary>当前服务器所选部署包的可复制版本记录或查询提示。</summary>
     public string VersionText
     {
-        get => GetProperty(() => VersionText) ?? "";
+        get => ReleaseItems.Count == 0 ? GetProperty(() => VersionText) ?? ""
+            : string.Join("\n\n", ReleaseItems.Select(item => item.Description));
         private set => SetProperty(() => VersionText, value);
     }
 
@@ -18,28 +33,14 @@ internal sealed partial class MainWindowModel
     {
         var previous = versionSource;
         versionSource = null;
-        versionOutput = null;
+        ReleaseItems = [];
         UiCancellation.Request(previous);
         VersionText = "";
     }
 
-    /// <summary>解析当前及上一版的链接和版本号，兼容未部署和历史版本没有版本号的情况。</summary>
-    /// <param name="output">版本脚本返回的两组路径和版本号。</param>
-    /// <returns>本地化版本说明。</returns>
-    static string FormatVersions(string output)
-    {
-        var rows = output.ReplaceLineEndings("\n").Split('\n');
-        if (rows.Length != 4)
-            throw new InvalidDataException(Translate("版本记录格式异常", "Invalid release information"));
-        string Describe(int offset)
-        {
-            if (rows[offset] == "-")
-                return Translate("暂无记录", "No release");
-            var number = rows[offset + 1] == "-" ? Translate("版本号未知", "Unknown version") : rows[offset + 1];
-            return $"{number}\n{rows[offset]}";
-        }
-        return $"{Translate("当前版本", "Current release")}  ·  {Describe(0)}\n\n{Translate("上一版本", "Previous release")}  ·  {Describe(2)}";
-    }
+    /// <summary>仅在脚本响应完整时同时替换当前版本与上一版本。</summary>
+    /// <param name="output">所属主机和部署包已经校验的版本脚本输出。</param>
+    internal void ShowReleases(string output) => ReleaseItems = ReleaseRecord.Parse(output);
 
     /// <summary>验证目标和连接后读取版本，过期响应不能更新当前页面。</summary>
     /// <param name="target">当前选中的服务目标。</param>
@@ -56,7 +57,7 @@ internal sealed partial class MainWindowModel
         }
         if (preview)
         {
-            VersionText = FormatVersions(versionOutput = "releases/demo-002\n1.4.2\nreleases/demo-001\n1.4.1");
+            ShowReleases("releases/demo-002\n1.4.2\nreleases/demo-001\n1.4.1");
             return;
         }
         await using var source = new UiCancellation(lifetime.Token);
@@ -71,7 +72,7 @@ internal sealed partial class MainWindowModel
             connecting = true;
             var output = await remote.RunAsync(command, source.Token);
             if (!source.IsCancellationRequested && versionSource == source)
-                VersionText = FormatVersions(versionOutput = output);
+                ShowReleases(output);
         }
         catch (Exception) when (source.IsCancellationRequested) { }
         catch (Exception error)

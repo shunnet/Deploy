@@ -43,6 +43,7 @@
                     </ui:Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <md:PackIcon x:Name="ProjectScopeIcon" Kind="FolderOpenOutline" Margin="0,0,8,0"/>
                     <snet:TextBlockEx Style="{StaticResource Muted}" Margin="0,0,10,0" Text="{local:Text '项目范围', 'Project scope'}"/>
                     <snet:ComboBoxControl x:Name="ProjectPicker" Width="198" Height="34" VerticalAlignment="Center"
                         Icon="{DynamicResource ObjectsFolder}" ToolTip="{local:Text '项目范围', 'Project scope'}"
@@ -250,6 +251,7 @@
                         <local:FilesPanel x:Name="FilesPane" DataContext="{Binding Files}"/>
                     </Grid>
                     <local:NetworkPanel x:Name="NetworkPane" Grid.Row="1" Visibility="{Binding NetworkVisible,Converter={StaticResource Visible}}"/>
+                    <local:DeploymentResults x:Name="ResultPane" Grid.Row="1"/>
                     <Grid Grid.Row="1" Visibility="{Binding TerminalVisible,Converter={StaticResource Visible}}">
                         <local:TerminalPanel x:Name="TerminalPane" DataContext="{Binding Terminal}"/>
                     </Grid>
@@ -469,49 +471,6 @@
                                 </Grid>
                             </StackPanel>
                         </ui:DynamicScrollViewer>
-                        <Grid Visibility="{Binding ReportVisible,Converter={StaticResource Visible}}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="44"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <DockPanel>
-                                <md:PackIcon Kind="ClipboardCheckOutline" Width="17" Height="17" Margin="0,0,8,0"/>
-                                <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '预检结果', 'Preflight results'}"/>
-                            </DockPanel>
-                            <snet:TextBoxEx
-                                Style="{StaticResource Readout}"
-                                Grid.Row="1"
-                                Text="{Binding StatusReport,Mode=OneWay}"/>
-                        </Grid>
-                        <Grid Visibility="{Binding VersionsVisible,Converter={StaticResource Visible}}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="44"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <DockPanel>
-                                    <md:PackIcon Kind="History" Width="17" Height="17" Margin="0,0,8,0"/>
-                                    <snet:TextBlockEx
-                                    Style="{StaticResource Heading}"
-                                    Text="{local:Text '版本记录', 'Releases'}"/>
-                                </DockPanel>
-                                <ui:Button
-                                    Style="{StaticResource ActionButton}"
-                                    ToolTip="{local:Text '回滚上一版', 'Restore previous'}"
-                                    Command="{Binding RollbackCommand}"
-                                    Grid.Column="1">
-                                    <md:PackIcon Kind="Undo"/>
-                                </ui:Button>
-                            </Grid>
-                            <snet:TextBoxEx
-                                Grid.Row="1"
-                                Style="{StaticResource Readout}"
-                                Text="{Binding VersionText,Mode=OneWay}"/>
-                        </Grid>
                         <Grid x:Name="MonitorPanel" Visibility="{Binding CanMonitor,Converter={StaticResource Visible}}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>

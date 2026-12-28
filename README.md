@@ -7,6 +7,7 @@
 <p align="center"><b>开源 · 免费 · 从 Windows 批量部署 .NET 服务到 Ubuntu</b></p>
 
 <p align="center">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/源码-v0.6.2-238636" alt="源码版本 v0.6.2"/></a>
   <img src="https://img.shields.io/badge/.NET-11.0-blue?logo=dotnet" alt=".NET 11"/>
   <img src="https://img.shields.io/badge/WPF-Windows%20x64%20%2F%20x86-success?logo=windows" alt="Windows x64 / x86"/>
   <img src="https://img.shields.io/badge/Ubuntu-x64%20%2F%20ARM64-orange?logo=ubuntu" alt="Ubuntu x64 / ARM64"/>
@@ -52,26 +53,50 @@ Snet.Deploy 的初衷是让**第一次部署时确认过的配置，下次更新
 | 🚦 新版本有问题，一次更新影响全部设备 | 在[发布策略](images/wpf-policy.png)中设置每批台数，失败时可停止后续批次、单独重试失败目标。还可配置 HTTP 健康检查，验证应用能否响应。 |
 | ⏪ 服务启动失败，查不清当前版本，也不知道能否恢复 | [版本记录](images/wpf-history.png)自动读取当前版和上一版。结合服务日志排查，上一版可用时可回滚程序。业务数据不会随之回退。 |
 
+## 🆕 v0.6.2 更新亮点
+
+| 现场操作 | 工作台入口 |
+| --- | --- |
+| 🌐 部署后打开应用 | 选中服务器，在[已关联的部署包](images/wpf-package-visit.png)右侧打开网页。每个包使用各自的监听端口。 |
+| 💽 给设备传模型和安装包 | 在[磁盘](images/wpf-files.png)页查看分区和空间，拖入整个文件夹。大文件可[暂停和续传](images/wpf-files-paused.png)，也可在远端解压。 |
+| ⌨️ 排查启动问题 | 在[命令台](images/wpf-terminal.png)中执行命令。同一台服务器上切换部署包会保留当前会话。 |
+| 🔌 核对网卡和固定 IP | 打开[设置](images/wpf-network.png)查看配置和当前 SSH 所用的网卡，预览地址变更后再应用。 |
+| 🚦 调整发布节奏 | 导出按钮右侧的齿轮打开[全局发布策略](images/wpf-policy.png)，设置每批并发数和失败后的处理方式。 |
+
 ## 🖥️ 工作台预览
 
 ![Windows WpfMUI 中文深色界面，服务器为演示数据](images/wpf.png)
 
 [☀️ 英文浅色界面](images/wpf-en.png) · [🌐 网卡与 IP](images/wpf-network.png) · [⌨️ SSH 命令台](images/wpf-terminal.png) · [💽 磁盘与文件](images/wpf-files.png)
 
-> 上图来自当前源码的离线演示。部署包访问按钮、网卡设置、命令台和磁盘页尚未包含在下方的 v0.6.1 安装包中。
+> 截图来自 v0.6.2 的离线演示，服务器、磁盘和监控数据均为模拟数据。[查看更新记录](CHANGELOG.md)
 
 ## 📦 运行环境与安装
 
 ### 📥 选择 Windows 安装包
 
-> 📌 [**v0.6.1 发布说明**](https://github.com/shunnet/Deploy/releases/tag/v0.6.1) · [SHA256SUMS 校验文件](https://github.com/shunnet/Deploy/releases/download/v0.6.1/SHA256SUMS)
+[📥 最新正式版与安装包](https://github.com/shunnet/Deploy/releases/latest) · [🔎 最新正式版 SHA256SUMS](https://github.com/shunnet/Deploy/releases/latest/download/SHA256SUMS)
+
+当前源码为 **v0.6.2**。请核对发布页版本号。若尚未发布对应安装包，可按[构建和验证](#build)从源码运行。按 Windows 客户端架构选择下表中的文件名，Ubuntu 目标架构由工具另行检测。
+
+| v0.6.2 构建产物 | Windows x64 | Windows x86 |
+| --- | --- | --- |
+| 📦 独立版，自带运行时 | `Snet.Deploy-v0.6.2-win-x64-self-contained.zip` | `Snet.Deploy-v0.6.2-win-x86-self-contained.zip` |
+| 🧩 依赖框架版，需同架构 .NET 11 桌面运行时 | `Snet.Deploy-v0.6.2-win-x64.zip` | `Snet.Deploy-v0.6.2-win-x86.zip` |
+
+<details>
+<summary>📦 v0.6.1 历史版本直达下载（不含 v0.6.2 新功能）</summary>
+
+[发布说明](https://github.com/shunnet/Deploy/releases/tag/v0.6.1) · [SHA256SUMS 校验文件](https://github.com/shunnet/Deploy/releases/download/v0.6.1/SHA256SUMS)
 
 | 部署方式 | 适用场景 | Windows x64 | Windows x86 |
 | --- | --- | --- | --- |
 | 📦 独立版 | 自带桌面运行时。不确定本机环境时推荐此版。 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64-self-contained.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86-self-contained.zip) |
 | 🧩 依赖框架版 | 体积较小，需预装同架构的 .NET 11 桌面运行时。 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86.zip) |
 
-按运行客户端的 Windows 电脑选择架构，Ubuntu 目标架构由工具另行检测。完整解压 ZIP 后运行 `Snet.Deploy.exe`。
+</details>
+
+用同一版本的 `SHA256SUMS` 核对下载文件，完整解压 ZIP 后运行 `Snet.Deploy.exe`。
 
 从项目发布还需要在本机安装支持该项目的 .NET SDK。首次使用可先运行离线演示，查看页签、服务器和曲线，不会读取真实服务器列表或发起 SSH 连接。
 
@@ -246,17 +271,21 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 - [视图](Snet.Deploy/views) 负责 XAML 模板和窗口交互。[服务器编辑](Snet.Deploy/views/ServerEditor.xaml) 与[部署包编辑](Snet.Deploy/views/PackageEditor.xaml) 使用 `PropertyControl`，先编辑副本，校验成功才替换本机记录。
 - [视图模型](Snet.Deploy/viewmodels) 管理筛选、命令、分批任务和采样生命周期。[服务](Snet.Deploy/services) 处理配置、打包、SSH 和 Ubuntu 脚本。
 
+<a id="build"></a>
+
 ## 🧪 构建和验证
+
+在安装了 .NET 11 SDK 的 Windows 电脑上，从仓库根目录运行以下命令。最后一条命令会生成 x64 独立版目录。要生成带版本号的 ZIP，可使用[打包脚本](tests/Package.ps1)。
 
 ```bash
 dotnet restore Snet.Deploy.slnx
 dotnet build Snet.Deploy.slnx -c Release --no-restore -warnaserror
 dotnet run --project tests -c Release --no-build
-dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.1/win-x64
+dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.2/win-x64
 ```
 
 安装 PyYAML 后运行 `python -B tests/netplan_test.py`，在临时目录用模拟网卡和命令检查固定 IP、冲突保护、确认与回滚。使用 `Snet.Deploy.exe --preview` 可离线查看界面，命令台仅模拟 `pwd`、`echo` 和 `demo`。磁盘页使用模拟目录，不进行真实传输。
 
-Ubuntu 下可运行 `bash tests/rollout.sh` 检查隔离目录中的版本切换和失败恢复。它使用模拟的 sudo、systemctl 和 dotnet，不能替代真实服务验收。界面截图来自离线演示模式。
+Ubuntu 下运行 `bash tests/monitor.sh` 检查资源采样，运行 `python3 -B tests/file_extract_test.py` 检查压缩包解压。`bash tests/rollout.sh` 在隔离目录中验证版本切换和失败恢复，使用模拟的 sudo、systemctl 和 dotnet。真实服务仍需在授权的测试机上验收。
 
 SSH 通过 SSH.NET 实现。项目版本统一由 [Directory.Build.props](Directory.Build.props) 管理。

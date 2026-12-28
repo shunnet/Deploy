@@ -7,6 +7,7 @@
 <p align="center"><b>Open source · Free · Deploy .NET services from Windows to Ubuntu</b></p>
 
 <p align="center">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/source-v0.6.2-238636" alt="Source version v0.6.2"/></a>
   <img src="https://img.shields.io/badge/.NET-11.0-blue?logo=dotnet" alt=".NET 11"/>
   <img src="https://img.shields.io/badge/WPF-Windows%20x64%20%2F%20x86-success?logo=windows" alt="Windows x64 / x86"/>
   <img src="https://img.shields.io/badge/Ubuntu-x64%20%2F%20ARM64-orange?logo=ubuntu" alt="Ubuntu x64 / ARM64"/>
@@ -50,30 +51,54 @@ Snet.Deploy separates **what to run** from **where to run it**. Define the monit
 | 🚦 A bad build reaches every host before anyone notices. | Set the [batch size](images/wpf-policy-en.png), stop later batches on failure and retry failed targets. Add an HTTP health check to verify the application responds. |
 | ⏪ After an update, it is unclear which version is running or why startup failed. | Open [Versions](images/wpf-history-en.png) to see the current and previous releases. Inspect service logs and restore the previous release if available. Rollback does not revert business data. |
 
+## 🆕 What's new in v0.6.2
+
+| Task | Where to start |
+| --- | --- |
+| 🌐 Open a deployed app | Select a server and click the browser icon next to an [assigned package](images/wpf-package-visit-en.png). Each package uses its own listening port. |
+| 💽 Transfer models and installers | Check partitions and free space in [Disks](images/wpf-files-en.png). Drag in a folder, [pause and resume](images/wpf-files-paused-en.png) large transfers, or extract an archive on Ubuntu. |
+| ⌨️ Diagnose a startup issue | Run commands in [Terminal](images/wpf-terminal-en.png). Switching packages on the same server keeps the shell open. |
+| 🔌 Check a static IP | Open [Settings](images/wpf-network-en.png) to identify the SSH adapter and review address changes before applying them. |
+| 🚦 Control the rollout | Use the gear next to Export to set the [batch size and failure policy](images/wpf-policy-en.png) across projects. |
+
 ## 🖥️ Workspace
 
 ![Windows WPF light theme with simulated data](images/wpf-en.png)
 
 [🌙 Windows WpfMUI desktop](images/wpf.png) · [⚙️ Startup settings](images/wpf-editor-en.png) · [💽 Disks](images/wpf-files-en.png)
 
-> Screenshots show the current source in offline preview. The Open in browser button, network settings, Terminal and Disks are not included in v0.6.1.
+> Screenshots show v0.6.2 in offline preview with simulated servers, disks and resource readings. [View the changelog](CHANGELOG.md)
 
 ## 📦 Installation and requirements
 
 ### 📥 Choose a Windows package
 
-> 📌 [**v0.6.1 release notes**](https://github.com/shunnet/Deploy/releases/tag/v0.6.1) · [SHA256SUMS](https://github.com/shunnet/Deploy/releases/download/v0.6.1/SHA256SUMS)
+[📥 Latest release and downloads](https://github.com/shunnet/Deploy/releases/latest) · [🔎 Latest SHA256SUMS](https://github.com/shunnet/Deploy/releases/latest/download/SHA256SUMS)
+
+The current source version is **v0.6.2**. Check the version on the release page. If the matching binaries are not yet available, [build from source](#build). Pick a file for your Windows client. The tool detects the Ubuntu architecture separately.
+
+| v0.6.2 build output | Windows x64 | Windows x86 |
+| --- | --- | --- |
+| 📦 Self-contained, includes the runtime | `Snet.Deploy-v0.6.2-win-x64-self-contained.zip` | `Snet.Deploy-v0.6.2-win-x86-self-contained.zip` |
+| 🧩 Framework-dependent, requires the matching .NET 11 Desktop Runtime | `Snet.Deploy-v0.6.2-win-x64.zip` | `Snet.Deploy-v0.6.2-win-x86.zip` |
+
+<details>
+<summary>📦 Archived v0.6.1 downloads, without the new v0.6.2 features</summary>
+
+[Release notes](https://github.com/shunnet/Deploy/releases/tag/v0.6.1) · [SHA256SUMS](https://github.com/shunnet/Deploy/releases/download/v0.6.1/SHA256SUMS)
 
 | Package | When to use it | Windows x64 | Windows x86 |
 | --- | --- | --- | --- |
 | 📦 Self-contained | Includes the desktop runtime. Recommended if unsure. | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64-self-contained.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86-self-contained.zip) |
 | 🧩 Framework-dependent | Smaller download. Requires the matching .NET 11 Desktop Runtime. | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86.zip) |
 
-Choose the architecture of your Windows client. Ubuntu targets are detected separately. Extract the entire ZIP and run `Snet.Deploy.exe`. Publishing a local project still requires a compatible .NET SDK.
+</details>
+
+Check the ZIP against `SHA256SUMS` from the same release. Extract the entire ZIP and run `Snet.Deploy.exe`. Publishing a local project still requires a compatible .NET SDK.
 
 On Windows, use the globe and palette in the WpfMUI title bar. Editors and import checks use workspace windows. Confirmation prompts use Snet MessageBox. Press Escape to cancel. File pickers use the operating system UI.
 
-[🖥️ Server editor](images/wpf-server-en.png) · [📦 Publish settings](images/wpf-address-en.png) · [🚦 Batch rollout](images/wpf-policy-en.png) · [🔍 Import checks](images/wpf-import-en.png) · [💬 Confirmation](images/wpf-confirm-en.png)
+[👋 First launch](images/wpf-empty-en.png) · [🖥️ Server editor](images/wpf-server-en.png) · [📦 Publish settings](images/wpf-address-en.png) · [🚦 Batch rollout](images/wpf-policy-en.png) · [🔍 Import checks](images/wpf-import-en.png) · [💬 Confirmation](images/wpf-confirm-en.png)
 
 Both preferences persist in normal mode. Remote output and system exceptions retain their original language. Offline preview uses simulated targets and does not connect or load your server list.
 
@@ -138,6 +163,16 @@ Use a writable application folder. The `config` directory beside the executable 
 > ⚠️ When running from source, back up the output folder’s `config` before cleanup. Use `dotnet clean Snet.Deploy.slnx` and avoid recursively removing `bin` or `obj`.
 
 Row menus provide service control, startup policy, status and journal views. Stop all live status and journal viewers from the log header or use a row’s stop icon for that viewer. This leaves the service running.
+
+## 🌐 Network adapters and static IPs
+
+Select a server and open [Settings](images/wpf-network-en.png). If disconnected, use the plug icon to verify SSH. The app loads the adapter list and selects the interface carrying the SSH connection. Reopen the tab, switch servers or click Refresh to reload it.
+
+- The adapter list shows type, link state and available link speed. The details pane shows the MAC address, IPv4 mode, gateway, DNS and both active and saved IP addresses. The number after the slash is the network prefix length.
+- Click **+** beside **IP addresses**, enter a static IPv4 address and prefix, then click **✓** to review. Multiple addresses can share an adapter. Use the pencil to edit and the bin to remove an address. The SSH address is protected. IPv6 addresses, cloud-managed addresses and virtual or unrecognized interfaces are read-only.
+- Reading live data requires Python 3 and iproute2. Persistent changes require sudo, Netplan, `python3-yaml` and a systemd timer. Adding or replacing an address also requires an active link and `iputils-arping` for conflict detection. If the app cannot safely determine which configuration to edit, it shows the reason and keeps the live data visible.
+- **Network changes may interrupt SSH.** Verify the server and adapter and keep console access available. The app backs up Netplan files under `/var/lib/snet-deploy-network/`, tests the change, then verifies the address and configuration over a new SSH connection. Failed verification or no confirmation within 120 seconds triggers a recovery attempt. Temporary addresses created outside Netplan may need separate recovery.
+- The local `config/network/` folder stores the last verification record and stays out of server exports. After the next reboot, reconnect and open Settings to compare addresses. The tool does not reboot the server.
 
 ## ⌨️ SSH terminal
 
@@ -207,15 +242,19 @@ Right-click an archive in the lower Ubuntu file list and select **Extract to new
 - RAR, RAR5, 7z, ZST, TAR.ZST and TZST require libarchive. If prompted, install `libarchive-tools` on Ubuntu and retry.
 - The SSH account must have write access to the current folder. Encrypted or split archives, links and special files are unsupported. Each operation allows up to 100,000 entries and 200 times the archive size, with the limit clamped to 8–256 GiB and 64 MiB reserved for free disk space.
 
+<a id="build"></a>
+
 ## 🧪 Build and verify
+
+Run these commands from the repository root on Windows with the .NET 11 SDK installed. The final command produces a self-contained x64 folder. Use the [packaging script](tests/Package.ps1) for a versioned ZIP.
 
 ```bash
 dotnet restore Snet.Deploy.slnx
 dotnet build Snet.Deploy.slnx -c Release --no-restore -warnaserror
 dotnet run --project tests -c Release --no-build
-dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.1/win-x64
+dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.2/win-x64
 ```
 
-Run `bash tests/rollout.sh` on Ubuntu for an isolated release switch and recovery test. It substitutes sudo, systemctl and dotnet. Validate real service management on an authorized staging server before production.
+On Ubuntu, run `bash tests/monitor.sh` for resource sampling and `python3 -B tests/file_extract_test.py` for archive extraction. With PyYAML installed, `python3 -B tests/netplan_test.py` checks address changes and recovery using simulated interfaces. The isolated `bash tests/rollout.sh` test substitutes sudo, systemctl and dotnet. Validate real service management on an authorized staging server before production.
 
 Built with WPF, WpfMUI, MaterialDesignInXAML, WPF-UI, Snet.Core and SSH.NET. Uses InjectionWpf, BindNotify and PropertyControl. [Directory.Build.props](Directory.Build.props) controls the product version.

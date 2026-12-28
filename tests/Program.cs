@@ -36,6 +36,9 @@ internal static class Program
         try
         {
             NetworkInventoryChecks.Run();
+            DiskInventoryChecks.Run(Require);
+            VolumeMountChecks.Run();
+            await UploadSpaceChecks.RunAsync();
             NetworkAddressChecks.Run();
             await NetworkChangeChecks.RunAsync(root.FullName);
             await TerminalChecks.RunAsync();

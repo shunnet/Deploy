@@ -6,7 +6,7 @@ internal sealed class TerminalBuffer
     private const int Capacity = 32768;
     private const int Escape = 1, Sequence = 2, ControlString = 3, StringEscape = 4, Charset = 5;
     private readonly char[] ring = new char[Capacity];
-    private int start, count, lineLength, state;
+    private int start, count, lineLength, state, unreadLines;
     private bool carriageReturn, changed;
 
     /// <summary>接受解码后的文本，过滤 ANSI 颜色、窗口标题、剪贴板和不可见控制字符。</summary>
@@ -46,6 +46,7 @@ internal sealed class TerminalBuffer
                     count--;
                 }
                 ring[(start + count++) % Capacity] = value;
+                if (value == '\n' && unreadLines < Capacity) unreadLines++;
                 lineLength = value == '\n' ? 0 : Math.Min(lineLength + 1, count);
                 changed = true;
             }
@@ -85,10 +86,17 @@ internal sealed class TerminalBuffer
 
     /// <summary>按时间顺序复制环形缓存，空闲期间不分配字符串。</summary>
     /// <returns>自上次读取后有变化的完整文本，未变化时返回空引用。</returns>
-    internal string? ReadChanges()
+    internal string? ReadChanges() => ReadChanges(out _);
+
+    /// <summary>同一次锁内取出快照和新增完整行数，避免重复识别历史提示。</summary>
+    /// <param name="completedLines">自上次读取后新增的换行数，最多为缓存容量。</param>
+    /// <returns>变化后的完整快照，空闲时为空引用。</returns>
+    internal string? ReadChanges(out int completedLines)
     {
         lock (ring)
         {
+            completedLines = unreadLines;
+            unreadLines = 0;
             if (!changed) return null;
             changed = false;
             if (count > 0 && char.IsLowSurrogate(ring[start]))
@@ -112,7 +120,7 @@ internal sealed class TerminalBuffer
         lock (ring)
         {
             Array.Clear(ring);
-            start = count = lineLength = 0;
+            start = count = lineLength = unreadLines = 0;
             carriageReturn = false;
             changed = false;
         }

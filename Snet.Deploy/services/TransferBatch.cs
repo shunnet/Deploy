@@ -29,8 +29,16 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
         await ResumeAsync(token);
         await destination.DirectoryAsync(folder, !destination.Local && !recovering, token);
         await PlanAsync(path, folder, token);
-        if (files.Count > 0)
+        bool spaceKnown = true;
+        if (files.Count > 0 && destination.Local)
             await destination.CheckSpaceAsync(folder, total - completed, token);
+        else if (files.Count > 0)
+        {
+            // 接收目录内部也可能有挂载点。只统计仍需提交的目标，不能把整棵树计入顶层分区。
+            using var check = CancellationTokenSource.CreateLinkedTokenSource(token, options.PauseToken);
+            var folders = UploadSpace.Plan(files, check.Token);
+            spaceKnown = await destination.CheckUploadSpaceAsync(folders, check.Token);
+        }
         string name = Path.GetFileName(path);
         Report(name);
         if (checkpoint != null && options.Journal != null)
@@ -56,6 +64,8 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
             ? Translate("已跳过同名文件，保留原件。", "Skipped the existing file and kept the original.")
             : Translate($"完成 {files.Count} 个文件，{directories} 个文件夹，跳过 {skipped} 个文件。",
                 $"Files completed: {files.Count}, folders: {directories}, skipped: {skipped}.");
+        if (!spaceKnown)
+            summary += Translate(" 部分目标无法预查可用空间，已按实际写入结果确认。", " Some targets did not report free space. Writes were checked directly.");
         return new(files.Count, skipped, (directories == 0 ? name : Path.GetFileName(path)) + " · " + summary);
     }
 

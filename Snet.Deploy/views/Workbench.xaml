@@ -221,8 +221,8 @@
                                         </Style>
                                     </ui:Button.Style>
                                     <StackPanel Orientation="Horizontal">
-                                        <md:PackIcon Kind="FolderOutline"/>
-                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '文件', 'Files'}"/>
+                                        <md:PackIcon Kind="Harddisk"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '磁盘', 'Disks'}"/>
                                     </StackPanel>
                                 </ui:Button>
                                 <ui:Button Command="{Binding TabCommand}" CommandParameter="3">

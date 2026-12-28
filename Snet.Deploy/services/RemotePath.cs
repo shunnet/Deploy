@@ -160,13 +160,23 @@ internal static class RemotePath
     /// <param name="path">已验证的远程目录。</param>
     /// <param name="token">取消空间查询的令牌。</param>
     /// <returns>可用字节数，服务器未提供扩展或无权读取时返回空。</returns>
-    public static async Task<long?> FreeBytesAsync(SftpClient client, string path, CancellationToken token)
+    public static async Task<long?> FreeBytesAsync(SftpClient client, string path, CancellationToken token) =>
+        (await FileSystemAsync(client, path, token).ConfigureAwait(false))?.Free;
+
+    /// <summary>读取目标目录所在文件系统的标识、当前账户可用字节和只读标志。</summary>
+    /// <param name="client">用户已确认的 SFTP 会话。</param>
+    /// <param name="path">经过验证的实际接收目录。</param>
+    /// <param name="token">取消空间查询的令牌。</param>
+    /// <returns>服务器的文件系统信息，扩展缺失或数据不可用时为空。</returns>
+    internal static async Task<(ulong Id, long Free, bool ReadOnly)?> FileSystemAsync(SftpClient client, string path, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         try
         {
             var status = await client.GetStatusAsync(Normalize(path), token).ConfigureAwait(false);
-            return checked((long)(status.AvailableBlocks * status.BlockSize));
+            if (status.BlockSize == 0)
+                return null;
+            return (status.Sid, checked((long)(status.AvailableBlocks * status.BlockSize)), status.IsReadOnly);
         }
         catch (Exception e) when (e is NotSupportedException or OverflowException or SftpException)
         {

@@ -1,5 +1,3 @@
-using System.Windows.Threading;
-
 namespace Snet.Deploy;
 
 /// <summary>只允许在可见的命令台中维护当前主机的交互会话。</summary>
@@ -16,7 +14,8 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>进入页签或完成连接后接续当前工作，禁止旧会话的异步回调修改新页面。</summary>
-    void ResumeServerTools()
+    /// <param name="installer">只交给本次新建的终端，重连不恢复安装命令。</param>
+    void ResumeServerTools(RemoteInstaller? installer = null)
     {
         if (closing || Current is not { } target)
             return;
@@ -26,15 +25,20 @@ internal sealed partial class MainWindowModel
             _ = LoadNetworkAsync(target);
         if (!TerminalVisible || Terminal != null)
             return;
-        var dispatcher = Dispatcher.CurrentDispatcher;
         TerminalViewModel? session = null;
-        session = new TerminalViewModel(target, preview, dialogs, () => dispatcher.InvokeAsync(() =>
+        session = new TerminalViewModel(target, preview, dialogs, () =>
         {
-            if (!closing && Terminal == session && ReferenceEquals(Current, target))
-                MarkDisconnected(target);
-        }));
+            // FinishAsync 已在界面线程核对通道归属。切包后通知当前记录，避免更新旧目标。
+            if (!closing && Terminal == session && Current is { } current && ReferenceEquals(current, session?.Server))
+                MarkDisconnected(current);
+        });
         Terminal = session;
-        _ = RunGuardedAsync(session.StartAsync);
+        _ = RunGuardedAsync(async () =>
+        {
+            await session.StartAsync();
+            if (installer != null && !closing && Terminal == session && ReferenceEquals(Current, session.Server))
+                session.PrepareInstall(installer);
+        });
     }
 
     /// <summary>更新断线主机和统一的连接提示，禁止使用失效的会话。</summary>

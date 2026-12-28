@@ -59,13 +59,31 @@ public partial class FilesPanel : UserControl
         if (!padding.Equals(Resources["FilePaneInset"]))
             Resources["FilePaneInset"] = padding;
         // 队列标题 35，首行连同上下间隔共 32，传输和暂停时保持相同高度。
-        LocalHeight.Height = new(Math.Clamp((e.NewSize.Height - 72) * .44, 67 + inset * 2, 147));
-        SideWidth.Width = new(tiny ? 0 : narrow ? 136 : 204);
+        LocalHeight.Height = new(Math.Clamp((e.NewSize.Height - 72) * .32, 67 + inset * 2, 147));
+        SideWidth.Width = new(narrow ? 196 : 224);
+        // 空间不足时详情覆盖文件列表右侧，收起后名称和时间列恢复原宽。
+        Grid.SetColumn(DiskInspector, e.NewSize.Width < 762 || compact ? 1 : 2);
+        DiskInspector.Margin = compact ? new Thickness(0, -LocalHeight.Height.Value - 36, 0, 0) : new Thickness(0);
         DropWidth.Width = narrow || compact ? new GridLength(0) : SideWidth.Width;
         DropDivider.Visibility = narrow || compact ? Visibility.Collapsed : Visibility.Visible;
         DirectoryTitle.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-        DirectoryBranch.Visibility = tiny ? Visibility.Collapsed : Visibility.Visible;
+        TargetUsage.Visibility = e.NewSize.Width < 790 ? Visibility.Collapsed : Visibility.Visible;
+        ShortcutBar.Height = tiny ? 25 : 35;
+        foreach (Ui.Button shortcut in ShortcutButtons.Children)
+            shortcut.Height = tiny ? 18 : 28;
         DirectoryColumns.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>右击磁盘或分区显示详情，保持当前上传目标与文件选择。</summary>
+    /// <param name="sender">用户指向的设备行。</param>
+    /// <param name="e">已由磁盘面板处理的右键事件。</param>
+    void InspectDisk(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: DiskNode node })
+        {
+            Browser?.InspectDisk(node);
+            e.Handled = true;
+        }
     }
 
     /// <summary>切换主机时关闭旧菜单与搜索输入框。</summary>

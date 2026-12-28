@@ -80,7 +80,7 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
             throw new DirectoryNotFoundException(path);
     }
 
-    /// <summary>检查剩余空间，远端不提供容量信息时由实际写入操作判断。</summary>
+    /// <summary>检查接收端单个目录的剩余空间。</summary>
     /// <param name="folder">已验证的接收目录。</param>
     /// <param name="bytes">本批需要写入的字节数。</param>
     /// <param name="token">中断远端空间查询的令牌。</param>
@@ -88,11 +88,18 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
     public async Task CheckSpaceAsync(string folder, long bytes, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var free = client == null ? new DriveInfo(Path.GetPathRoot(folder)!).AvailableFreeSpace :
-            await RemotePath.FreeBytesAsync(client, folder, token);
-        if (free < bytes)
-            throw new IOException(Translate($"空间不足，需要 {bytes} 字节，可用 {free} 字节。", $"Insufficient space. Need {bytes} bytes, {free} available."));
+        if (client == null)
+            UploadSpace.Require(folder, bytes, new DriveInfo(Path.GetPathRoot(folder)!).AvailableFreeSpace);
+        else
+            await UploadSpace.CheckAsync(new Dictionary<string, long> { [folder] = bytes }, client, session, token);
     }
+
+    /// <summary>按实际目标目录所在文件系统分别核对上传清单。</summary>
+    /// <param name="folders">每个实际接收目录尚需写入的字节数。</param>
+    /// <param name="token">取消容量检查的令牌。</param>
+    /// <returns>所有目标均能确认可用容量时为真。</returns>
+    internal Task<bool> CheckUploadSpaceAsync(Dictionary<string, long> folders, CancellationToken token) =>
+        UploadSpace.CheckAsync(folders, client!, session, token);
 
     /// <summary>检查自动改名的候选是否已被文件或目录占用。</summary>
     /// <param name="path">待尝试的完整路径。</param>

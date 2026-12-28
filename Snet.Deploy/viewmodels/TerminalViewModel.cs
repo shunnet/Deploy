@@ -1,9 +1,8 @@
 namespace Snet.Deploy;
 
-/// <summary>管理当前服务器的命令台。每次切换或重连独享输出缓存和输入历史，不写入工作区与运行日志。</summary>
+/// <summary>命令台跟随服务器会话，切换部署包时保留终端输出和输入历史，不写入工作区与运行日志。</summary>
 internal sealed class TerminalViewModel : BindNotify, IDisposable
 {
-    private readonly Target target;
     private readonly bool preview;
     private readonly IDesktopDialogs dialogs;
     private readonly Action disconnected;
@@ -14,6 +13,9 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     private int cursor;
     private bool disposed;
     private TerminalInputMode mode;
+    private RemoteInstaller? pendingInstall;
+    private bool installWritten;
+    private bool adminRequired;
 
     /// <summary>绑定当前服务器和窗口服务，等待工作台进入命令台再建立通道。</summary>
     /// <param name="target">工作台选中的服务器。</param>
@@ -22,7 +24,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     /// <param name="disconnected">SSH 登录失败或传输已断开时通知工作台。</param>
     public TerminalViewModel(Target target, bool preview, IDesktopDialogs dialogs, Action disconnected)
     {
-        this.target = target;
+        Server = target;
         this.preview = preview;
         this.dialogs = dialogs;
         this.disconnected = disconnected;
@@ -33,13 +35,97 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         ReconnectCommand = new AsyncRelayCommand(StartAsync, () => !disposed && (session == null || Connected));
         PreviousCommand = new RelayCommand(() => Navigate(-1), () => CanEnterCommand);
         NextCommand = new RelayCommand(() => Navigate(1), () => CanEnterCommand);
+        RetryInstallCommand = new RelayCommand(PrepareAdminRetry);
+    }
+
+    /// <summary>命令台所属的当前服务器记录，用于验证输入和处理断线通知。</summary>
+    internal Target Server { get; private set; }
+
+    /// <summary>仅在同一条服务器记录的 SSH 身份及凭据保持不变时复用交互通道。</summary>
+    /// <param name="next">切换部署包或刷新配置后工作台选中的目标。</param>
+    /// <returns>可继续使用当前会话时返回真，失败时保留原绑定供工作台释放。</returns>
+    internal bool TryRebind(Target next)
+    {
+        if (disposed || !Server.SshVerified || !next.SshVerified || Server.SessionId != next.SessionId ||
+            !Server.SameHost(next) || Server.User != next.User || Server.Approved != next.Approved ||
+            Server.Pin != next.Pin || Server.Key != next.Key || Server.Secret != next.Secret ||
+            Server.SudoPassword != next.SudoPassword)
+            return false;
+        Server = next;
+        return true;
     }
 
     /// <summary>尚未发送的单行输入。</summary>
     public string Input
     {
         get => GetProperty(() => Input) ?? "";
-        set => SetProperty(() => Input, value);
+        set
+        {
+            if (!string.IsNullOrEmpty(value)) ResetInstallRetry();
+            if (Installer != null && value != (InstallAsAdmin ? Installer.AdminCommand : Installer.Command))
+            {
+                Installer = null;
+                OnPropertyChanged(nameof(Installer));
+                OnPropertyChanged(nameof(InstallPreview));
+            }
+            SetProperty(() => Input, value);
+            if (Installer != null) OnPropertyChanged(nameof(InstallPreview));
+        }
+    }
+
+    /// <summary>仅在命令保持原样时显示来源与安装选项，用户编辑后按普通命令处理。</summary>
+    public RemoteInstaller? Installer { get; private set; }
+
+    /// <summary>仅为准备中的安装命令提供换行预览，不展示用户输入的其他内容。</summary>
+    public string InstallPreview => Installer == null ? "" : Input;
+
+    /// <summary>用户显式切换安装器权限，仅切换草稿内容，不执行命令。</summary>
+    public bool InstallAsAdmin
+    {
+        get => GetProperty(() => InstallAsAdmin);
+        set
+        {
+            if (value && Installer?.AdminCommand == null) return;
+            SetProperty(() => InstallAsAdmin, value);
+            if (Installer is { CanElevate: true } plan)
+                Input = value ? plan.AdminCommand! : plan.Command;
+        }
+    }
+
+    /// <summary>在新终端就绪后预填命令，保留显式回车确认和原有的密码输入保护。</summary>
+    /// <param name="installer">用户本次选择或确认重新准备的安装计划。</param>
+    internal void PrepareInstall(RemoteInstaller installer)
+    {
+        if (!CanEnterCommand || disposed || Input.Length != 0) return;
+        Installer = installer;
+        SetProperty(() => InstallAsAdmin, installer.UseAdmin && installer.CanElevate);
+        Input = InstallAsAdmin ? installer.AdminCommand! : installer.Command;
+        OnPropertyChanged(nameof(Installer));
+    }
+
+    /// <summary>仅在当前会话普通安装明确返回管理员权限错误后显示。</summary>
+    public bool CanRetryInstall => pendingInstall != null && adminRequired && installWritten &&
+        CanEnterCommand && Input.Length == 0 && Installer == null;
+
+    /// <summary>仅重新准备同一文件的管理员安装草稿，不自动发送。</summary>
+    public IRelayCommand RetryInstallCommand { get; }
+
+    /// <summary>再次检查最新输出和输入状态，避免覆盖新输入或向密码提示回填命令。</summary>
+    private void PrepareAdminRetry()
+    {
+        Render();
+        if (!CanRetryInstall || pendingInstall is not { CanElevate: true } plan) return;
+        ResetInstallRetry();
+        PrepareInstall(plan with { UseAdmin = true });
+    }
+
+    /// <summary>新输入、切换模式或断开会话时取消旧安装的重试资格。</summary>
+    private void ResetInstallRetry()
+    {
+        if (pendingInstall == null) return;
+        pendingInstall = null;
+        adminRequired = installWritten = false;
+        OnPropertyChanged(nameof(CanRetryInstall));
     }
 
     /// <summary>当前会话的有界纯文本回显。</summary>
@@ -90,6 +176,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     private void SetMode(TerminalInputMode next)
     {
         if (mode == next) return;
+        ResetInstallRetry();
         mode = next;
         Input = draft = "";
         cursor = history.Count;
@@ -136,7 +223,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         TerminalSession current;
         try
         {
-            current = new TerminalSession(target);
+            current = new TerminalSession(Server);
         }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
         {
@@ -268,7 +355,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         if (current == null) return false;
         try
         {
-            target.RequireVerifiedConnection();
+            Server.RequireVerifiedConnection();
             await current.WriteAsync(text);
             return session == current;
         }
@@ -293,13 +380,17 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
             Status = Translate("仅支持最多 4096 个字符的单行输入。", "Enter a single line of up to 4096 characters.");
             return;
         }
-        if (!interrupt && (ContainsCredential(line, target.Secret) || ContainsCredential(line, target.SudoPassword)))
+        if (!interrupt && (ContainsCredential(line, Server.Secret) || ContainsCredential(line, Server.SudoPassword)))
         {
             Input = "";
             Status = Translate("普通命令框不能发送密码，请等待 sudo 密码框。", "Wait for the sudo password field. Do not type passwords as commands.");
             return;
         }
+        var installing = Installer;
+        ResetInstallRetry();
         Input = "";
+        if (!interrupt && installing is { CanElevate: true } && line == installing.Command)
+            pendingInstall = installing;
         if (interrupt && !CanEnterCommand) SetMode(TerminalInputMode.Waiting);
         if (preview)
         {
@@ -314,9 +405,19 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
             buffer.Append(interrupt ? "^C\n$ " : line + "\n" + reply + "\n$ ");
             Render();
         }
-        else if (!await WriteAsync(interrupt ? "\u0003" : line + "\r")) return;
+        else if (!await WriteAsync(interrupt ? "\u0003" : line + "\r"))
+        {
+            if (ReferenceEquals(pendingInstall, installing)) ResetInstallRetry();
+            return;
+        }
+        if (installing != null && ReferenceEquals(pendingInstall, installing))
+        {
+            // 远端输出可能先于异步写入完成。两项都成立时才提供重试。
+            installWritten = true;
+            if (adminRequired) OnPropertyChanged(nameof(CanRetryInstall));
+        }
         Relocalize();
-        if (!interrupt && !string.IsNullOrWhiteSpace(line) && !line.StartsWith(' ') && !IsSensitive(line) && history.LastOrDefault() != line)
+        if (!interrupt && installing == null && !string.IsNullOrWhiteSpace(line) && !line.StartsWith(' ') && !IsSensitive(line) && history.LastOrDefault() != line)
         {
             if (history.Count == 50) history.RemoveAt(0);
             history.Add(line);
@@ -366,19 +467,25 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     /// <returns>本次是否收到了用户尚未看到的内容。</returns>
     private bool Render()
     {
-        if (buffer.ReadChanges() is not { } text) return false;
-        ApplyOutput(text);
+        if (buffer.ReadChanges(out int lines) is not { } text) return false;
+        ApplyOutput(text, lines);
         return true;
     }
 
     /// <summary>按终端最后一行选择输入方式，仅放行明确的 sudo 密码提示。</summary>
     /// <param name="text">已过滤终端控制序列的完整显示快照。</param>
-    internal void ApplyOutput(string text)
+    /// <param name="lines">本次新增的完整输出行数，不解析上次的错误。</param>
+    internal void ApplyOutput(string text, int lines = 0)
     {
         Output = text;
         if (!IsPasswordPrompt(text))
         {
             SetMode(TerminalInputMode.Command);
+            if (pendingInstall != null && !adminRequired && lines > 0 && RemoteInstaller.RequiresAdmin(text, lines))
+            {
+                adminRequired = true;
+                if (installWritten) OnPropertyChanged(nameof(CanRetryInstall));
+            }
             return;
         }
         var last = text.AsSpan(text.LastIndexOf('\n') + 1).Trim();
@@ -391,6 +498,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     /// <summary>清空当前输出与待显示内容。</summary>
     private void Clear()
     {
+        ResetInstallRetry();
         buffer.Clear();
         Output = "";
         if (SudoPrompt) SetMode(TerminalInputMode.Blocked);
@@ -412,6 +520,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     /// <summary>丢弃输入、草稿与历史，不在下一个会话中恢复。</summary>
     private void ForgetInput()
     {
+        ResetInstallRetry();
         Input = draft = "";
         history.Clear();
         cursor = 0;

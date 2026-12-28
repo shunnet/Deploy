@@ -20,6 +20,7 @@ internal static class RemoteFileChecks
         Require(files.ListAsync("/tmp", stopped).IsCanceled && files.HasEntriesAsync("/tmp", stopped).IsCanceled &&
             files.MeasureAsync(new TransferCheckpoint(), stopped).IsCanceled, "cancel before listing and recovery I/O");
         CheckListingOrder();
+        CheckInstallers();
         files.Dispose();
         var closed = files.OpenAsync(CancellationToken.None);
         Require(closed.Exception?.InnerException is ObjectDisposedException, "disposed session stays closed");
@@ -146,6 +147,46 @@ internal static class RemoteFileChecks
         try { action(); }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException) { return; }
         throw new InvalidOperationException("Expected rejection: " + scenario);
+    }
+
+    /// <summary>验证安装包白名单、文件类型和命令边界，不访问服务器或启动安装器。</summary>
+    static void CheckInstallers()
+    {
+        const string folder = "/opt/snet/上传 ' 资料";
+        RemoteEntry FileEntry(string name) => new(name, folder + "/" + name, false, false, 512,
+            DateTime.UnixEpoch.ToLocalTime(), "rw-r--r--", "1000:1000") { IsRegularFile = true };
+        foreach (var (name, action, optionalAdmin) in new[]
+        {
+            ("MVviewer_Ver2.7.0.1_Linux_x86_Build20260709.run", "chmod u+x", true),
+            ("driver.BUNDLE", "chmod u+x", true), ("setup.bin", "chmod u+x", true),
+            ("install.sh", "bash --", true), ("sdk-setup.BASH", "bash --", true),
+            ("local.deb", "sudo apt install", false), ("local.snap", "sudo snap install", false),
+            ("local.flatpak", "flatpak install --user --bundle", false),
+            ("local.flatpakref", "flatpak install --user --from", false),
+            ("user.AppImage", "install -Dm755", false)
+        })
+        {
+            var file = FileEntry(name);
+            var plan = RemoteInstaller.Prepare(folder, file);
+            Require(file.IsInstaller && !file.IsArchive && plan.Command.Contains(action) && plan.CanElevate == optionalAdmin &&
+                file.IsAdminInstaller == optionalAdmin && !plan.UseAdmin &&
+                RemoteInstaller.Prepare(folder, file, true).UseAdmin == optionalAdmin &&
+                plan.Command.Contains("512:0") && plan.Command.Contains("[ -L") && !plan.Command.Contains("--dangerous") &&
+                (!optionalAdmin || !plan.Command.Contains("sudo") && plan.AdminCommand!.Contains("sudo ")), "installer " + name);
+        }
+        var quoted = FileEntry("-' 中文 $() ; &.run");
+        Require(RemoteInstaller.Prepare(folder, quoted).Command.Contains(@"pkg='./-'\'' 中文 $() ; &.run'"), "installer quoting");
+        foreach (var item in new[] { quoted with { IsLink = true }, quoted with { IsDirectory = true },
+            quoted with { IsRegularFile = false }, quoted with { Size = 0 }, FileEntry("app.run.part"), FileEntry("app.zip"),
+            FileEntry("readme.txt"), FileEntry("weights.bin"), FileEntry("uninstall.sh"), FileEntry("backup.sh"), FileEntry(".run") })
+        {
+            Require(!item.IsInstaller, "non-installer menu");
+            Reject(() => RemoteInstaller.Prepare(folder, item), "non-installer action");
+        }
+        Reject(() => RemoteInstaller.Prepare("/tmp", quoted), "stale directory");
+        Reject(() => RemoteInstaller.Prepare(folder, FileEntry("other\nfile.run")), "control character");
+        Reject(() => RemoteInstaller.Prepare(folder, FileEntry("other\u202efile.run")), "misleading name");
+        Reject(() => RemoteInstaller.Prepare("/etc", quoted with { Path = "/etc/" + quoted.Name }), "protected installation folder");
     }
 
     /// <summary>检查场景结果，不记录凭据或具体路径。</summary>

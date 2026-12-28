@@ -74,7 +74,7 @@ public partial class TerminalPanel : UserControl
     void FocusCommandLine(object sender, RoutedEventArgs e) =>
         Dispatcher.InvokeAsync(MoveCaretToEnd, DispatcherPriority.Input);
 
-    /// <summary>将光标放到命令末尾，切换到其他页面时取消定位。</summary>
+    /// <summary>安装草稿从目录和文件名开始显示，其他输入定位到命令末尾。</summary>
     void MoveCaretToEnd()
     {
         if (InputNotice.IsVisible)
@@ -84,7 +84,8 @@ public partial class TerminalPanel : UserControl
         }
         TextBox input = SudoInput.IsVisible ? SudoInput : TerminalInput;
         if (input.IsVisible && input.IsEnabled && input.Focus())
-            input.CaretIndex = input.Text.Length;
+            input.CaretIndex = input == TerminalInput && DataContext is TerminalViewModel { Installer: not null }
+                ? 0 : input.Text.Length;
     }
 
     /// <summary>键盘和工具栏共用命令，选中文字时保留文本框原生的复制快捷键。</summary>

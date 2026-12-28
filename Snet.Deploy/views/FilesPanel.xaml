@@ -53,6 +53,14 @@
                 <Setter Property="VerticalAlignment" Value="Center"/>
                 <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             </Style>
+            <Style x:Key="DiskRow" TargetType="ListViewItem" BasedOn="{StaticResource FileRow}">
+                <Setter Property="Padding" Value="6,0"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Active}" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
             <Style x:Key="FileMenuItem" TargetType="ui:Button" BasedOn="{StaticResource ActionButton}">
                 <Setter Property="Margin" Value="0"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -231,7 +239,8 @@
                         </DataTemplate>
                     </ui:ListView.ItemTemplate>
                 </ui:ListView>
-                <snet:TextBlockEx Grid.Row="1" Margin="10,0" IsHitTestVisible="False"
+                <snet:TextBlockEx x:Name="EmptyQueueHint" Grid.Row="1" Margin="{DynamicResource FilePaneInset}" IsHitTestVisible="False"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"
                                   Text="{local:Text '添加或拖入文件、文件夹，保留完整目录结构','Add or drop files and folders to keep their structure'}">
                     <snet:TextBlockEx.Style>
                         <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource FileNote}">
@@ -289,6 +298,10 @@
                                ToolTip="{local:Text '刷新 (F5)','Refresh (F5)'}">
                         <md:PackIcon Kind="Refresh"/>
                     </ui:Button>
+                    <ui:Button x:Name="DetailToggle" Style="{StaticResource PanelTool}" Command="{Binding DiskCommand}" CommandParameter="details"
+                               ToolTip="{local:Text '显示或收起磁盘详情','Toggle disk details'}">
+                        <md:PackIcon Kind="InformationOutline"/>
+                    </ui:Button>
                     <ui:Button x:Name="SearchToggle" Style="{StaticResource PanelTool}" Margin="1,0,0,0" Click="ToggleSearch"
                                ToolTip="{local:Text '筛选当前目录 (Ctrl+F)','Filter this folder (Ctrl+F)'}">
                         <md:PackIcon x:Name="SearchIcon" Kind="Magnify" Width="20" Height="20" Margin="2,0,0,0"/>
@@ -309,13 +322,26 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="SideWidth" Width="204"/>
                 <ColumnDefinition/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Border x:Name="DirectoryBranch" BorderThickness="0,0,1,0"
                     BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                 <DockPanel>
                     <Border x:Name="ShortcutBar" DockPanel.Dock="Top" Style="{StaticResource DirectoryHeader}">
-                        <UniformGrid Rows="1">
-                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="tree" ToolTip="{local:Text '目录树','Tree'}" Margin="0,0,2,0">
+                        <UniformGrid x:Name="ShortcutButtons" Rows="1">
+                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="disks" ToolTip="{local:Text '磁盘和分区','Disks and partitions'}" Margin="0,0,2,0">
+                                <ui:Button.Style>
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource ShortcutButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShowDisks}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:Button.Style>
+                                <md:PackIcon Kind="Harddisk"/>
+                            </ui:Button>
+                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="tree" ToolTip="{local:Text '目录树','Tree'}" Margin="1,0">
                                 <ui:Button.Style>
                                     <Style TargetType="ui:Button" BasedOn="{StaticResource ShortcutButton}">
                                         <Style.Triggers>
@@ -327,7 +353,7 @@
                                 </ui:Button.Style>
                                 <md:PackIcon Kind="FileTreeOutline"/>
                             </ui:Button>
-                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="stars" ToolTip="{local:Text '常用目录','Favorites'}">
+                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="stars" ToolTip="{local:Text '常用目录','Favorites'}" Margin="2,0,1,0">
                                 <ui:Button.Style>
                                     <Style TargetType="ui:Button" BasedOn="{StaticResource ShortcutButton}">
                                         <Style.Triggers>
@@ -353,31 +379,122 @@
                             </ui:Button>
                         </UniformGrid>
                     </Border>
-                    <ui:ListView x:Name="SideList" Margin="{DynamicResource FilePaneInset}" Style="{StaticResource FilesList}" ItemsSource="{Binding Shortcuts}">
-                        <ui:ListView.ItemTemplate>
-                            <DataTemplate>
-                                <ui:Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0" Margin="0" Height="26"
-                                           ToolTip="{Binding Path}" CommandParameter="{Binding Path}"
-                                           Command="{Binding DataContext.BrowseCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
-                                           Style="{StaticResource FlatAction}">
-                                    <DockPanel Margin="{Binding Indent}">
-                                        <md:PackIcon Kind="{Binding Icon}" Margin="0,0,6,0"/>
-                                        <snet:TextBlockEx Text="{Binding Label}" TextTrimming="CharacterEllipsis">
-                                            <snet:TextBlockEx.Style>
-                                                <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource PrimaryText}">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Current}" Value="True">
-                                                            <Setter Property="FontWeight" Value="Bold"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </snet:TextBlockEx.Style>
-                                        </snet:TextBlockEx>
-                                    </DockPanel>
-                                </ui:Button>
-                            </DataTemplate>
-                        </ui:ListView.ItemTemplate>
-                    </ui:ListView>
+                    <Grid>
+                        <ui:ListView x:Name="SideList" Margin="{DynamicResource FilePaneInset}" ItemsSource="{Binding Shortcuts}">
+                            <ui:ListView.Style>
+                                <Style TargetType="ui:ListView" BasedOn="{StaticResource FilesList}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ShowDisks}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ui:ListView.Style>
+                            <ui:ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <ui:Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0" Margin="0" Height="26"
+                                               ToolTip="{Binding Path}" CommandParameter="{Binding Path}"
+                                               Command="{Binding DataContext.BrowseCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
+                                               Style="{StaticResource FlatAction}">
+                                        <DockPanel Margin="{Binding Indent}">
+                                            <md:PackIcon Kind="{Binding Icon}" Margin="0,0,6,0"/>
+                                            <snet:TextBlockEx Text="{Binding Label}" TextTrimming="CharacterEllipsis">
+                                                <snet:TextBlockEx.Style>
+                                                    <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource PrimaryText}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Current}" Value="True">
+                                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </snet:TextBlockEx.Style>
+                                            </snet:TextBlockEx>
+                                        </DockPanel>
+                                    </ui:Button>
+                                </DataTemplate>
+                            </ui:ListView.ItemTemplate>
+                        </ui:ListView>
+                        <Grid Visibility="{Binding ShowDisks,Converter={StaticResource Visible}}">
+                            <ui:ListView x:Name="DiskList" Margin="{DynamicResource FilePaneInset}" Style="{StaticResource FilesList}" VirtualizingPanel.ScrollUnit="Pixel"
+                                         ItemContainerStyle="{StaticResource DiskRow}" ItemsSource="{Binding DiskRows}">
+                                <ui:ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <ui:Button Style="{StaticResource FlatAction}" Height="25" HorizontalAlignment="Stretch"
+                                                   HorizontalContentAlignment="Stretch" ToolTip="{Binding Hint}"
+                                                   Command="{Binding DataContext.SelectDiskCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
+                                                   CommandParameter="{Binding}" PreviewMouseRightButtonUp="InspectDisk">
+                                            <DockPanel>
+                                                <md:PackIcon DockPanel.Dock="Right" Kind="AlertOutline" Margin="4,0,0,0"
+                                                             Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                             Visibility="{Binding HasWarning,Converter={StaticResource Visible}}"/>
+                                                <Border DockPanel.Dock="Right" CornerRadius="4" Margin="5,0,0,0" VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsDrive}" Value="True">
+                                                                    <Setter Property="Padding" Value="6,1"/>
+                                                                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <snet:TextBlockEx FontSize="12" Text="{Binding Caption}">
+                                                        <snet:TextBlockEx.Style>
+                                                            <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource FileNote}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Mounted}" Value="False">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsDrive}" Value="True">
+                                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </snet:TextBlockEx.Style>
+                                                    </snet:TextBlockEx>
+                                                </Border>
+                                                <md:PackIcon Kind="{Binding Icon}">
+                                                    <md:PackIcon.Style>
+                                                        <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
+                                                            <Setter Property="Margin" Value="16,0,7,0"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsDrive}" Value="True">
+                                                                    <Setter Property="Margin" Value="0,0,7,0"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Active}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </md:PackIcon.Style>
+                                                </md:PackIcon>
+                                                <snet:TextBlockEx DockPanel.Dock="Right" Margin="5,0,0,0" Text="{Binding Drive.Name}"
+                                                                  Visibility="{Binding IsDrive,Converter={StaticResource Visible}}" Style="{StaticResource FileNote}"
+                                                                  FontSize="12"/>
+                                                <snet:TextBlockEx Text="{Binding Label}" TextTrimming="CharacterEllipsis">
+                                                    <snet:TextBlockEx.Style>
+                                                        <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource PrimaryText}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsDrive}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Active}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </snet:TextBlockEx.Style>
+                                                </snet:TextBlockEx>
+                                            </DockPanel>
+                                        </ui:Button>
+                                    </DataTemplate>
+                                </ui:ListView.ItemTemplate>
+                            </ui:ListView>
+                            <snet:TextBlockEx Style="{StaticResource FileNote}" Margin="10,4" TextWrapping="Wrap" TextAlignment="Center"
+                                              Text="{Binding DiskStatus}" IsHitTestVisible="False"/>
+                        </Grid>
+                    </Grid>
                 </DockPanel>
             </Border>
             <Grid Grid.Column="1">
@@ -458,6 +575,8 @@
                 </ui:ListView>
                 <snet:TextBlockEx Grid.Row="1" Text="{Binding EmptyText}" Style="{StaticResource FileNote}" IsHitTestVisible="False" HorizontalAlignment="Center"/>
             </Grid>
+            <local:DiskDetails x:Name="DiskInspector" Grid.Column="2" Width="238" HorizontalAlignment="Right"
+                               Visibility="{Binding ShowDetail,Converter={StaticResource Visible},FallbackValue=Collapsed}"/>
         </Grid>
         <Border x:Name="FileFooter" Grid.Row="3" Style="{StaticResource PanelBar}">
             <DockPanel MinHeight="28" VerticalAlignment="Center">
@@ -495,6 +614,35 @@
                     </StackPanel>
                 </Grid>
                 <snet:TextBlockEx x:Name="Disk" DockPanel.Dock="Right" Margin="8,0,0,0" Style="{StaticResource FileNote}" Text="{Binding FreeText}"/>
+                <Grid x:Name="TargetUsage" DockPanel.Dock="Right">
+                    <StackPanel Orientation="Horizontal" DataContext="{Binding TargetDisk}" Margin="12,0,5,0"
+                                Visibility="{Binding HasUsage,Converter={StaticResource Visible},FallbackValue=Collapsed}"
+                                ToolTip="{Binding Hint}">
+                        <snet:TextBlockEx Text="{Binding Kind}" FontWeight="SemiBold" FontSize="12"/>
+                        <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{Binding Volume.Name}" MaxWidth="84" Margin="6,0,14,0"/>
+                        <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{local:Text '已用','Used'}" Margin="0,0,5,0"/>
+                        <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{Binding Percent}"/>
+                        <Grid Margin="8,0,0,0" Height="5" Width="78" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{Binding UsedWidth}"/>
+                                <ColumnDefinition Width="{Binding RestWidth}"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.ColumnSpan="2" CornerRadius="3" Background="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                            <Border CornerRadius="3">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasWarning}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
                 <Grid>
                     <DockPanel>
                         <md:PackIcon x:Name="TargetIcon" Kind="FolderCheckOutline" Margin="5,0,8,2"/>
@@ -535,6 +683,22 @@
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="FolderCheckOutline" Margin="2,0,10,0"/>
                             <snet:TextBlockEx Text="{local:Text '设为上传目录','Set upload folder'}"/>
+                        </StackPanel>
+                    </ui:Button>
+                    <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="install"
+                               Visibility="{Binding MenuEntry.IsInstaller,Converter={StaticResource Visible},FallbackValue=Collapsed}"
+                               IsEnabled="{Binding CanChangeSelected}" ToolTip="{local:Text '在命令台核对并安装','Review and install in the terminal'}">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="PackageDown" Margin="2,0,10,0"/>
+                            <snet:TextBlockEx Text="{local:Text '安装…','Install…'}"/>
+                        </StackPanel>
+                    </ui:Button>
+                    <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="install-admin"
+                               Visibility="{Binding MenuEntry.IsAdminInstaller,Converter={StaticResource Visible},FallbackValue=Collapsed}"
+                               IsEnabled="{Binding CanChangeSelected}" ToolTip="{local:Text '在命令台核对 sudo 安装命令','Review the sudo install command in Terminal'}">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="ShieldAccountOutline" Margin="2,0,10,0"/>
+                            <snet:TextBlockEx Text="{local:Text '以管理员身份安装…','Install with sudo…'}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="download" Visibility="{Binding CanDownload,Converter={StaticResource Visible}}">

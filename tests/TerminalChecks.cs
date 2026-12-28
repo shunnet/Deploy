@@ -14,6 +14,7 @@ internal static class TerminalChecks
         Reject(target with { SshVerified = true, Approved = true });
         Reject(target with { SshVerified = true, Approved = true, Pin = "test", User = "root" });
         var buffer = new TerminalBuffer();
+        await CheckInstallerRetryAsync(target);
         buffer.Append("a\u001b[3");
         buffer.Append("1m中\u001b[0m\r");
         buffer.Append("\n\u001b]0;hidden\u001b");
@@ -69,6 +70,62 @@ internal static class TerminalChecks
         await terminal.StartAsync();
         Require(!terminal.Connected && !terminal.SendCommand.CanExecute(null) && terminal.Output == "" && lost == 0, "terminal disposal");
         Console.WriteLine("OK terminal trust, bounded stream, ANSI, offline input, history and disposal");
+    }
+
+    /// <summary>模拟普通安装器的分段权限报错，确保管理员重试不自动发送且不跨终端。</summary>
+    /// <param name="target">不访问网络的演示主机。</param>
+    /// <returns>各失败与清理场景执行完成的任务。</returns>
+    private static async Task CheckInstallerRetryAsync(Target target)
+    {
+        const string error = "ERROR: You need to run the installer as superuser (root account).";
+        const string output = error + "\nuser@ubuntu:/opt/snet/XJ$ ";
+        var buffer = new TerminalBuffer();
+        buffer.Append(new string('x', 34000) + "\r\n\u001b[31m" + error[..35]);
+        Require(!RemoteInstaller.RequiresAdmin(buffer.ReadChanges(), 1), "ignore partial installer message");
+        buffer.Append(error[35..] + "\u001b[0m\r\n$ ");
+        string? text = buffer.ReadChanges(out int lines);
+        Require(lines == 1 && RemoteInstaller.RequiresAdmin(text, lines), "wrapped ANSI installer message");
+        Require(!RemoteInstaller.RequiresAdmin(output + "pwd\n$ ", 1) &&
+            !RemoteInstaller.RequiresAdmin("echo " + output, 1) &&
+            !RemoteInstaller.RequiresAdmin("Permission denied\n$ ", 1), "no retry on historical output, echo or generic errors");
+        var entry = new RemoteEntry("Viewer.run", "/opt/snet/XJ/Viewer.run", false, false, 128,
+            DateTime.UnixEpoch, "rw-r--r--", "1000:1000") { IsRegularFile = true };
+        var plan = RemoteInstaller.Prepare("/opt/snet/XJ", entry);
+        using var terminal = new TerminalViewModel(target, true, new DesktopDialogs(), () => { });
+        await terminal.StartAsync();
+        terminal.ApplyOutput(output, 1);
+        Require(!terminal.CanRetryInstall, "arbitrary shell output cannot offer sudo");
+        terminal.PrepareInstall(plan);
+        await terminal.SendCommand.ExecuteAsync(null);
+        terminal.ApplyOutput(output, 1);
+        Require(terminal.CanRetryInstall && terminal.Input == "" && terminal.Installer == null, "retry only after manual install");
+        terminal.RetryInstallCommand.Execute(null);
+        Require(terminal.InstallAsAdmin && !terminal.CanRetryInstall && terminal.Input == plan.AdminCommand &&
+            terminal.Output == output, "sudo retry is only a draft");
+        await terminal.SendCommand.ExecuteAsync(null);
+        terminal.ApplyOutput(output, 1);
+        Require(!terminal.CanRetryInstall, "admin failure cannot retry automatically");
+        foreach (string action in new[] { "edit", "clear", "reconnect", "interrupt", "prompt", "another command" })
+        {
+            terminal.PrepareInstall(plan);
+            await terminal.SendCommand.ExecuteAsync(null);
+            terminal.ApplyOutput(output, 1);
+            Require(terminal.CanRetryInstall, "retry available before " + action);
+            switch (action)
+            {
+                case "edit": terminal.Input = "do not overwrite"; break;
+                case "clear": terminal.ClearCommand.Execute(null); break;
+                case "reconnect": await terminal.ReconnectCommand.ExecuteAsync(null); break;
+                case "interrupt": await terminal.InterruptCommand.ExecuteAsync(null); break;
+                case "prompt": terminal.ApplyOutput("[sudo] password for deploy: "); break;
+                default: await terminal.SendCommand.ExecuteAsync(null); break;
+            }
+            string existing = terminal.Input;
+            terminal.RetryInstallCommand.Execute(null);
+            Require(!terminal.CanRetryInstall && terminal.Installer == null && terminal.Input == existing, "retry cancelled on " + action);
+            await terminal.ReconnectCommand.ExecuteAsync(null);
+        }
+        Console.WriteLine("OK installer admin retry, split output, explicit send and cleanup");
     }
 
     /// <summary>以模拟终端快照检查 sudo 提示、单次应答、非 sudo 拦截与历史隔离。</summary>

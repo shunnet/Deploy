@@ -33,11 +33,23 @@ internal sealed partial class MainWindowModel
                 (host, state, run, token) => RunOperationAsync(host, state, run,
                     host.State is "已部署" or "预检通过" ? host.State : "已连接", token),
                 (host, message) => Log(DeploymentLog.Server(host.Name) + message, "SFTP", host),
-                MarkDisconnected, owner?.Name);
+                MarkDisconnected, owner?.Name, PrepareInstall);
             browsers.Add(target, browser);
         }
         Files = browser;
         _ = RunGuardedAsync(Files.ShowAsync);
+    }
+
+    /// <summary>仅从当前目录切入已核验主机的命令台，不向后台或已有会话发送命令。</summary>
+    /// <param name="browser">发起右键操作的文件工作区。</param>
+    /// <param name="installer">选中文件的一次性安装草稿。</param>
+    void PrepareInstall(FileBrowserViewModel browser, RemoteInstaller installer)
+    {
+        if (closing || !FilesVisible || Files != browser || !ReferenceEquals(Current, browser.Server) || !browser.Ready)
+            return;
+        if (saving || IsBusy(browser.Server))
+            throw new InvalidOperationException(Translate("当前服务器忙，请稍后再安装。", "Server busy. Try installing again later."));
+        ShowTab(5, installer);
     }
 
     /// <summary>切换包会生成新的执行目标，保留同一连接的浏览位置、传输队列与历史。</summary>

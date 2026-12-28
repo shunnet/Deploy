@@ -75,7 +75,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
                 ObjectDisposedException.ThrowIf(disposed, this);
                 token.ThrowIfCancellationRequested();
                 if (remote != null)
-                    throw new InvalidOperationException(Translate("请重新打开文件页。", "Reopen the Files tab."));
+                    throw new InvalidOperationException(Translate("请重新打开「磁盘」页。", "Reopen the Disks tab."));
                 client = ftp;
                 home = directory;
                 remote = session;
@@ -112,7 +112,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
             var item = RemotePath.ListedPath(prefix, file.Name, file.FullName);
             entries.Add(new RemoteEntry(file.Name, item, file.IsDirectory && !file.IsSymbolicLink,
                 file.IsSymbolicLink, file.Length, file.LastWriteTimeUtc.ToLocalTime(), Permissions(file),
-                $"{file.UserId}:{file.GroupId}"));
+                $"{file.UserId}:{file.GroupId}") { IsRegularFile = file.IsRegularFile });
         }
         var free = await RemotePath.FreeBytesAsync(ftp, path, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();

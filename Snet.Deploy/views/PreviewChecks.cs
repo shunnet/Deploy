@@ -11,6 +11,84 @@ namespace Snet.Deploy;
 /// <summary>只在显式离线演示模式下执行的 WPF 交互回归。</summary>
 internal static class PreviewChecks
 {
+    /// <summary>用真实页签检查磁盘分组、右键详情、未挂载保护及跨分区导航。演示不得碰触 SSH。</summary>
+    /// <param name="window">离线窗口。</param>
+    /// <param name="view">磁盘工作区。</param>
+    /// <param name="files">当前服务器的浏览模型。</param>
+    /// <param name="small">是否正在检查最小窗口。</param>
+    /// <returns>恢复原目录、上传目标和侧栏后的任务。</returns>
+    static async Task CheckDiskNavigationAsync(MainWindow window, FilesPanel view, FileBrowserViewModel files, bool small)
+    {
+        await files.BrowseAsync("disks");
+        var original = files.CurrentPath;
+        var selection = files.TargetPath;
+        var first = files.Queue[0];
+        var data = files.DiskRows.Single(row => row.Mounted && row.Label == "/data");
+        var archive = files.DiskRows.Single(row => row.Mounted && row.Label == "/archive");
+        var spare = files.DiskRows.Single(row => row.Mountable);
+        view.UpdateLayout();
+        if (data.Drive != archive.Drive || data.Kind != "HDD" || files.DiskRows.Count(row => row.IsDrive) != 3 ||
+            !view.DiskList.IsVisible || view.SideList.IsVisible || DiskNode.Resolve(files.DiskRows, "/data2")?.Label != "/" ||
+            DiskNode.Resolve(files.DiskRows, "/data/logs") != data || !view.ShortcutBar.IsVisible)
+            throw new InvalidOperationException("Disk inventory, grouping or mount path selection");
+        view.DiskList.ScrollIntoView(data);
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        var button = Descendants(view.DiskList).OfType<Ui.Button>().Single(control => control.CommandParameter == data);
+        button.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right)
+            { RoutedEvent = UIElement.PreviewMouseRightButtonUpEvent });
+        view.UpdateLayout();
+        if (files.Detail != data || !view.DiskInspector.IsVisible || files.TargetPath != selection ||
+            files.CurrentPath != original || files.Queue[0] != first || view.DiskInspector.ActualHeight < 135)
+            throw new InvalidOperationException($"Disk inspection changed the upload destination or clipped details: {view.DiskInspector.RenderSize}");
+        await files.SelectDiskCommand.ExecuteAsync(data);
+        view.UpdateLayout();
+        if (files.TargetPath != "/data" || files.Detail != data || !data.Active || files.FreeText.Length == 0)
+            throw new InvalidOperationException("Mounted volume did not update the file destination");
+        await Task.Delay(150);
+        if (!small && view.DiskInspector.DetailsScroll.ScrollableHeight > 1)
+            throw new InvalidOperationException($"Disk details need {view.DiskInspector.DetailsScroll.ScrollableHeight} more pixels");
+        Capture(window, small ? "disk-detail-small.png" : "disk-detail.png");
+        await files.SelectDiskCommand.ExecuteAsync(spare);
+        view.UpdateLayout();
+        if (files.TargetPath != "/data" || !view.DiskInspector.Mount.IsVisible || files.WritableMount ||
+            files.Detail != spare || spare.HasUsage)
+            throw new InvalidOperationException("Unmounted volume changed the target or selected writes");
+        var inspector = view.DiskInspector;
+        var bar = inspector.MountBar;
+        var origin = bar.TranslatePoint(new Point(), inspector);
+        var buttonCenter = inspector.Mount.TranslatePoint(new Point(0, inspector.Mount.ActualHeight / 2), bar);
+        if (bar.BorderThickness != new Thickness(0, 1, 0, 0) || Math.Abs(origin.X - 1) > 1 ||
+            Math.Abs(origin.X + bar.ActualWidth - inspector.ActualWidth) > 1 ||
+            Math.Abs(origin.Y + bar.ActualHeight - inspector.ActualHeight) > 1 ||
+            Math.Abs(buttonCenter.Y - (bar.ActualHeight + 1) / 2) > 1)
+            throw new InvalidOperationException($"Mount bar alignment {origin}, {bar.RenderSize}, button {buttonCenter}");
+        if (!small)
+        {
+            view.DiskInspector.DetailsScroll.ScrollToBottom();
+            await Task.Delay(150);
+            Capture(window, "disk-unmounted.png");
+        }
+        await files.DiskCommand.ExecuteAsync("mount");
+        if (files.Message.Length == 0 || files.TargetPath != "/data")
+            throw new InvalidOperationException("Offline preview attempted a mount");
+        files.WritableMount = true;
+        await files.DiskCommand.ExecuteAsync("refresh");
+        if (!files.WritableMount || !spare.SameDevice(files.Detail) || files.TargetPath != "/data")
+            throw new InvalidOperationException("A read-only disk refresh lost the user's pending choice");
+        archive = files.DiskRows.Single(row => row.Mounted && row.Label == "/archive");
+        await files.SelectDiskCommand.ExecuteAsync(archive);
+        if (files.WritableMount || files.Detail != archive || files.Queue[0] != first || files.TargetPath != "/archive")
+            throw new InvalidOperationException("Cross-device navigation retained mount permission or lost transfer");
+        await files.DiskCommand.ExecuteAsync("details");
+        await files.BrowseAsync(original);
+        files.Selected = files.Entries.Single(item => item.Path == selection);
+        view.DiskList.ScrollIntoView(files.DiskRows[0]);
+        view.RemoteList.ScrollIntoView(files.Selected);
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        if (files.ShowDetail || files.TargetPath != selection)
+            throw new InvalidOperationException("Disk workspace failed to restore original selection");
+    }
+
     /// <summary>遍历已加载的模板以验证真正的输入控件。</summary>
     /// <param name="root">枚举起点。</param>
     /// <returns>模板内按深度优先顺序排列的子元素。</returns>
@@ -328,9 +406,9 @@ internal static class PreviewChecks
                 CheckHeaderEdges(group, 9);
             var bar = workbench.NavigationBar;
             var tabs = Descendants(bar).OfType<Ui.Button>().ToArray();
-            // 页签编号保持兼容，视觉顺序为版本记录、命令台、文件、设置。
+            // 磁盘页沿用文件管理入口的编号和绑定。
             if (!tabs.TakeLast(4).Select(tab => tab.CommandParameter as string).SequenceEqual(["4", "5", "6", "3"]))
-                throw new InvalidOperationException("Expected Versions, Terminal, Files, Settings at the end of navigation");
+                throw new InvalidOperationException("Expected Versions, Terminal, Disks, Settings at the end of navigation");
         }
         if (workbench.DataContext is MainWindowModel { HasServers: true } model &&
             (!details.IsVisible || details.Style != workbench.FindResource("WorkspaceGroup") ||
@@ -1014,7 +1092,7 @@ internal static class PreviewChecks
                     throw new InvalidOperationException($"Shortcut {button}, left {left}, header {shortcuts}");
                 left = button.Right;
             }
-            if (buttons.Length != 3 || Math.Abs(shortcuts.Right - left - 3) > 1)
+            if (buttons.Length != 4 || Math.Abs(shortcuts.Right - left - 3) > 1)
                 throw new InvalidOperationException("Directory shortcut alignment");
             if (view.DirectoryColumns.IsVisible)
             {
@@ -1085,7 +1163,7 @@ internal static class PreviewChecks
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
         var view = Descendants(window).OfType<FilesPanel>().Single();
         if (!view.IsVisible || model.Files is not { } files || !files.Ready || !files.CanUpload ||
-            files.Entries.Length != 7 || view.AddFolders.Command != files.QueueCommand ||
+            files.Entries.Length != 8 || view.AddFolders.Command != files.QueueCommand ||
             !view.AddFolders.IsVisible || view.Upload.Command != files.UploadCommand || !view.DropArea.AllowDrop ||
             view.RemoteList.ActualHeight < 24 || view.LocalList.ActualHeight < 24)
             throw new InvalidOperationException($"File tab loading or layout {view.RenderSize}, {view.RemoteList.RenderSize}, {view.LocalList.RenderSize}");
@@ -1097,6 +1175,7 @@ internal static class PreviewChecks
             throw new InvalidOperationException("File target selection");
         var navigation = Descendants(window).OfType<Workbench>().Single().NavigationBar;
         CheckFilePanelEdges(view, navigation);
+        await CheckDiskNavigationAsync(window, view, files, small);
         Capture(window, small ? "files-small.png" : "files.png");
         CheckFileRowAlignment(view.LocalList);
         CheckFileRowAlignment(view.RemoteList);
@@ -1112,13 +1191,14 @@ internal static class PreviewChecks
                 throw new InvalidOperationException("File row menu");
             Capture(popup, "files-menu.png");
             var extract = Descendants(popup).OfType<Ui.Button>().Single(button => Equals(button.CommandParameter, "extract"));
-            if (extract.IsVisible)
-                throw new InvalidOperationException("Extraction must be hidden for folders");
+            var install = Descendants(popup).OfType<Ui.Button>().Single(button => Equals(button.CommandParameter, "install"));
+            if (extract.IsVisible || install.IsVisible)
+                throw new InvalidOperationException("Extraction and installation must be hidden for folders");
             view.EntryMenu.IsOpen = false;
             var archive = files.Entries.Single(entry => entry.IsArchive);
             view.ShowMenu(view.RemoteList, archive);
             await Task.Delay(130);
-            if (!extract.IsVisible || !extract.IsEnabled || extract.Command != files.MenuCommand)
+            if (!extract.IsVisible || !extract.IsEnabled || extract.Command != files.MenuCommand || install.IsVisible)
                 throw new InvalidOperationException("Missing extraction command");
             Capture(popup, "files-extract-menu.png");
             view.EntryMenu.IsOpen = false;
@@ -1178,7 +1258,8 @@ internal static class PreviewChecks
             }
             files.QueueCommand.Execute("verify");
             model.SelectedRow = model.Rows[1];
-            if (model.Files is not { } other || other == files || other.Verify || files.Ready)
+            if (model.Files is not { } other || other == files || other.Verify || files.Ready ||
+                files.DiskRows.Length != 0 || files.ShowDetail || other.DiskRows.Length == 0)
                 throw new InvalidOperationException("Stale server file context");
             var initial = other.CurrentPath;
             await other.BrowseAsync("back");
@@ -1215,7 +1296,7 @@ internal static class PreviewChecks
         if (view.ShortcutBar.IsVisible)
         {
             var groups = Descendants(view.ShortcutBar).OfType<Ui.Button>().ToArray();
-            foreach (var group in new[] { "stars", "recent", "tree" })
+            foreach (var group in new[] { "stars", "recent", "tree", "disks" })
             {
                 var button = groups.Single(item => Equals(item.CommandParameter, group));
                 if (button.Command != files.BrowseCommand || !button.IsEnabled)
@@ -1224,6 +1305,8 @@ internal static class PreviewChecks
                 view.UpdateLayout();
                 if (files.Group != group || files.CurrentPath != "/opt/snet/monitor")
                     throw new InvalidOperationException("Switching shortcuts changed the directory: " + group);
+                if (group == "tree")
+                    CheckFileRowAlignment(view.SideList);
             }
         }
         await files.BrowseAsync("star");
@@ -1253,6 +1336,11 @@ internal static class PreviewChecks
             view.UpdateLayout();
             if (view.LocalList.HasItems || files.CanUpload || view.Upload.IsEnabled)
                 throw new InvalidOperationException("Empty transfer queue still has items or permits upload");
+            var hint = view.EmptyQueueHint;
+            var center = hint.TranslatePoint(new Point(hint.ActualWidth / 2, hint.ActualHeight / 2), view.LocalList);
+            if (!hint.IsVisible || hint.IsHitTestVisible || hint.TextAlignment != TextAlignment.Center ||
+                Math.Abs(center.X - view.LocalList.ActualWidth / 2) > 1 || Math.Abs(center.Y - view.LocalList.ActualHeight / 2) > 1)
+                throw new InvalidOperationException($"Empty queue hint center {center}, list size {view.LocalList.RenderSize}");
             CheckFilePanelEdges(view, navigation);
             Capture(window, small ? "files-empty-small.png" : "files-empty.png");
         }
@@ -1264,6 +1352,73 @@ internal static class PreviewChecks
             view.LocalList.SelectedItem = selection;
             view.UpdateLayout();
         }
+        if (view.EmptyQueueHint.IsVisible)
+            throw new InvalidOperationException("Queue hint remained visible after restoring queued files");
+        await CheckInstallAsync(window, model, view, files, small);
+    }
+
+    /// <summary>演示模式下核对安装菜单、命令草稿、权限切换和重连清理，不执行安装器。</summary>
+    /// <param name="window">预览窗口。</param>
+    /// <param name="model">离线工作台。</param>
+    /// <param name="view">已打开的文件页。</param>
+    /// <param name="files">本次读取的文件列表。</param>
+    /// <param name="small">是否为最小窗口。</param>
+    /// <returns>菜单与命令台检查完成任务。</returns>
+    static async Task CheckInstallAsync(MainWindow window, MainWindowModel model, FilesPanel view, FileBrowserViewModel files, bool small)
+    {
+        var entry = files.Entries.Single(item => item.IsInstaller);
+        files.MenuEntry = entry with { };
+        await files.MenuCommand.ExecuteAsync("install");
+        if (model.Files != files || model.Terminal != null)
+            throw new InvalidOperationException("Stale installer item opened a shell");
+        view.ShowMenu(view.RemoteList, entry);
+        await Task.Delay(120);
+        var popup = (FrameworkElement)view.EntryMenu.Child;
+        var install = Descendants(popup).OfType<Ui.Button>().Single(button => Equals(button.CommandParameter, "install"));
+        var admin = Descendants(popup).OfType<Ui.Button>().Single(button => Equals(button.CommandParameter, "install-admin"));
+        if (!install.IsVisible || !install.IsEnabled || install.Command != files.MenuCommand ||
+            !admin.IsVisible || !admin.IsEnabled || admin.Command != files.MenuCommand)
+            throw new InvalidOperationException("Installer action unavailable");
+        if (!small) Capture(popup, "files-install-menu.png");
+        view.EntryMenu.IsOpen = false;
+        await files.MenuCommand.ExecuteAsync(small ? "install-admin" : "install");
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        window.UpdateLayout();
+        var panel = Descendants(window).OfType<Workbench>().Single().TerminalPane;
+        if (model.Terminal is not { Installer: { } plan } shell || model.Files != null || !panel.InstallBar.IsVisible ||
+            !panel.InstallAdmin.IsVisible || shell.Input != (small ? plan.AdminCommand : plan.Command) || !shell.Input.Contains(entry.Name) ||
+            panel.TerminalInput.Text != shell.Input || shell.Output.Contains(entry.Name) || shell.InstallAsAdmin != small ||
+            panel.InstallAdmin.IsChecked != small || shell.InstallPreview != shell.Input || panel.TerminalInput.HorizontalOffset > 1)
+            throw new InvalidOperationException($"Install draft: tab {model.Tab}, source {ReferenceEquals(files.MenuEntry, entry)}, " +
+                $"bar {panel.InstallBar.IsVisible}, toggle {panel.InstallAdmin.IsVisible}, input {model.Terminal?.Input.Length}, " +
+                $"command {model.Terminal?.Installer?.Command.Length}, text {panel.TerminalInput.Text.Length}, message {files.Message}");
+        Capture(window, small ? "files-install-small.png" : "files-install.png");
+        panel.InstallAdmin.IsChecked = false;
+        await shell.SendCommand.ExecuteAsync(null);
+        shell.ApplyOutput("ERROR: You need to run the installer as superuser (root account).\nuser@ubuntu:$ ", 1);
+        window.UpdateLayout();
+        if (!panel.RetryInstallBar.IsVisible || panel.InstallBar.IsVisible || !panel.RetryInstallButton.IsEnabled ||
+            panel.RetryInstallButton.Command != shell.RetryInstallCommand || shell.Input.Length != 0)
+            throw new InvalidOperationException("Expected a manual sudo retry, without sending or prefilling a command");
+        if (!small) Capture(window, "files-install-retry.png");
+        panel.RetryInstallButton.Command.Execute(null);
+        window.UpdateLayout();
+        if (!shell.InstallAsAdmin || !panel.InstallBar.IsVisible || panel.RetryInstallBar.IsVisible ||
+            shell.Input != plan.AdminCommand || shell.Output.Contains(entry.Name))
+            throw new InvalidOperationException("Retry should stage the original file with sudo exactly once");
+        panel.InstallAdmin.IsChecked = false;
+        panel.InstallAdmin.IsChecked = true;
+        if (!shell.InstallAsAdmin || shell.Input != plan.AdminCommand || shell.Output.Contains(entry.Name))
+            throw new InvalidOperationException("Installer privilege toggle must only change the draft");
+        shell.Input = "pwd";
+        if (shell.Installer != null || shell.Input != "pwd" || shell.InstallPreview != "")
+            throw new InvalidOperationException("Manual editing retained the installer action");
+        shell.Input = "";
+        shell.PrepareInstall(plan);
+        await shell.ReconnectCommand.ExecuteAsync(null);
+        window.UpdateLayout();
+        if (shell.Installer != null || shell.Input != "" || panel.InstallBar.IsVisible || shell.Output.Contains(entry.Name))
+            throw new InvalidOperationException("Reconnect restored an install command");
     }
 
     /// <summary>以页签和服务器详情内容边界为基准，检查设置与命令台的实际分隔线。</summary>
@@ -1436,6 +1591,31 @@ internal static class PreviewChecks
         if (!view.TerminalPane.TerminalOutput.Text.Contains("/home/deploy") || shell.Input.Length > 0)
             throw new InvalidOperationException("Terminal preview output");
         Capture(window, small ? "terminal-small.png" : "terminal.png");
+        var output = shell.Output;
+        shell.Input = "echo pending";
+        model.ActivatePackageCommand.Execute(model.PackageRows[1]);
+        window.UpdateLayout();
+        if (!model.PackageRows[1].IsActive || model.Terminal != shell || !shell.Connected || !ReferenceEquals(model.Current, shell.Server) ||
+            shell.Output != output || view.TerminalPane.TerminalInput.Text != "echo pending")
+            throw new InvalidOperationException("Switching packages restarted the terminal or lost the draft");
+        shell.PreviousCommand.Execute(null);
+        if (shell.Input != "echo Snet.Deploy")
+            throw new InvalidOperationException("Switching packages cleared shell history");
+        shell.NextCommand.Execute(null);
+        var list = Descendants(window).OfType<Ui.ListView>().First(item => item.ItemsSource == model.PackageRows);
+        list.SelectedIndex = 0;
+        window.UpdateLayout();
+        if (!model.PackageRows[0].IsActive || model.Terminal != shell || shell.Input != "echo pending" || shell.Output != output)
+            throw new InvalidOperationException("Keyboard package selection discarded terminal state");
+        var server = shell.Server;
+        if (!ReferenceEquals(model.Current, server) || shell.TryRebind(server with { SessionId = Guid.NewGuid() }) ||
+            shell.TryRebind(server with { Host = "other.invalid" }) || shell.TryRebind(server with { Port = 2222 }) ||
+            shell.TryRebind(server with { User = "other" }) || shell.TryRebind(server with { Pin = "changed" }) ||
+            shell.TryRebind(server with { Key = "changed" }) || shell.TryRebind(server with { Secret = "changed" }) ||
+            shell.TryRebind(server with { SudoPassword = "changed" }) || shell.TryRebind(server with { SshVerified = false }) ||
+            shell.TryRebind(server with { Approved = !server.Approved }) || !ReferenceEquals(server, shell.Server))
+            throw new InvalidOperationException("Terminal accepted a different server identity or changed credentials");
+        shell.Input = "";
         await CheckSudoInputAsync(window, view.TerminalPane, shell, small);
         shell.Input = "unsent";
         model.TabCommand.Execute("5");
@@ -1446,6 +1626,10 @@ internal static class PreviewChecks
             shell.ApplyOutput("[sudo] password for deploy: ");
             window.UpdateLayout();
             view.TerminalPane.SudoInput.Password = "discard-on-switch";
+            model.ActivatePackageCommand.Execute(model.PackageRows[1]);
+            if (model.Terminal != shell || !shell.SudoPrompt || !ReferenceEquals(model.Current, shell.Server))
+                throw new InvalidOperationException("Package selection restarted a waiting terminal");
+            model.ActivatePackageCommand.Execute(model.PackageRows[0]);
             model.SelectedRow = model.Rows[1];
             window.UpdateLayout();
             if (model.Terminal == shell || model.Terminal?.Input != "" || view.TerminalPane.TerminalInput.Text != "" ||
@@ -1562,7 +1746,7 @@ internal static class PreviewChecks
                 {
                     "0" => model.InfoVisible,
                     "3" => model.NetworkVisible && model.Network?.Snapshot.SshAddress == model.Current.Host,
-                    "6" => model.FilesVisible && model.Files?.Entries.Length > 0,
+                    "6" => model.FilesVisible && model.Files?.Entries.Length > 0 && model.Files.DiskRows.Length > 0,
                     "5" => model.TerminalVisible && model.Terminal?.Connected == true,
                     "2" => model.ReportVisible && model.StatusReport.Contains(model.Current.Unit),
                     _ => model.VersionsVisible && model.VersionText.Contains("1.4.2") && model.VersionText.Contains("1.4.1")

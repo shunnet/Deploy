@@ -14,4 +14,13 @@ internal sealed record RemoteEntry(string Name, string Path, bool IsDirectory, b
 {
     /// <summary>目录或符号链接即使带压缩后缀，也不显示解压菜单。</summary>
     public bool IsArchive => !IsDirectory && !IsLink && RemoteArchive.FolderName(Name) != null;
+
+    /// <summary>服务器返回普通文件标志，排除设备、管道和套接字。</summary>
+    public bool IsRegularFile { get; init; }
+
+    /// <summary>只为已识别的 Ubuntu 安装包提供安装入口。</summary>
+    public bool IsInstaller => RemoteInstaller.Supports(this);
+
+    /// <summary>只为可选择运行身份的安装器显示独立管理员入口。</summary>
+    public bool IsAdminInstaller => RemoteInstaller.SupportsElevation(this);
 }

@@ -3,13 +3,17 @@ namespace Snet.Deploy;
 /// <summary>目录中的右键操作和快捷键共用同一条选择与确认路径。</summary>
 internal sealed partial class FileBrowserViewModel
 {
+    RemoteEntry? menuEntry;
+
     /// <summary>右键或省略号指向的条目，独立于上传位置。</summary>
     public RemoteEntry? MenuEntry
     {
-        get => GetProperty(() => MenuEntry);
+        get => menuEntry;
         set
         {
-            SetProperty(() => MenuEntry, value);
+            // 刷新后名称和属性可完全相同，安装确认必须指向本次列表的对象。
+            menuEntry = value;
+            OnPropertyChanged(nameof(MenuEntry));
             OnPropertyChanged(nameof(CanEnter));
             OnPropertyChanged(nameof(HasMenuEntry));
             OnPropertyChanged(nameof(MenuBackground));
@@ -59,6 +63,13 @@ internal sealed partial class FileBrowserViewModel
             }
             if (!Ready || !MatchesServer)
                 return;
+            if (action is "install" or "install-admin")
+            {
+                if (entry is { IsInstaller: true } && CanChangeSelected && ReferenceEquals(entry, MenuEntry) &&
+                    (action == "install" || entry.IsAdminInstaller) && Entries.Any(item => ReferenceEquals(item, entry)))
+                    prepareInstall?.Invoke(this, RemoteInstaller.Prepare(CurrentPath, entry, action == "install-admin"));
+                return;
+            }
             if (preview)
             {
                 Message = Translate("离线演示，仅可浏览目录。", "Offline preview. Browsing only.");
@@ -185,14 +196,16 @@ internal sealed partial class FileBrowserViewModel
     {
         string[] names = path switch
         {
-            "/" => ["home", "opt", "var"],
+            "/" => ["home", "opt", "var", "data", "archive"],
+            "/data" => ["captures", "models", "packages", "config.json", "README.txt", "camera-tools.zip", "install.sh"],
+            "/archive" => ["logs", "backups", "2026-12.tar.gz"],
             "/home" => ["deploy"],
             "/home/deploy" => ["assets", "downloads", ".config", "notes.txt"],
             "/opt" => ["snet"],
             "/opt/snet" => ["gateway", "monitor"],
             "/opt/snet/gateway" => ["config", "Gateway.dll"],
             "/opt/snet/monitor/config" => ["model.json"],
-            "/opt/snet/monitor" => ["config", "models", "logs", "backups", "Monitor.dll", "appsettings.json", "backup.tar.gz", ".cache"],
+            "/opt/snet/monitor" => ["config", "models", "logs", "backups", "Monitor.dll", "appsettings.json", "backup.tar.gz", "Viewer_Linux_x86.run", ".cache"],
             "/opt/snet/monitor/models" => ["labels.txt", "detector.onnx"],
             "/var" => ["log"],
             _ => []
@@ -202,7 +215,8 @@ internal sealed partial class FileBrowserViewModel
             var directory = !name.TrimStart('.').Contains('.');
             return new RemoteEntry(name, RemotePath.Child(path, name), directory, false,
                 directory ? 0 : 4230 + index * 915, DateTime.Today.AddHours(9).AddMinutes(24 - 8 * index),
-                directory ? "rwxr-xr-x" : "rw-r--r--", "1000:1000");
-        }).ToArray(), 128L << 30);
+                directory ? "rwxr-xr-x" : "rw-r--r--", "1000:1000") { IsRegularFile = !directory };
+        }).ToArray(), DiskDemo.Create().SelectMany(drive => drive.Volumes)
+            .FirstOrDefault(volume => path == volume.MountPoint || path.StartsWith(volume.MountPoint + "/", StringComparison.Ordinal))?.Available ?? 128L << 30);
     }
 }

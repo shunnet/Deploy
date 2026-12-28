@@ -13,6 +13,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     readonly Func<Target, string, Func<CancellationToken, Task<string>>, CancellationToken, Task<bool>> operate;
     readonly Action<Target, string> log;
     readonly Action<Target> disconnected;
+    readonly Action<FileBrowserViewModel, RemoteInstaller>? prepareInstall;
     readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     readonly string historyFile;
     readonly string? transferOwner;
@@ -30,7 +31,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     RemoteFiles? idleBrowser;
     string? home;
     Guid viewedPackage;
-    string group = "tree";
+    string group = "disks";
     bool visible;
     bool changing;
     bool historyWritable;
@@ -43,9 +44,11 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <param name="log">运行日志。</param>
     /// <param name="disconnected">连接失效回调。</param>
     /// <param name="transferOwner">同一账号已有文件工作区时，提示在哪一行恢复原任务。</param>
+    /// <param name="prepareInstall">将用户选中的安装文件交给同一服务器的命令台核对。</param>
     public FileBrowserViewModel(Target target, bool preview, IDesktopDialogs desktop,
         Func<Target, string, Func<CancellationToken, Task<string>>, CancellationToken, Task<bool>> operate,
-        Action<Target, string> log, Action<Target> disconnected, string? transferOwner = null)
+        Action<Target, string> log, Action<Target> disconnected, string? transferOwner = null,
+        Action<FileBrowserViewModel, RemoteInstaller>? prepareInstall = null)
     {
         this.target = target;
         this.preview = preview;
@@ -53,10 +56,13 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         this.operate = operate;
         this.log = log;
         this.disconnected = disconnected;
+        this.prepareInstall = prepareInstall;
         this.transferOwner = transferOwner;
         historyFile = DirectoryHistory.StorePath(target);
         journal = new TransferJournal(target);
         BrowseCommand = new AsyncRelayCommand<string>(BrowseAsync, _ => !changing, AsyncRelayCommandOptions.AllowConcurrentExecutions);
+        SelectDiskCommand = new AsyncRelayCommand<DiskNode>(SelectDiskAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
+        DiskCommand = new AsyncRelayCommand<string>(DiskActionAsync);
         ActionCommand = new AsyncRelayCommand<string>(action => ActAsync(action, Selected));
         MenuCommand = new AsyncRelayCommand<string>(action => ActAsync(action, MenuEntry));
         QueueCommand = new RelayCommand<string>(ManageQueue);
@@ -141,6 +147,8 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             SetProperty(() => Selected, value);
             OnPropertyChanged(nameof(Destination));
             OnPropertyChanged(nameof(TargetPath));
+            OnPropertyChanged(nameof(FreeText));
+            OnPropertyChanged(nameof(TargetDisk));
         }
     }
 
@@ -165,8 +173,18 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <summary>当前选择能否重命名或删除。</summary>
     public bool CanChangeSelected => Ready && MenuEntry is { IsLink: false } entry && RemotePath.CanModify(entry.Path);
 
-    /// <summary>当前路径所在分区的可用容量。</summary>
-    public string FreeText => listing?.FreeBytes is { } bytes ? Translate("可用 ", "Free ") + SizeText(bytes) : "";
+    /// <summary>始终按页脚的目标目录显示容量。传输时即使浏览其它磁盘也不会显示错盘。</summary>
+    public string FreeText
+    {
+        get
+        {
+            var path = TargetPath;
+            var mount = TargetDisk;
+            var reported = path == CurrentPath ? listing?.FreeBytes : null;
+            var bytes = listingNewer ? reported ?? mount?.Volume?.Available : mount?.Volume?.Available ?? reported;
+            return bytes.HasValue ? Translate("可用 ", "Free ") + SizeText(bytes.Value) : "";
+        }
+    }
 
     /// <summary>加载和空目录状态。</summary>
     public string EmptyText => read != null || filter != null ? Translate("正在读取目录…", "Loading directory…") :
@@ -185,6 +203,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     public async Task ShowAsync()
     {
         visible = true;
+        RefreshDisks();
         var currentVisit = ++navigationVersion;
         if (!preview)
         {
@@ -226,6 +245,12 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     public void Hide()
     {
         visible = false;
+        UiCancellation.Request(diskRead);
+        diskRead = null;
+        Detail = null;
+        DiskRows = [];
+        activeDisk = null;
+        OnPropertyChanged(nameof(DiskRows));
         UiCancellation.Request(read);
         filter?.Cancel();
         read = null;
@@ -253,10 +278,13 @@ internal sealed partial class FileBrowserViewModel : BindNotify
                 if (read == null && index >= 0 && index < visitedDirectories.Count)
                     await ReadAsync(visitedDirectories[index], visitIndex: index);
                 return;
-            case "tree" or "stars" or "recent":
+            case "disks" or "tree" or "stars" or "recent":
                 group = action;
                 RefreshShortcuts();
                 return;
+            case "refresh":
+                RefreshDisks();
+                break;
             case "star":
                 if (listing != null)
                     ToggleStar(CurrentPath);
@@ -398,6 +426,8 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             if (locating || listing?.Path != result.Path)
                 SetProperty(() => Query, "");
             listing = result;
+            listingNewer = true;
+            SyncDiskSelection();
             Address = result.Path;
             if (history.Recent.FirstOrDefault() != result.Path)
             {
@@ -419,6 +449,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             if (listing != null && listing.Path == path)
             {
                 listing = null;
+                SyncDiskSelection();
                 await FilterAsync();
                 OnPropertyChanged(nameof(CurrentPath));
                 OnPropertyChanged(nameof(FreeText));
@@ -509,7 +540,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             foreach (var child in Entries.TakeWhile(entry => entry.IsDirectory).Where(entry => !entry.IsLink).Take(50))
                 rows.Add(new(child.Path, child.Name, PackIconKind.FolderOutline, new(Math.Min(5, depth + 1) * 10, 0, 0, 0), false));
         }
-        else
+        else if (group != "disks")
         {
             foreach (var path in group == "stars" ? history.Stars : history.Recent)
                 rows.Add(new(path, path, group == "stars" ? PackIconKind.StarOutline : PackIconKind.History, new(), path == CurrentPath));
@@ -517,6 +548,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         Shortcuts = rows.ToArray();
         OnPropertyChanged(nameof(Shortcuts));
         OnPropertyChanged(nameof(Group));
+        OnPropertyChanged(nameof(ShowDisks));
         OnPropertyChanged(nameof(Starred));
     }
 
@@ -572,6 +604,8 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     public void Relocalize()
     {
         RefreshShortcuts();
+        foreach (var item in DiskRows)
+            item.RefreshLanguage();
         foreach (var row in Queue)
             row.Refresh();
         OnPropertyChanged(string.Empty);
@@ -591,6 +625,6 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             value /= 1024;
             power++;
         }
-        return $"{value:0.#} {units[power]}";
+        return $"{value.ToString(power >= 4 ? "0.##" : "0.#")} {units[power]}";
     }
 }

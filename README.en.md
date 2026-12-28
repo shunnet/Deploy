@@ -54,9 +54,9 @@ Snet.Deploy separates **what to run** from **where to run it**. Define the monit
 
 ![Windows WPF light theme with simulated data](images/wpf-en.png)
 
-[🌙 Windows WpfMUI desktop](images/wpf.png) · [⚙️ Startup settings](images/wpf-editor-en.png) · [📁 Files](images/wpf-files-en.png)
+[🌙 Windows WpfMUI desktop](images/wpf.png) · [⚙️ Startup settings](images/wpf-editor-en.png) · [💽 Disks](images/wpf-files-en.png)
 
-> Screenshots show the current source in offline preview. Network settings, Terminal and Files are not included in v0.6.1.
+> Screenshots show the current source in offline preview. Network settings, Terminal and Disks are not included in v0.6.1.
 
 ## 📦 Installation and requirements
 
@@ -121,7 +121,7 @@ The version field overrides the application version in the entry .deps.json. A m
 
 The list renders 20 targets per page. Status changes update individual rows, log messages are batched and large transfers report progress and average speed.
 
-[Server details](images/wpf-snapshot-en.png), Resources, Preflight, [Versions](images/wpf-history-en.png), Terminal, Files and Settings require a verified SSH connection. Versions loads the current and previous releases automatically on connection, tab entry or a change of server or package. A successful test collects one in-memory hardware and resource snapshot. System and resource readings appear below SSH. Use Refresh to the left of Edit in the header to update them. The plug on Preflight continues with checks after authentication. When [disconnected](images/wpf-disconnected-en.png), use the plug button to test SSH. A saved fingerprint alone does not start monitoring. After a successful test, preflight or deployment in this session, the active view authenticates a dedicated SSH connection, samples approximately every two seconds and retains 90 points. Charts scale to the available sample history and panel size. CPU, RAM, root disk, GPU and VRAM are displayed. Charts are shown for each NVIDIA device. GPU data requires `nvidia-smi`. If a query times out, known GPUs remain visible with gaps until readings resume. Pause to keep the last frame on screen and resume when ready. Switching servers or tabs cancels the previous sampler.
+[Server details](images/wpf-snapshot-en.png), Resources, Preflight, [Versions](images/wpf-history-en.png), Terminal, Disks and Settings require a verified SSH connection. Versions loads the current and previous releases automatically on connection, tab entry or a change of server or package. A successful test collects one in-memory hardware and resource snapshot. System and resource readings appear below SSH. Use Refresh to the left of Edit in the header to update them. The plug on Preflight continues with checks after authentication. When [disconnected](images/wpf-disconnected-en.png), use the plug button to test SSH. A saved fingerprint alone does not start monitoring. After a successful test, preflight or deployment in this session, the active view authenticates a dedicated SSH connection, samples approximately every two seconds and retains 90 points. Charts scale to the available sample history and panel size. CPU, RAM, root disk, GPU and VRAM are displayed. Charts are shown for each NVIDIA device. GPU data requires `nvidia-smi`. If a query times out, known GPUs remain visible with gaps until readings resume. Pause to keep the last frame on screen and resume when ready. Switching servers or tabs cancels the previous sampler.
 
 Filter the activity log by server or pause updates while reading. Preflight, build, upload and service messages identify one app at a time, for example `Server [Monitor 01] - App [Monitor] - Uploading 60% · 4.0 MiB/s`. Uploads reach 100% after confirmation. Messages continue to arrive in the background. Resume shows up to 24,000 recent characters. Copy and export use the visible text. Review logs before sharing.
 
@@ -135,15 +135,27 @@ Row menus provide service control, startup policy, status and journal views. Sto
 
 ## ⌨️ SSH terminal
 
-The [terminal](images/wpf-terminal-en.png) opens a separate shell on the verified server. Enter sends one line. ↑ and ↓ recall commands from this session. Switching tabs or servers closes the shell and clears local history.
+The [terminal](images/wpf-terminal-en.png) opens a separate shell on the verified server. Enter sends one line. ↑ and ↓ recall commands from this session. Switching packages on the same server keeps the shell, working directory, running command and draft intact. Switching tabs or servers closes the shell and clears local history.
 
 For a `sudo` command you initiated, check the server and command before using the masked [sudo password field](images/wpf-terminal-sudo-en.png). Press Enter or click Send once. Wait for a new prompt before retrying, or press Ctrl+C to cancel.
 
 The terminal recognizes common English and Chinese `[sudo]` and `[sudo: authenticate]` prompts. These prompts come from the remote host. Never enter a password in the ordinary command field. Saved credentials are never auto-filled and password replies stay out of local command history. Other interactive authentication prompts and full-screen applications are unsupported.
 
-## 📁 Upload files and folders
+## 💽 Disks, partitions and file transfers
 
-Open [Files](images/wpf-files-en.png) between Terminal and Settings. Use the plug button to connect if prompted. The first visit opens the active package's existing Ubuntu folder or the login user's home directory. Returning to the tab refreshes the last folder browsed on that server.
+Open [Disks](images/wpf-files-en.png) between Terminal and Settings. Use the plug button to connect if prompted. The first visit opens the active package's existing Ubuntu folder or the login user's home directory. Returning to the tab refreshes the last folder browsed on that server.
+
+### Browse disks and mount points
+
+![Disk tree, files and device details](images/wpf-disk-detail-en.png)
+
+- Select a mount point to browse its files. Right-click a disk or partition to inspect it. The ⓘ button toggles the details panel. The sidebar also provides the directory tree, favorites and history.
+- The inventory loads when the tab opens and refreshes every minute while visible. Device I/O rates update every two seconds while details are open. Leaving the tab stops sampling. Use Refresh for a new snapshot. Folder navigation remains available if inventory fails.
+- The app uses `lsblk`. Temperature, RPM, power-on hours and SMART health depend on hardware, `smartctl` and read permissions. Unavailable readings show a dash or Unknown. Inventory does not install software or request sudo. Warnings cover HDD temperature at 55 °C, other devices at 70 °C, failed SMART checks and less than 10% available space.
+- [Temporary mounting](images/wpf-disk-unmounted-en.png) supports existing ext4 and XFS partitions on idle, verifiable data drives. Select the partition, optionally enable **Allow writes**, then use the mount icon. The default is read only. Confirm the host, UUID, access mode and path before sudo mounts the partition at `/mnt/snet-<UUID>`. This requires Python 3. It never formats the disk or changes permissions or fstab. The mount expires on reboot and disables device files, setuid and direct execution. Read-only mounts skip journal replay. Only use trusted, cleanly unmounted drives.
+- Uploads check remaining bytes per destination file system, including nested mounts and verified partial transfers. Known read-only or insufficient space blocks the upload. If capacity is unavailable, uploads remain possible with a warning. Changing disks, browsing folders or inspecting details leaves active transfers bound to their original destinations.
+
+### 📁 Upload files and folders
 
 - **Click a package** to locate its existing folder. If it is missing, the current path and selection stay unchanged. Looking up an unlinked package does not bind it to the server.
 - **Click a previously uploaded item** to open its last successful destination. Folder uploads open the remote top-level folder. Items without a successful upload or with a missing destination leave the browser unchanged. Re-adding the same local path restores this link. The last 500 mappings are isolated by server, port, account and host fingerprint. Local paths are stored only as SHA256 digests.
@@ -151,7 +163,7 @@ Open [Files](images/wpf-files-en.png) between Terminal and Settings. Use the plu
 1. Use the file or folder buttons to select multiple items, or drag a mix of files and folders onto the queue. Uploads preserve the top-level folder, subfolders, hidden files and empty folders. Uploading `assets` to `/opt/snet/models` produces `/opt/snet/models/assets`.
 2. Enter an existing absolute path or navigate with the tree, favorites and recent locations. Click a folder to target it, double-click to open it, or press Esc to clear the selection. Over the address bar, directory tree or file list, use mouse side button 1 to go back and button 2 to go forward. Each server keeps its own navigation history for the session. Ctrl+F filters the current folder and F5 refreshes it. The list hides names beginning with a dot.
 3. Check the target in the footer and click the cloud upload icon. Enable the shield for optional SHA256 read-back verification. Existing folders are merged. For file conflicts choose Skip (default), Keep both or Overwrite. Apply to all lasts only for this batch.
-4. Hover over the progress ring of an active or paused transfer to see the percentage. Pause from the row or footer and wait for the log to confirm that progress was saved. Reconnect to the same server and open Files. Click the green play icon in a row to resume one item, or use the footer to resume the batch. The context menu also offers **Resume transfer**. Browsing elsewhere does not change the original destination.
+4. Hover over the progress ring of an active or paused transfer to see the percentage. Pause from the row or footer and wait for the log to confirm that progress was saved. Reconnect to the same server and open Disks. Click the green play icon in a row to resume one item, or use the footer to resume the batch. The context menu also offers **Resume transfer**. Browsing elsewhere does not change the original destination.
 
 ### ⏯️ Recover interrupted transfers
 
@@ -162,6 +174,24 @@ This covers file and folder uploads and single-file downloads. Before writing da
 - Pause preserves progress. Cancel may remove an unfinished partial file while keeping previously committed files and directories. Removing a paused task or clearing the queue discards its local record and leaves any partial files on the receiver for manual cleanup. Items added to the queue but never submitted are session-only. Server exports exclude transfer records.
 
 Right-click a queued item to open its location, copy its path, move it to the top, upload immediately or remove it. Right-click a remote entry to download a single file, inspect properties, copy its path, bookmark a folder, create a subfolder, rename or delete. File operations use the login account by default and reject link traversal and protected locations. If SFTP denies folder creation in the active deployment directory or its parent, the app can ask for one-time sudo approval at root-managed deployment locations under `/opt`, `/srv` or `/var/www`. Only the requested new folder is created for the login account. Existing permissions stay unchanged. Assisted creation and deletion require Python 3 on Ubuntu. Deleting a non-empty folder requires a second confirmation. Favorites, recent paths and upload locations are stored in `config/files` by server, account and verified fingerprint and are excluded from server exports. Offline preview uses simulated folders and never transfers data.
+
+### 🛠️ Install software on Ubuntu
+
+[📦 Install menu](images/wpf-files-install-menu-en.png) · [⌨️ Review the command in Terminal](images/wpf-files-install-en.png) · [🛡️ Permission prompt](images/wpf-files-install-retry-en.png)
+
+Right-click an installer in the Ubuntu folder or use the row menu and choose **Install…**. Review the source, path and privileges in Terminal. Hover over the installer panel to read the full command. Only Enter or Send runs it. Reconnecting never replays the command. Offline preview does not run installers.
+
+If a trusted installer requires root, choose **Install with sudo…** or turn on **Admin (sudo)** in Terminal. For recognized permission errors, select Retry to prepare the sudo command. Review it before pressing Enter. Use the masked password field only for sudo requests you initiated.
+
+| File | Action |
+| --- | --- |
+| `.run`, `.bundle`, installer `.bin` | Add owner execute permission and run in the file's folder. Optional sudo. |
+| Installer `.sh`, `.bash` | Run with Bash, optionally with sudo. Scripts and `.bin` files require a name token such as install, installer, setup or linux. |
+| `.deb`, `.snap` | Use sudo apt or sudo snap. Snap requires trusted assertions. |
+| `.flatpak`, `.flatpakref` | Use the server's Flatpak installation in user mode. |
+| `.AppImage` | Copy into `~/.local/bin` without launching it or replacing existing files. |
+
+File names cannot establish trust or guarantee support for a headless server. The command checks file type, size and modification time. Refresh and reselect a changed file. Check the terminal output for the actual result.
 
 ### 📦 Extract on Ubuntu
 

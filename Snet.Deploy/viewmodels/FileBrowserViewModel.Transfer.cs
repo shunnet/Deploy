@@ -307,7 +307,7 @@ internal sealed partial class FileBrowserViewModel
                 token.ThrowIfCancellationRequested();
                 if (!visible)
                 {
-                    log(target, Translate("目标重名，请回到文件页重试并确认。", "Name conflict. Return to Files and retry to confirm."));
+                    log(target, Translate("目标重名，请回到「磁盘」页重试并确认。", "Name conflict. Return to Disks and retry to confirm."));
                     return ConflictChoice.Cancel;
                 }
                 var result = dialogs.Resolve(path);
@@ -511,6 +511,8 @@ internal sealed partial class FileBrowserViewModel
         OnPropertyChanged(nameof(Paused));
         OnPropertyChanged(nameof(CanPause));
         OnPropertyChanged(nameof(TargetPath));
+        OnPropertyChanged(nameof(FreeText));
+        OnPropertyChanged(nameof(TargetDisk));
         UpdateActions();
     }
 }

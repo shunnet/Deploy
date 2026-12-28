@@ -288,20 +288,20 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
 
     /// <summary>切换详情页签并释放之前的采样任务。</summary>
     /// <param name="index">目标页签编号。</param>
-    void ShowTab(int index)
+    /// <param name="installer">仅通过文件页安装入口传递的命令草稿。</param>
+    void ShowTab(int index, RemoteInstaller? installer = null)
     {
         CancelSnapshot();
         pendingPreflight = null;
         CancelVersionRead();
         CancelNetworkRead();
-        CloseTerminal();
         if (index != 6 || !ReferenceEquals(Files?.Server, Current))
             HideFiles();
         UiCancellation.Request(monitoring);
         MonitorPaused = false;
         Tab = index;
         NotifyDetails();
-        ResumeServerTools();
+        ResumeServerTools(installer);
         if (ReportVisible)
             StartPreflight(Current!);
         if (VersionsVisible)
@@ -333,7 +333,8 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         OnPropertyChanged(nameof(MonitorVisible));
         OnPropertyChanged(nameof(ReportVisible));
         OnPropertyChanged(nameof(VersionsVisible));
-        if (!TerminalVisible)
+        // 仅包配置变更时绑定新目标，保留当前 SSH 通道和正在执行的命令。
+        if (Terminal != null && (!TerminalVisible || !Terminal.TryRebind(Current!)))
             CloseTerminal();
         if (!FilesVisible)
             HideFiles();

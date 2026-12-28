@@ -161,6 +161,8 @@ internal sealed partial class MainWindowModel
                     if (queued)
                         pendingPreflight = null;
                     NotifyDetails();
+                    if (state is "连接中" or "部署中" or "预检中")
+                        ResumeServerTools();
                     if (ReportVisible && (queued || !linked.IsCancellationRequested &&
                         (state == "连接中" || state == "部署中" && t.LastDeployment == DeploymentOutcome.Succeeded)))
                         StartPreflight(t);

@@ -209,7 +209,7 @@ public sealed class Remote(Target t) : IDisposable
     /// <summary>提供无凭据的授权函数，sudo 不读命令行密码、不缓存授权。</summary>
     /// <param name="requireSudo">即使部署用户级服务也需要系统安装权限。</param>
     /// <returns>仅从 SSH 标准输入读取授权信息的脚本前缀。</returns>
-    string AdminPrefix(bool requireSudo = false)
+    internal string AdminPrefix(bool requireSudo = false)
     {
         if (t.UserService && !requireSudo)
             return "";

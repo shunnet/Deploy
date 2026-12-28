@@ -18,6 +18,9 @@ internal sealed partial class MainWindowModel
             Log(Translate("没有符合条件的服务器", "No matching targets"));
             return;
         }
+        // 批量部署及重试均使用启动时的同一份策略，运行期间的调整只影响下次任务。
+        int parallelLimit = ParallelLimit;
+        bool stopAfterFailure = StopAfterFailure;
         var catalog = packages.ToDictionary(profile => profile.Id);
         if (!await dialogs.ConfirmAsync(Translate("确认批量部署", "Confirm batch deployment"), Translate($"将部署 {targets.Length} 台。搜索框仅定位，不改变项目范围。\n", $"Deploy to {targets.Length} targets? Search only locates servers and does not restrict the project scope.\n") + string.Join("\n", targets.Select(t => t.Name + " · " + t.Host + " / " + string.Join(", ", PackageCatalog.ResolveIndexed(t, catalog).Select(p => p.Settings.Unit))))))
             return;
@@ -28,12 +31,12 @@ internal sealed partial class MainWindowModel
         try
         {
             using var cache = new BuildCache(c.Token);
-            foreach (var group in targets.Chunk(ParallelLimit))
+            foreach (var group in targets.Chunk(parallelLimit))
             {
                 if (c.IsCancellationRequested)
                     break;
                 var results = await Task.WhenAll(group.Select(t => DeployReservedAsync(t, cache)));
-                if (StopAfterFailure && results.Contains(false))
+                if (stopAfterFailure && results.Contains(false))
                 {
                     Log(Translate("批次未全部完成，停止后续批次", "Batch incomplete. Subsequent batches stopped."), "Warn");
                     break;

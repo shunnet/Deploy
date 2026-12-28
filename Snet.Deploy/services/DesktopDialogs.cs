@@ -54,6 +54,16 @@ internal sealed class DesktopDialogs : IDesktopDialogs
         finally { editor.Saved -= dialog.Close; }
     }
 
+    /// <summary>用工作台统一弹窗编辑共享发布策略。</summary>
+    /// <param name="editor">当前发布策略的编辑副本。</param>
+    /// <returns>仅在用户点击应用时返回真。</returns>
+    public bool EditRollout(RolloutEditorViewModel editor)
+    {
+        var dialog = new WorkspaceDialog(Owner, Translate("发布策略设置", "Rollout settings"), 560, 330, editor);
+        dialog.Accept.ToolTip = Translate("应用", "Apply");
+        return dialog.ShowDialog() == true;
+    }
+
     /// <summary>等待自检完成后才允许确认。</summary>
     /// <param name="review">导入审核模型。</param>
     /// <returns>用户确认导入时返回真。</returns>

@@ -35,6 +35,10 @@ internal static class Program
         var root = Directory.CreateTempSubdirectory("snet-check-");
         try
         {
+            NetworkInventoryChecks.Run();
+            NetworkAddressChecks.Run();
+            await NetworkChangeChecks.RunAsync(root.FullName);
+            await TerminalChecks.RunAsync();
             var file = Path.Combine(root.FullName, "Demo.csproj");
             var server = new Target
             {

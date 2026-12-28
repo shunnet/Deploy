@@ -17,6 +17,11 @@ internal interface IDesktopDialogs
     /// <param name="editor">部署包编辑副本。</param>
     void EditPackage(PackageEditorViewModel editor);
 
+    /// <summary>编辑工作台共用的发布策略。</summary>
+    /// <param name="editor">可丢弃的发布策略副本。</param>
+    /// <returns>确认应用时返回真。</returns>
+    bool EditRollout(RolloutEditorViewModel editor);
+
     /// <summary>打开导入检查并等待确认。</summary>
     /// <param name="review">导入审核模型。</param>
     /// <returns>用户确认导入时返回真。</returns>

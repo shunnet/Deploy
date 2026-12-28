@@ -155,9 +155,12 @@
                                     <md:PackIcon Kind="Connection"/>
                                 </ui:Button>
                                 <Grid>
-                                    <ui:Flyout IsOpen="{Binding MenuOpen,Mode=TwoWay}">
-                                        <DockPanel MaxHeight="460" MaxWidth="340" Background="{DynamicResource WindowBackgroundBrush}">
-                                            <Border DockPanel.Dock="Top" Style="{StaticResource Section}">
+                                    <!-- 外壳统一绘制圆角和主题底色，菜单内容自行留白。 -->
+                                    <ui:Flyout IsOpen="{Binding MenuOpen,Mode=TwoWay}" Padding="0"
+                                               Background="{DynamicResource WindowBackgroundBrush}"
+                                               BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                        <DockPanel MaxHeight="460" MaxWidth="340">
+                                            <Border DockPanel.Dock="Top" Style="{StaticResource Section}" Background="Transparent">
                                                 <DockPanel>
                                                     <md:PackIcon Kind="ServerNetwork" Margin="0,0,10,0"/>
                                                     <snet:TextBlockEx Text="{Binding ServiceContext}" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -165,6 +168,7 @@
                                             </Border>
                                         <ui:ListView
                                             Style="{StaticResource FlatList}"
+                                            Margin="0,3"
                                             ItemsSource="{Binding Actions}">
                                             <ui:ListView.ItemContainerStyle>
                                                 <Style TargetType="ListViewItem" BasedOn="{StaticResource WorkspaceRow}">

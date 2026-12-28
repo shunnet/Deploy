@@ -71,6 +71,7 @@ internal sealed class ServerRowViewModel : BindNotify
         _ when Success => PackIconKind.CheckCircleOutline,
         "部署中" => PackIconKind.CloudUploadOutline,
         "连接中" => PackIconKind.LanConnect,
+        "设置网络" => PackIconKind.IpNetworkOutline,
         "预检中" => PackIconKind.ClipboardCheckOutline,
         "回滚中" => PackIconKind.Undo,
         _ when Busy => PackIconKind.ProgressClock,

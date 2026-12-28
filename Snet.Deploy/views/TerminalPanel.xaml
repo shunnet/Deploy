@@ -1,0 +1,76 @@
+<UserControl
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:snet="https://snet.cn"
+    xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:Snet.Deploy"
+    x:Class="Snet.Deploy.TerminalPanel"
+    PreviewKeyDown="HandleTerminalKey">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/resources/Workbench.xaml"/>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="44"/>
+            <RowDefinition/>
+            <RowDefinition Height="44"/>
+        </Grid.RowDefinitions>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button x:Name="ReconnectButton" Style="{StaticResource ToolbarButton}" Command="{Binding ReconnectCommand}"
+                           ToolTip="{local:Text '重新连接命令台','Reconnect terminal'}">
+                    <md:PackIcon Kind="Refresh"/>
+                </ui:Button>
+                <ui:Button x:Name="InterruptButton" Style="{StaticResource ToolbarButton}" Command="{Binding InterruptCommand}"
+                           ToolTip="{local:Text '中断当前命令 (Ctrl+C)','Interrupt current command (Ctrl+C)'}">
+                    <md:PackIcon Kind="StopCircleOutline"/>
+                </ui:Button>
+                <ui:Button x:Name="CopyButton" Style="{StaticResource ToolbarButton}" Command="{Binding CopyCommand}"
+                           ToolTip="{local:Text '复制全部输出','Copy all output'}">
+                    <md:PackIcon Kind="ContentCopy"/>
+                </ui:Button>
+                <ui:Button x:Name="ClearButton" Style="{StaticResource ToolbarButton}" Command="{Binding ClearCommand}"
+                           ToolTip="{local:Text '清空输出','Clear output'}">
+                    <md:PackIcon Kind="Eraser"/>
+                </ui:Button>
+            </StackPanel>
+            <md:PackIcon Kind="Console" Margin="0,0,8,0"/>
+            <snet:TextBlockEx Text="{local:Text '仅当前服务器','Current server only'}" FontWeight="SemiBold" Margin="0,0,12,0"/>
+            <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Status}" ToolTip="{Binding Status}"
+                              TextTrimming="CharacterEllipsis" Margin="0,0,6,0"/>
+        </DockPanel>
+        <Border Grid.Row="1" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,0,6,0">
+            <snet:TextBoxEx x:Name="TerminalOutput" Style="{StaticResource Readout}"
+                            FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+                            Text="{Binding Output,Mode=OneWay}" IsUndoEnabled="False"
+                            AutomationProperties.Name="{local:Text '命令输出','Command output'}"
+                            TextChanged="HandleOutputChanged" ScrollViewer.ScrollChanged="HandleOutputScroll"/>
+        </Border>
+        <DockPanel Grid.Row="2" VerticalAlignment="Center">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button x:Name="PreviousButton" Style="{StaticResource ToolbarButton}" Command="{Binding PreviousCommand}"
+                           Click="FocusCommandLine" ToolTip="{local:Text '上一条命令 (↑)','Previous command (↑)'}">
+                    <md:PackIcon Kind="ChevronUp"/>
+                </ui:Button>
+                <ui:Button x:Name="NextButton" Style="{StaticResource ToolbarButton}" Command="{Binding NextCommand}"
+                           Click="FocusCommandLine" ToolTip="{local:Text '下一条命令 (↓)','Next command (↓)'}">
+                    <md:PackIcon Kind="ChevronDown"/>
+                </ui:Button>
+                <ui:Button x:Name="SendButton" Style="{StaticResource ToolbarButton}" Command="{Binding SendCommand}"
+                           IsEnabled="{Binding Connected,FallbackValue=False}" Click="FocusCommandLine"
+                           ToolTip="{local:Text '发送命令 (Enter)','Send command (Enter)'}">
+                    <md:PackIcon Kind="Send"/>
+                </ui:Button>
+            </StackPanel>
+            <md:PackIcon Kind="ChevronRight" Margin="0,0,8,0"/>
+            <snet:TextBoxEx x:Name="TerminalInput" Style="{StaticResource ToolInput}" Height="34"
+                            Margin="0,0,3,0"
+                            FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+                            Text="{Binding Input,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
+                            IsEnabled="{Binding Connected,FallbackValue=False}" AcceptsReturn="False" MaxLength="4096"
+                            AutomationProperties.Name="{local:Text '输入命令','Command input'}"
+                            ToolTip="{local:Text '仅输入单行命令，请勿输入密码。Enter 发送，↑ / ↓ 查看本次会话历史。','Single-line commands only. Do not enter passwords. Enter to send, ↑ / ↓ for session history.'}"/>
+        </DockPanel>
+    </Grid>
+</UserControl>

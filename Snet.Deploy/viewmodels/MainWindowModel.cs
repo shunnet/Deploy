@@ -83,7 +83,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     public bool StopAfterFailure
     {
         get => GetProperty(() => StopAfterFailure);
-        set => SetProperty(() => StopAfterFailure, value);
+        private set => SetProperty(() => StopAfterFailure, value);
     }
 
     /// <summary>当前目标的完整 SSH 地址。</summary>
@@ -149,14 +149,11 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <summary>显示预检页。</summary>
     public bool ReportVisible => Tab == 2 && HasConnection(Current);
 
-    /// <summary>显示部署策略。</summary>
-    public bool PolicyVisible => Tab == 3;
-
     /// <summary>显示版本记录。</summary>
     public bool VersionsVisible => Tab == 4 && HasConnection(Current);
 
     /// <summary>显示未选择提示。</summary>
-    public bool NoTarget => Tab != 3 && Current == null;
+    public bool NoTarget => Current == null;
 
     /// <summary>是否有可操作目标。</summary>
     public bool CanAct => Current != null;
@@ -166,17 +163,6 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
 
     /// <summary>页码和筛选数量。</summary>
     public string PageText => Translate($"共 {resultCount} 台    ·    {page + 1} / {Math.Max(1, (resultCount + 19) / 20)} 页", $"{resultCount} servers    ·    {page + 1} / {Math.Max(1, (resultCount + 19) / 20)}");
-
-    /// <summary>本项目预计批数。</summary>
-    public string PolicyText
-    {
-        get
-        {
-            int count = Visible().Count();
-            int batches = (count + ParallelLimit - 1) / ParallelLimit;
-            return Translate($"部署范围 {count} 台    ·    预计 {batches} 批", $"{count} targets    ·    {batches} batches");
-        }
-    }
 
     /// <summary>是否正在实时查看。</summary>
     public bool Watching => watching.Count > 0;
@@ -215,6 +201,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         SyncPackages();
         foreach (var row in PackageRows)
             row.RefreshVersionLabel();
+        Terminal?.Relocalize();
         if (Tab == 4 && versionOutput != null)
             VersionText = FormatVersions(versionOutput);
         OnPropertyChanged(string.Empty);
@@ -248,7 +235,6 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         OnPropertyChanged(nameof(Rows));
         OnPropertyChanged(nameof(SelectedRow));
         OnPropertyChanged(nameof(PageText));
-        OnPropertyChanged(nameof(PolicyText));
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(Empty));
     }
@@ -261,13 +247,14 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         RefreshRows();
     }
 
-    /// <summary>调整并发上限并刷新预计批数。</summary>
-    /// <param name="delta">并发上限的增减值。</param>
-    void Adjust(int delta)
+    /// <summary>编辑本次会话的共享发布策略，取消时保留原值和当前服务器页签。</summary>
+    void EditRollout()
     {
-        ParallelLimit = Math.Clamp(ParallelLimit + delta, 1, 12);
-        OnPropertyChanged(nameof(PolicyText));
-        OnPropertyChanged(nameof(Summary));
+        var editor = new RolloutEditorViewModel(Visible().Count(), ParallelLimit, StopAfterFailure);
+        if (!dialogs.EditRollout(editor))
+            return;
+        ParallelLimit = editor.ParallelLimit;
+        StopAfterFailure = editor.StopAfterFailure;
     }
 
     /// <summary>仅更新对应行的状态绑定。</summary>
@@ -305,11 +292,13 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         CancelSnapshot();
         pendingPreflight = null;
         CancelVersionRead();
+        CancelNetworkRead();
+        CloseTerminal();
         monitoring?.Cancel();
         MonitorPaused = false;
         Tab = index;
-        OnPropertyChanged(nameof(PolicyVisible));
         NotifyDetails();
+        ResumeServerTools();
         if (ReportVisible)
             StartPreflight(Current!);
         if (VersionsVisible)
@@ -341,6 +330,12 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         OnPropertyChanged(nameof(MonitorVisible));
         OnPropertyChanged(nameof(ReportVisible));
         OnPropertyChanged(nameof(VersionsVisible));
+        if (!TerminalVisible)
+            CloseTerminal();
+        if (!NetworkVisible)
+            CancelNetworkRead();
+        OnPropertyChanged(nameof(NetworkVisible));
+        OnPropertyChanged(nameof(TerminalVisible));
     }
 
     /// <summary>拒绝演示模式及读取失败后的写入。</summary>
@@ -394,6 +389,8 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     public void Dispose()
     {
         closing = true;
+        CancelNetworkRead();
+        CloseTerminal();
         uiMessage.OnInfoEventAsync -= ReceiveLogAsync;
         uiMessage.Dispose();
         lifetime.Cancel();

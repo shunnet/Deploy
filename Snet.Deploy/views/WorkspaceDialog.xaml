@@ -25,6 +25,75 @@
             <DataTemplate DataType="{x:Type local:ServerEditorViewModel}">
                 <local:ServerEditor/>
             </DataTemplate>
+            <DataTemplate DataType="{x:Type local:RolloutEditorViewModel}">
+                <ui:Card Style="{StaticResource Surface}" Margin="0">
+                    <ui:DynamicScrollViewer x:Name="RolloutPanel"
+                                            VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="14,4">
+                            <DockPanel MinHeight="46">
+                                <md:PackIcon Kind="LayersOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                                <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '分批发布', 'Batch rollout'}"/>
+                                <snet:TextBlockEx Style="{StaticResource Muted}" Margin="12,0,0,0" Text="{Binding PolicyText}" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <Border Style="{StaticResource Section}" Padding="0,4">
+                                <Grid MinHeight="42">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="48"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <DockPanel>
+                                        <md:PackIcon Kind="ServerNetwork" Width="17" Height="17" Margin="0,0,8,0"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" TextWrapping="Wrap" Text="{local:Text '每批最大并发数（1–12）', 'Servers per batch (1–12)'}"/>
+                                    </DockPanel>
+                                    <ui:Button
+                                        Style="{StaticResource ActionButton}"
+                                        ToolTip="{local:Text '减少', 'Decrease'}"
+                                        Command="{Binding LessCommand}"
+                                        Grid.Column="1">
+                                        <md:PackIcon Kind="Minus"/>
+                                    </ui:Button>
+                                    <snet:TextBlockEx
+                                        Grid.Column="2"
+                                        HorizontalAlignment="Center"
+                                        Style="{StaticResource Heading}"
+                                        Text="{Binding ParallelLimit}"/>
+                                    <ui:Button
+                                        Style="{StaticResource ActionButton}"
+                                        ToolTip="{local:Text '增加', 'Increase'}"
+                                        Command="{Binding MoreCommand}"
+                                        Grid.Column="3">
+                                        <md:PackIcon Kind="Plus"/>
+                                    </ui:Button>
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Section}" Padding="0,4">
+                                <Grid MinHeight="42">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <DockPanel>
+                                        <md:PackIcon Kind="StopCircleOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}"
+                                            TextWrapping="Wrap" Text="{local:Text '失败时停止后续批次', 'Stop subsequent batches on failure'}"/>
+                                    </DockPanel>
+                                    <ui:ToggleSwitch
+                                        Grid.Column="1"
+                                        AutomationProperties.Name="{local:Text '失败时停止后续批次', 'Stop subsequent batches on failure'}"
+                                        IsChecked="{Binding StopAfterFailure,Mode=TwoWay}"/>
+                                </Grid>
+                            </Border>
+                            <DockPanel MinHeight="56">
+                                <md:PackIcon Kind="InformationOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                                <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    Text="{local:Text '预计批数按当前项目范围计算，搜索和翻页不影响部署范围。', 'The estimate covers the selected project. Search and pagination do not limit deployment.'}"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </ui:DynamicScrollViewer>
+                </ui:Card>
+            </DataTemplate>
             <DataTemplate DataType="{x:Type local:ImportViewModel}">
                 <ui:Card Style="{StaticResource Surface}" Margin="0">
                     <Grid Margin="12">
@@ -107,6 +176,13 @@
                                 <md:PackIcon Kind="ShieldLockOutline" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
                                     Text="{local:Text 'SSH 和 sudo 凭据由当前 Windows 账户加密保存。', 'SSH and sudo credentials are encrypted for this Windows account.'}"/>
+                            </DockPanel>
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type local:RolloutEditorViewModel}">
+                            <DockPanel>
+                                <md:PackIcon Kind="Tune" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    Text="{local:Text '本次会话所有项目共用，从下次批量部署起生效。', 'Shared by all projects in this session. Applies to the next batch deployment.'}"/>
                             </DockPanel>
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type local:ImportViewModel}">

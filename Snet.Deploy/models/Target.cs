@@ -217,6 +217,14 @@ public sealed record Target
     public bool Overlaps(Target b) => SameHost(b) && (Service == b.Service || Folder == b.Folder ||
         Folder.StartsWith(b.Folder + "/", StringComparison.Ordinal) || b.Folder.StartsWith(Folder + "/", StringComparison.Ordinal));
 
+    /// <summary>打开命令台或修改网络前再次确认端点、当前会话的认证和用户批准的指纹。</summary>
+    internal void RequireVerifiedConnection()
+    {
+        ValidateConnection();
+        if (!SshVerified || !Approved || string.IsNullOrWhiteSpace(Pin))
+            throw new InvalidOperationException(Translate("请先测试 SSH 连接并确认主机指纹。", "Test SSH and verify the host key first."));
+    }
+
     /// <summary>只验证 SSH 端点和账户，允许在填写发布信息前测试连接。</summary>
     public void ValidateConnection()
     {

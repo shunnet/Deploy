@@ -54,6 +54,11 @@
                     <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding ExportCommand}" ToolTip="{local:Text '导出','Export'}">
                         <md:PackIcon Kind="FileExportOutline"/>
                     </ui:Button>
+                    <ui:Button x:Name="RolloutButton" Style="{StaticResource ToolbarButton}" Command="{Binding RolloutCommand}"
+                               ToolTip="{local:Text '发布策略设置','Rollout settings'}"
+                               AutomationProperties.Name="{local:Text '发布策略设置','Rollout settings'}">
+                        <md:PackIcon Kind="CogOutline"/>
+                    </ui:Button>
                 </StackPanel>
             </DockPanel>
         </md:Card>
@@ -184,6 +189,24 @@
                                         <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '版本记录', 'Versions'}"/>
                                     </StackPanel>
                                 </ui:Button>
+                                <ui:Button Command="{Binding TabCommand}" CommandParameter="5">
+                                    <ui:Button.Style>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource NavigationTab}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Tab}" Value="5">
+                                                    <Setter
+                                                        Property="Background"
+                                                        Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:Button.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <md:PackIcon Kind="Console"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '命令台', 'Terminal'}"/>
+                                    </StackPanel>
+                                </ui:Button>
                                 <ui:Button Command="{Binding TabCommand}" CommandParameter="3">
                                     <ui:Button.Style>
                                         <Style TargetType="ui:Button" BasedOn="{StaticResource NavigationTab}">
@@ -198,8 +221,8 @@
                                         </Style>
                                     </ui:Button.Style>
                                     <StackPanel Orientation="Horizontal">
-                                        <md:PackIcon Kind="Tune"/>
-                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '发布策略', 'Rollout'}"/>
+                                        <md:PackIcon Kind="CogOutline"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '设置', 'Settings'}"/>
                                     </StackPanel>
                                 </ui:Button>
                             </StackPanel>
@@ -454,74 +477,10 @@
                                 Style="{StaticResource Readout}"
                                 Text="{Binding VersionText,Mode=OneWay}"/>
                         </Grid>
-                        <ui:DynamicScrollViewer x:Name="RolloutPanel" Visibility="{Binding PolicyVisible,Converter={StaticResource Visible}}"
-                                                VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel>
-                                <DockPanel MinHeight="44">
-                                    <md:PackIcon Kind="LayersOutline" Width="17" Height="17" Margin="0,0,8,0"/>
-                                    <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '分批发布', 'Batch rollout'}"/>
-                                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="12,0,0,0" Text="{Binding PolicyText}" TextWrapping="Wrap"/>
-                                </DockPanel>
-                                <Border Style="{StaticResource Section}" Padding="0,4">
-                                    <Grid MinHeight="36">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="48"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <DockPanel>
-                                            <md:PackIcon Kind="ServerNetwork" Width="17" Height="17" Margin="0,0,8,0"/>
-                                            <snet:TextBlockEx TextWrapping="Wrap" Text="{local:Text '每批最大并发数', 'Parallel servers per batch'}"/>
-                                        </DockPanel>
-                                        <ui:Button
-                                            Style="{StaticResource ActionButton}"
-                                            ToolTip="{local:Text '减少', 'Decrease'}"
-                                            Command="{Binding LessCommand}"
-                                            Grid.Column="1">
-                                            <md:PackIcon Kind="Minus"/>
-                                        </ui:Button>
-                                        <snet:TextBlockEx
-                                            Grid.Column="2"
-                                            HorizontalAlignment="Center"
-                                            Style="{StaticResource Heading}"
-                                            Text="{Binding ParallelLimit}"/>
-                                        <ui:Button
-                                            Style="{StaticResource ActionButton}"
-                                            ToolTip="{local:Text '增加', 'Increase'}"
-                                            Command="{Binding MoreCommand}"
-                                            Grid.Column="3">
-                                            <md:PackIcon Kind="Plus"/>
-                                        </ui:Button>
-                                    </Grid>
-                                </Border>
-                                <Border Style="{StaticResource Section}" Padding="0,4">
-                                    <Grid MinHeight="36">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <DockPanel>
-                                            <md:PackIcon Kind="StopCircleOutline" Width="17" Height="17" Margin="0,0,8,0"/>
-                                            <snet:TextBlockEx
-                                                TextWrapping="Wrap" Text="{local:Text '失败时停止后续批次', 'Stop subsequent batches on failure'}"/>
-                                        </DockPanel>
-                                        <ui:ToggleSwitch
-                                            Grid.Column="1"
-                                            AutomationProperties.Name="{local:Text '失败时停止后续批次', 'Stop subsequent batches on failure'}"
-                                            IsChecked="{Binding StopAfterFailure,Mode=TwoWay}"/>
-                                    </Grid>
-                                </Border>
-                                <DockPanel
-                                    Margin="0,10,0,4">
-                                    <md:PackIcon Kind="InformationOutline" Width="17" Height="17" Margin="0,0,8,0"/>
-                                    <snet:TextBlockEx
-                                    Style="{StaticResource Muted}"
-                                    TextWrapping="Wrap"
-                                    Text="{local:Text '搜索只用于定位。全部部署按所选项目分批执行，每批验证通过后继续。', 'Batch deployment uses the selected project. Search only filters the list.'}"/>
-                                </DockPanel>
-                            </StackPanel>
-                        </ui:DynamicScrollViewer>
+                        <local:NetworkPanel x:Name="NetworkPane" Visibility="{Binding NetworkVisible,Converter={StaticResource Visible}}"/>
+                        <Grid Visibility="{Binding TerminalVisible,Converter={StaticResource Visible}}">
+                            <local:TerminalPanel x:Name="TerminalPane" DataContext="{Binding Terminal}"/>
+                        </Grid>
                         <Grid x:Name="MonitorPanel" Visibility="{Binding CanMonitor,Converter={StaticResource Visible}}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="36"/>

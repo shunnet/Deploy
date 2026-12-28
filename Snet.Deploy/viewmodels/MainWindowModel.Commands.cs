@@ -55,16 +55,17 @@ internal sealed partial class MainWindowModel
     public IRelayCommand PreviousCommand => previousCommand ??= new RelayCommand(() => ChangePage(-1));
     private IRelayCommand? previousCommand;
 
-    /// <summary>调高并发限制。</summary>
-    public IRelayCommand MoreCommand => moreCommand ??= new RelayCommand(() => Adjust(1));
-    private IRelayCommand? moreCommand;
-
-    /// <summary>调低并发限制。</summary>
-    public IRelayCommand LessCommand => lessCommand ??= new RelayCommand(() => Adjust(-1));
-    private IRelayCommand? lessCommand;
+    /// <summary>打开所有项目共用的批量发布设置，不依赖当前是否已选择服务器。</summary>
+    public IRelayCommand RolloutCommand => rolloutCommand ??= new RelayCommand(EditRollout);
+    private IRelayCommand? rolloutCommand;
 
     /// <summary>按页签编号切换详情。</summary>
-    public IRelayCommand<string> TabCommand => tabCommand ??= new RelayCommand<string>(value => ShowTab(int.Parse(value!)));
+    public IRelayCommand<string> TabCommand => tabCommand ??= new RelayCommand<string>(value =>
+    {
+        int index = int.Parse(value!);
+        if (index != Tab || index is not (3 or 5) || Network == null && Terminal == null && networkSource == null)
+            ShowTab(index);
+    });
     private IRelayCommand<string>? tabCommand;
 
     /// <summary>创建工作台会话，演示模式完全跳过真实服务器存储。</summary>

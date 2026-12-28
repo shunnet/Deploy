@@ -326,7 +326,11 @@ internal static class PreviewChecks
                 grid.RowDefinitions.Count == 1 && grid.RowDefinitions[0].SharedSizeGroup == "WorkspaceHeader"))
                 CheckHeaderEdges(group, 9);
             var bar = workbench.NavigationBar;
-            var first = Descendants(bar).OfType<Ui.Button>().First();
+            var tabs = Descendants(bar).OfType<Ui.Button>().ToArray();
+            // 页签编号保持兼容，视觉顺序为版本记录、命令台、设置。
+            if (!tabs.TakeLast(3).Select(tab => tab.CommandParameter as string).SequenceEqual(["4", "5", "3"]))
+                throw new InvalidOperationException("Expected Versions, Terminal, Settings at the end of navigation");
+            var first = tabs.First();
             var origin = first.TranslatePoint(new Point(), bar);
             if (Math.Abs(origin.X - 6) > 1 || Math.Abs(origin.Y - 6) > 1)
                 throw new InvalidOperationException($"Workspace tab spacing: {origin}");
@@ -367,11 +371,99 @@ internal static class PreviewChecks
                 Math.Abs(details.Left - top.Left) > 1 || Math.Abs(packages.Left - details.Right - 10) > 1)
                 throw new InvalidOperationException("Details card edges: " + details);
         }
-        var export = Descendants(view.CommandBar).OfType<Ui.Button>().Last();
-        var end = Bounds(export);
-        if (Math.Abs(top.Right - end.Right - 6) > 1 || Math.Abs(end.Top - top.Top - 6) > 1 ||
-            Math.Abs(top.Bottom - end.Bottom - 6) > 1 || Bounds(view.ProjectPicker).Height != end.Height)
+        var actions = Descendants(view.CommandBar).OfType<Ui.Button>().ToArray();
+        var model = (MainWindowModel)view.DataContext;
+        var end = Bounds(view.RolloutButton);
+        if (actions[^1] != view.RolloutButton || actions[^2].Command != model.ExportCommand ||
+            view.RolloutButton.Command != model.RolloutCommand || !view.RolloutButton.IsVisible ||
+            Math.Abs(end.Left - Bounds(actions[^2]).Right - 6) > 1 || Math.Abs(top.Right - end.Right - 6) > 1 ||
+            Math.Abs(end.Top - top.Top - 6) > 1 || Math.Abs(top.Bottom - end.Bottom - 6) > 1 || Bounds(view.ProjectPicker).Height != end.Height)
             throw new InvalidOperationException("Command bar alignment");
+    }
+
+    /// <summary>从工具栏打开共享策略，确认或取消后必须保留服务器选择和当前页。</summary>
+    /// <param name="window">离线演示窗口。</param>
+    /// <param name="model">提供策略值和当前选择的工作台模型。</param>
+    /// <param name="apply">是否应用修改后的并发数和失败开关。</param>
+    /// <returns>弹窗交互和布局检查任务。</returns>
+    static async Task CheckRolloutAsync(MainWindow window, MainWindowModel model, bool apply)
+    {
+        var before = model.Current;
+        int tab = model.Tab;
+        int limit = model.ParallelLimit;
+        bool stop = model.StopAfterFailure;
+        var check = InspectRolloutAsync(window, model.Summary.Total, limit, stop, apply);
+        model.RolloutCommand.Execute(null);
+        await check;
+        if (model.Current != before || model.Tab != tab || model.ParallelLimit != (apply ? limit + 1 : limit) ||
+            model.StopAfterFailure != (apply ? !stop : stop))
+            throw new InvalidOperationException("Rollout dialog changed selection or failed to apply/cancel");
+    }
+
+    /// <summary>验证策略副本、上下限、动态批数、缩小窗口及确认操作。</summary>
+    /// <param name="owner">弹窗所属的演示窗口。</param>
+    /// <param name="count">项目内不受列表筛选影响的服务器数。</param>
+    /// <param name="limit">打开对话框时的并发数。</param>
+    /// <param name="stop">打开对话框时的失败策略。</param>
+    /// <param name="apply">是否确认本次修改。</param>
+    /// <returns>弹窗检查任务。</returns>
+    static async Task InspectRolloutAsync(MainWindow owner, int count, int limit, bool stop, bool apply)
+    {
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        var dialog = owner.OwnedWindows.OfType<WorkspaceDialog>().Single();
+        try
+        {
+            dialog.UpdateLayout();
+            CheckDialogEdges(dialog);
+            var editor = (RolloutEditorViewModel)dialog.DataContext;
+            var toggle = Descendants(dialog.Body).OfType<Ui.ToggleSwitch>().Single();
+            var stepper = Descendants(dialog.Body).OfType<Ui.Button>().ToArray();
+            var less = stepper.Single(item => item.Command == editor.LessCommand);
+            var more = stepper.Single(item => item.Command == editor.MoreCommand);
+            foreach (var action in new FrameworkElement[] { less, more, toggle })
+            {
+                var label = Descendants((FrameworkElement)action.Parent).OfType<TextBlockEx>().First();
+                double center = label.TranslatePoint(new Point(0, label.ActualHeight / 2), action).Y;
+                if (!action.IsVisible || Math.Abs(center - action.ActualHeight / 2) > 1)
+                    throw new InvalidOperationException($"Rollout row label misaligned: {label.Text}");
+            }
+            if (editor.ParallelLimit != limit || toggle.IsChecked != stop || editor.BatchCount != (count + limit - 1) / limit)
+                throw new InvalidOperationException("Rollout initial values");
+            if (!apply)
+            {
+                Capture(dialog, "policy.png");
+                dialog.Width = dialog.MinWidth;
+                dialog.Height = dialog.MinHeight;
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+                dialog.UpdateLayout();
+                CheckDialogEdges(dialog);
+                var panel = Descendants(dialog).OfType<Ui.DynamicScrollViewer>().Single(item => item.Name == "RolloutPanel");
+                if (panel.ViewportHeight <= 0 || (panel.ExtentHeight > panel.ViewportHeight + 1 &&
+                    panel.ComputedVerticalScrollBarVisibility != Visibility.Visible))
+                    throw new InvalidOperationException("Rollout settings clipped");
+                Capture(dialog, "policy-small.png");
+            }
+            for (int i = 0; i < 12; i++)
+                less.Command.Execute(null);
+            if (less.IsEnabled || !more.IsEnabled || editor.ParallelLimit != 1 || editor.BatchCount != count)
+                throw new InvalidOperationException("Rollout minimum");
+            for (int i = 0; i < 12; i++)
+                more.Command.Execute(null);
+            if (more.IsEnabled || !less.IsEnabled || editor.ParallelLimit != 12)
+                throw new InvalidOperationException("Rollout maximum");
+            for (int i = 12; i > limit + 1; i--)
+                less.Command.Execute(null);
+            toggle.SetCurrentValue(Ui.ToggleSwitch.IsCheckedProperty, !stop);
+            if (editor.StopAfterFailure == stop || editor.BatchCount != (count + limit) / (limit + 1))
+                throw new InvalidOperationException("Rollout bindings");
+            if (apply)
+                dialog.Accept.Command.Execute(null);
+        }
+        finally
+        {
+            if (dialog.IsVisible)
+                dialog.Close();
+        }
     }
 
     /// <summary>以实际文字边界核对服务器行图标，防止退回仅与首行对齐。</summary>
@@ -456,13 +548,7 @@ internal static class PreviewChecks
             var small = Descendants(window).OfType<MetricChart>().Where(chart => chart.IsVisible).ToArray();
             if (small.Length != 2 || small.Any(chart => chart.ActualHeight <= 74 || chart.ActualWidth < 100))
                 throw new InvalidOperationException("Resized CPU layout");
-            model.TabCommand.Execute("3");
-            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
-            var rollout = Descendants(window).OfType<Workbench>().Single().RolloutPanel;
-            if (!rollout.IsVisible || rollout.ViewportHeight <= 0 || (rollout.ExtentHeight > rollout.ViewportHeight + 1 &&
-                rollout.ComputedVerticalScrollBarVisibility != Visibility.Visible))
-                throw new InvalidOperationException("Small rollout panel clips its contents");
-            Capture(window, "policy-small.png");
+            await CheckServerToolsAsync(window, model, true);
         }
         finally
         {
@@ -601,6 +687,82 @@ internal static class PreviewChecks
         }
     }
 
+    /// <summary>通过真实控件检查多网卡编辑、主机隔离与命令台的离线演示交互。</summary>
+    /// <param name="window">离线窗口。</param>
+    /// <param name="model">含已连接模拟主机的工作台。</param>
+    /// <param name="small">是否按最小窗口尺寸验证。</param>
+    /// <returns>切换和输入检查完成任务。</returns>
+    static async Task CheckServerToolsAsync(MainWindow window, MainWindowModel model, bool small)
+    {
+        var view = Descendants(window).OfType<Workbench>().Single();
+        model.TabCommand.Execute("3");
+        await Task.Delay(160);
+        if (!view.NetworkPane.IsVisible || view.TerminalPane.IsVisible || model.Network is not { } editor ||
+            editor.Devices.Length != 5 || !editor.Selected.IsSsh || editor.Selected.Rows[0].Editable ||
+            view.NetworkPane.Adapters.SelectedItem != editor.Selected || view.NetworkPane.AddAddress.Command != editor.AddCommand)
+            throw new InvalidOperationException("Network tab or SSH address protection");
+        if (small)
+            Capture(window, "network-small-overview.png");
+        var editableRow = editor.Selected.Rows.Single(row => row.Editable);
+        var edit = Descendants(view.NetworkPane).OfType<Ui.Button>().Single(button =>
+            button.Command == editor.EditCommand && ReferenceEquals(button.CommandParameter, editableRow));
+        edit.Command.Execute(edit.CommandParameter);
+        if (!editor.Editing || editor.Ip != "192.168.10.31")
+            throw new InvalidOperationException("Address row action");
+        editor.CancelCommand.Execute(null);
+        editor.AddCommand.Execute(null);
+        window.UpdateLayout();
+        await Task.Delay(110);
+        view.NetworkPane.StaticIp.Text = "192.168.10.41";
+        model.TabCommand.Execute("3");
+        if (editor != model.Network)
+            throw new InvalidOperationException("Reselecting Settings discarded the network editor");
+        if (view.NetworkPane.StaticIp.ActualWidth < 148 || !view.NetworkPane.StaticIp.IsVisible || editor.Ip != "192.168.10.41" || editor.Prefix != "24")
+            throw new InvalidOperationException("Static IP editor binding");
+        Capture(window, small ? "network-small.png" : "network.png");
+        view.NetworkPane.Adapters.SelectedIndex = 3;
+        window.UpdateLayout();
+        if (editor.Editing || editor.Selected.Info.Editable || view.NetworkPane.AddAddress.IsVisible)
+            throw new InvalidOperationException("Network read-only selection");
+        if (!small)
+        {
+            model.SelectedRow = model.Rows[1];
+            if (model.Network == editor || model.Network?.Snapshot.SshAddress != model.Current!.Host)
+                throw new InvalidOperationException("Network host selection");
+            model.SelectedRow = model.Rows[0];
+        }
+        model.TabCommand.Execute("5");
+        await Task.Delay(150);
+        if (model.Network != null || !view.TerminalPane.IsVisible || view.NetworkPane.IsVisible ||
+            model.Terminal is not { Connected: true } shell || view.TerminalPane.SendButton.Command != shell.SendCommand)
+            throw new InvalidOperationException("Terminal binding");
+        foreach (var command in new[] { "pwd", "echo Snet.Deploy" })
+        {
+            view.TerminalPane.TerminalInput.Text = command;
+            await shell.SendCommand.ExecuteAsync(null);
+        }
+        await Task.Delay(120);
+        if (!view.TerminalPane.TerminalOutput.Text.Contains("/home/deploy") || shell.Input.Length > 0)
+            throw new InvalidOperationException("Terminal preview output");
+        Capture(window, small ? "terminal-small.png" : "terminal.png");
+        shell.Input = "unsent";
+        model.TabCommand.Execute("5");
+        if (model.Terminal != shell || shell.Input != "unsent")
+            throw new InvalidOperationException("Reselecting Terminal discarded the active shell");
+        if (!small)
+        {
+            model.SelectedRow = model.Rows[1];
+            window.UpdateLayout();
+            if (model.Terminal == shell || model.Terminal?.Input != "" || view.TerminalPane.TerminalInput.Text != "" ||
+                model.Terminal.Output.Contains("/home/deploy"))
+                throw new InvalidOperationException("Terminal host isolation");
+            model.SelectedRow = model.Rows[0];
+        }
+        model.TabCommand.Execute("1");
+        if (model.Terminal != null || shell.Connected || shell.Input.Length != 0)
+            throw new InvalidOperationException("Terminal cleanup");
+    }
+
     /// <summary>检查真实绑定、窗口载入和属性编辑器，不访问 SSH 或实际配置。</summary>
     /// <param name="window">离线工作台窗口。</param>
     /// <param name="model">仅含演示数据的窗口模型。</param>
@@ -619,6 +781,7 @@ internal static class PreviewChecks
             var monitorPanel = workspace.MonitorPanel;
             if (model.PackageRows.Count > 0)
             {
+                await CheckServerToolsAsync(window, model, false);
                 model.TabCommand.Execute("4");
                 await Task.Delay(200);
                 CheckHistoryIcon(window, model);
@@ -646,6 +809,7 @@ internal static class PreviewChecks
             }
             if (Descendants(window).OfType<Workbench>().Single().ProjectPicker.Icon == null)
                 throw new InvalidOperationException("Project icon");
+            await CheckRolloutAsync(window, model, false);
             var addPackageDialog = CaptureDialogAsync(window, "add-package.png");
             model.AddPackageCommand.Execute(null);
             await addPackageDialog;
@@ -682,15 +846,15 @@ internal static class PreviewChecks
                 throw new InvalidOperationException("Failed SSH test must leave only the centered retry prompt");
             Capture(window, "monitor-retry.png");
             model.Current.State = "离线";
-            foreach (var tab in new[] { "0", "2", "4" })
+            foreach (var tab in new[] { "0", "2", "4", "3", "5" })
             {
                 model.TabCommand.Execute(tab);
                 await Task.Delay(150);
-                if (model.InfoVisible || model.ReportVisible || model.VersionsVisible || model.VersionText.Length != 0 || !model.CanTestConnection ||
+                if (model.Network != null || model.Terminal != null || model.InfoVisible || model.ReportVisible || model.VersionsVisible || model.VersionText.Length != 0 || !model.CanTestConnection ||
                     !Descendants(window).OfType<Ui.Button>().Any(item => item.IsVisible && item.Command == model.ConnectDetailsCommand) ||
                     Descendants(window).OfType<Ui.Button>().Any(item => item.IsVisible && item.Command == model.RollbackCommand))
                     throw new InvalidOperationException("Offline details exposed " + tab);
-                Capture(window, tab switch { "0" => "offline-info.png", "2" => "offline-check.png", _ => "offline-versions.png" });
+                Capture(window, tab switch { "0" => "offline-info.png", "2" => "offline-check.png", "3" => "offline-network.png", "5" => "offline-terminal.png", _ => "offline-versions.png" });
                 model.Current.State = "连接中";
                 model.TabCommand.Execute(tab);
                 if (model.CanTestConnection || model.ConnectionPrompt.Length == 0)
@@ -702,6 +866,8 @@ internal static class PreviewChecks
                 bool ready = tab switch
                 {
                     "0" => model.InfoVisible,
+                    "3" => model.NetworkVisible && model.Network?.Snapshot.SshAddress == model.Current.Host,
+                    "5" => model.TerminalVisible && model.Terminal?.Connected == true,
                     "2" => model.ReportVisible && model.StatusReport.Contains(model.Current.Unit),
                     _ => model.VersionsVisible && model.VersionText.Contains("1.4.2") && model.VersionText.Contains("1.4.1")
                 };
@@ -723,6 +889,7 @@ internal static class PreviewChecks
             await CheckSearchAsync(search, model, "192.168.10.11", 1);
             if (workspace.ProjectTotals.DataContext is not DeploymentSummary(8, 1, 1))
                 throw new InvalidOperationException("Search changed project totals");
+            await CheckRolloutAsync(window, model, true);
             model.Query = "no matching host";
             if (model.Current != null || model.SelectedRow != null || model.CanMonitor || model.ActiveChoice != null)
                 throw new InvalidOperationException("Invisible selection remained actionable");
@@ -750,7 +917,15 @@ internal static class PreviewChecks
                 !Descendants((FrameworkElement)popup.Content).OfType<TextBlockEx>().Any(label => label.Text.Contains(model.Current!.Unit)))
                 throw new InvalidOperationException("Menu");
             CheckSelectionColors((FrameworkElement)popup.Content);
-            Capture((FrameworkElement)popup.Content, "service-menu.png");
+            var host = (System.Windows.Controls.Primitives.Popup)popup.Template.FindName("PART_Popup", popup);
+            var shell = (FrameworkElement)host.Child;
+            var menu = (FrameworkElement)popup.Content;
+            var inset = menu.TranslatePoint(new Point(), shell);
+            if (inset.X > 2 || inset.Y > 2 || shell.ActualWidth - menu.ActualWidth - inset.X > 2 ||
+                shell.ActualHeight - menu.ActualHeight - inset.Y > 2 ||
+                popup.Background != workspace.FindResource("WindowBackgroundBrush"))
+                throw new InvalidOperationException($"Unexpected server menu frame {inset}, {shell.RenderSize} / {menu.RenderSize}");
+            Capture(shell, "service-menu.png");
             if (!Descendants((FrameworkElement)popup.Content).OfType<Ui.ListView>().Any(list => list.Items.Count > 10))
                 throw new InvalidOperationException("Menu commands");
             model.Current!.Report = "pending";
@@ -761,7 +936,7 @@ internal static class PreviewChecks
             model.Relocalize();
             if (model.Current.Report != "preserve-report")
                 throw new InvalidOperationException("Language refresh started another preflight");
-            for (int tab = 1; tab <= 4; tab++)
+            foreach (int tab in new[] { 1, 2, 4 })
             {
                 model.TabCommand.Execute(tab.ToString());
                 await Task.Delay(200);
@@ -779,10 +954,6 @@ internal static class PreviewChecks
                     if (model.StatusReport.Contains("Monitor") || !model.StatusReport.Contains(model.Current!.Unit))
                         throw new InvalidOperationException("Preflight did not follow server selection");
                     model.SelectedRow = model.Rows[0];
-                }
-                if (tab == 3)
-                {
-                    Capture(window, "policy.png");
                 }
             }
             model.TabCommand.Execute("0");

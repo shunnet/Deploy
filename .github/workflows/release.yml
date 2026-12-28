@@ -24,6 +24,7 @@ jobs:
           for file in Snet.Deploy/services/*.sh; do bash -n "$file"; done
           bash tests/monitor.sh
           bash tests/rollout.sh
+          /usr/bin/python3 -B tests/netplan_test.py
 
   verify:
     runs-on: windows-latest

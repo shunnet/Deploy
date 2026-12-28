@@ -34,6 +34,19 @@ public sealed record PackageProfile(Guid Id, string Name, Target Settings)
         Snapshot = host.Snapshot, History = host.History, SshVerified = host.SshVerified, State = host.State, Report = host.Report, Stage = host.Stage, Interrupted = host.Interrupted
     };
 
+    /// <summary>沿用启动配置中的首个协议和端口，用服务器地址替换本地监听地址。</summary>
+    /// <param name="host">所选服务器的 IP 地址或主机名，不含 SSH 端口。</param>
+    /// <returns>在客户端浏览器打开的地址，主机或监听配置不可用时返回空。</returns>
+    internal Uri? GetVisitAddress(string? host)
+    {
+        if (string.IsNullOrWhiteSpace(host) || Uri.CheckHostName(host) == UriHostNameType.Unknown ||
+            Settings.ListenUrl is not { Length: > 0 and < 512 } urls ||
+            Target.ParseListener(urls.Split(';', 2)[0]) is not { } listener)
+            return null;
+        var address = new UriBuilder(listener.Scheme, host, listener.Port).Uri;
+        return address.Host is "0.0.0.0" or "[::]" ? null : address;
+    }
+
     /// <summary>发布版本缺省时由清单读取。</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string Version => Settings.ReleaseVersion == "" ? Translate("自动", "Auto") : Settings.ReleaseVersion;

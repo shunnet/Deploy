@@ -56,7 +56,7 @@ Snet.Deploy separates **what to run** from **where to run it**. Define the monit
 
 [🌙 Windows WpfMUI desktop](images/wpf.png) · [⚙️ Startup settings](images/wpf-editor-en.png) · [💽 Disks](images/wpf-files-en.png)
 
-> Screenshots show the current source in offline preview. Network settings, Terminal and Disks are not included in v0.6.1.
+> Screenshots show the current source in offline preview. The Open in browser button, network settings, Terminal and Disks are not included in v0.6.1.
 
 ## 📦 Installation and requirements
 
@@ -95,6 +95,12 @@ Use **+** next to server search to open the server editor directly. Select exist
 Test SSH in the server editor before saving. Search for a package or clear the search and use the arrows to change the deployment order. A green check indicates assignment. **Active** identifies the service targeted by management commands. Changing the active package preserves deployment order. Click a linked package for service controls, logs and rollback. The row deploy action prepares all packages first and installs them sequentially. Failure stops subsequent packages on that host and keeps successful services. Shared edits apply on the next deployment. Unlink before deleting. Legacy targets migrate to individual packages.
 
 Connection tests and diagnostics preserve failed deployments for retry. Deploying takes priority over preflight and live viewers. If another operation cannot be interrupted, the batch does not start. The log identifies the busy host.
+
+### 🌐 Open a package in the browser
+
+Select a server and hover over the **Open in browser** icon at the far right of a package row to check the URL. Click to open it in your default browser. For server `192.0.2.7` and listener `http://0.0.0.0:8868`, the URL is `http://192.0.2.7:8868/`. If several listeners are configured, the first supplies the scheme and port.
+
+This works without an SSH connection and leaves the active service unchanged. The button is disabled for unassigned packages or an invalid host or port. Access still depends on the application's network binding and permissions.
 
 ### 🐧 Ubuntu requirements
 

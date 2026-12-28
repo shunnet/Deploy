@@ -766,6 +766,11 @@
                         <ui:ListView.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>
+                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource PackageAction}" Width="34"
+                                               Command="{Binding DataContext.VisitPackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}"
+                                               ToolTip="{Binding VisitHint}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{local:Text '访问部署包','Open in browser'}">
+                                        <md:PackIcon Kind="OpenInNew"/>
+                                    </ui:Button>
                                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource PackageAction}" Width="34" Command="{Binding DataContext.RemovePackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{local:Text '删除部署包','Delete package'}"><md:PackIcon Kind="DeleteOutline"/></ui:Button>
                                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource PackageAction}" Width="34" Command="{Binding DataContext.EditPackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{local:Text '编辑部署包','Edit package'}"><md:PackIcon Kind="PencilOutline"/></ui:Button>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0" ToolTip="{Binding Version}">

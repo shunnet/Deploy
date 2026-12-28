@@ -1,8 +1,13 @@
 namespace Snet.Deploy;
 
-/// <summary>窗口、文件选择与剪贴板的视图边界。</summary>
+/// <summary>窗口、文件选择、浏览器与剪贴板的视图边界。</summary>
 internal interface IDesktopDialogs
 {
+    /// <summary>通过系统默认浏览器打开部署包地址。</summary>
+    /// <param name="address">已根据所选服务器生成的 HTTP 或 HTTPS 地址。</param>
+    /// <returns>系统接收打开请求的任务，不等待浏览器退出。</returns>
+    Task OpenBrowserAsync(Uri address);
+
     /// <summary>请求用户确认操作。</summary>
     /// <param name="title">对话框标题。</param>
     /// <param name="message">供用户核对的正文。</param>

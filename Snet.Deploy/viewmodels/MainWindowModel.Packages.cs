@@ -7,6 +7,7 @@ internal sealed partial class MainWindowModel
     IRelayCommand? addPackageCommand;
     IRelayCommand<PackageChoice>? editPackageCommand;
     IRelayCommand<PackageChoice>? activatePackageCommand;
+    IAsyncRelayCommand<PackageChoice>? visitPackageCommand;
     IAsyncRelayCommand<PackageChoice>? removePackageCommand;
 
     /// <summary>仅无服务器时展示引导。</summary>
@@ -50,6 +51,34 @@ internal sealed partial class MainWindowModel
 
     /// <summary>编辑共享包，保存时检查所有绑定主机。</summary>
     public IRelayCommand<PackageChoice> EditPackageCommand => editPackageCommand ??= new RelayCommand<PackageChoice>(row => EditPackage(row?.Package));
+
+    /// <summary>打开所在行部署包的地址，不改变当前服务或触发 SSH 操作。</summary>
+    public IAsyncRelayCommand<PackageChoice> VisitPackageCommand => visitPackageCommand ??=
+        new AsyncRelayCommand<PackageChoice>(VisitPackageAsync, row => row?.VisitAddress != null);
+
+    /// <summary>点击时重新确认主机和包的关联，离线演示仅记录目标地址。</summary>
+    /// <param name="row">用户点击的部署包行，可以不是当前活动包。</param>
+    /// <returns>将网页地址交给默认浏览器的任务。</returns>
+    async Task VisitPackageAsync(PackageChoice? row)
+    {
+        var server = Current;
+        if (closing || server == null || row == null || !PackageRows.Contains(row) ||
+            !server.PackageIds.Contains(row.Package.Id) || row.Package.GetVisitAddress(server.Host) is not { } address)
+            return;
+        if (preview)
+        {
+            Log(Translate("离线预览", "Offline preview") + " · " + address.AbsoluteUri, target: server);
+            return;
+        }
+        try
+        {
+            await dialogs.OpenBrowserAsync(address);
+        }
+        catch (Exception ex)
+        {
+            Log(Translate("无法打开默认浏览器", "Could not open the default browser") + " · " + address.AbsoluteUri + " · " + ex.Message, "Error", server);
+        }
+    }
 
     /// <summary>切换当前主机的服务操作目标，不改变绑定集合。</summary>
     public IRelayCommand<PackageChoice> ActivatePackageCommand => activatePackageCommand ??= new RelayCommand<PackageChoice>(row =>
@@ -132,7 +161,11 @@ internal sealed partial class MainWindowModel
             foreach (var row in PackageRows)
                 row.Selected = linked.Contains(row.Package.Id);
         foreach (var row in PackageRows)
+        {
             row.IsActive = row.Package.Id == Current?.ActivePackageId;
+            row.RefreshVisitAddress(Current?.Host);
+        }
+        visitPackageCommand?.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(PackageRows));
         OnPropertyChanged(nameof(ActiveChoice));
         OnPropertyChanged(nameof(ActivePackage));

@@ -724,7 +724,7 @@ internal static class PreviewChecks
         CheckPackageRow(row);
         CheckServerIcon(window);
         if (!Descendants(row).OfType<Ui.Button>().Select(item => item.Command).ToHashSet()
-                .SetEquals([model.ActivatePackageCommand, model.EditPackageCommand, model.RemovePackageCommand]))
+                .SetEquals([model.ActivatePackageCommand, model.EditPackageCommand, model.RemovePackageCommand, model.VisitPackageCommand]))
             throw new InvalidOperationException("Package commands must remain independent");
         var title = Descendants(button).OfType<TextBlockEx>().Single(text => text.Text == model.PackageRows[0].Package.Name);
         var expected = (SolidColorBrush)window.FindResource("TextFillColorPrimaryBrush");
@@ -742,6 +742,18 @@ internal static class PreviewChecks
         }
         CheckSelectionColors(window);
         Capture(window, "selected.png");
+        var server = model.Current;
+        var gateway = model.PackageRows[1];
+        var visit = Descendants(list).OfType<Ui.Button>().Single(item => item.Command == model.VisitPackageCommand && item.CommandParameter == gateway);
+        if (!visit.IsEnabled || !visit.IsVisible || visit.ToolTip is not string hint || !hint.Contains("http://192.168.10.11:7010/") ||
+            model.PackageRows[0].VisitAddress?.AbsoluteUri != "http://192.168.10.11:7000/" || model.VisitPackageCommand.CanExecute(model.PackageRows[2]))
+            throw new InvalidOperationException("Incorrect per-package browser action");
+        visit.Focus();
+        var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(visit);
+        ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
+        await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        if (model.Current != server || list.SelectedIndex != 0 || model.ActiveChoice != model.PackageRows[0])
+            throw new InvalidOperationException("Visiting a package switched the active service");
         list.SelectedIndex = -1;
     }
 
@@ -1678,6 +1690,8 @@ internal static class PreviewChecks
                 if (model.MonitorPaused || model.Tab != 1 || model.Metrics.Count != 4)
                     throw new InvalidOperationException("Resume failed");
                 model.FilterLogCommand.Execute(null);
+                if (!model.Output.Contains("http://192.168.10.11:7010/"))
+                    throw new InvalidOperationException("Offline browser action did not use the clicked package");
                 if (model.Output.Contains("[ Error ]") || !model.Output.Contains("[ Build ]"))
                     throw new InvalidOperationException("Log filter mixed server sessions");
                 model.FilterLogCommand.Execute(null);
@@ -1771,9 +1785,14 @@ internal static class PreviewChecks
                 throw new InvalidOperationException("Search changed project totals");
             await CheckRolloutAsync(window, model, true);
             model.Query = "no matching host";
+            if (model.PackageRows.Any(row => model.VisitPackageCommand.CanExecute(row)))
+                throw new InvalidOperationException("Visit action retained a hidden host");
             if (model.Current != null || model.SelectedRow != null || model.CanMonitor || model.ActiveChoice != null)
                 throw new InvalidOperationException("Invisible selection remained actionable");
             model.Query = "192.168.10.12";
+            if (model.VisitPackageCommand.CanExecute(model.PackageRows[0]) || !model.VisitPackageCommand.CanExecute(model.PackageRows[1]) ||
+                model.PackageRows[1].VisitAddress?.AbsoluteUri != "http://192.168.10.12:7010/")
+                throw new InvalidOperationException("Visit action did not follow server selection");
             if (model.SelectedRow == null || model.Current?.Host != "192.168.10.12")
                 throw new InvalidOperationException("Selection did not follow search");
             await CheckSearchAsync(search, model, "", 8);

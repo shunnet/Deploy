@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using System.Diagnostics;
 using System.Windows.Data;
 using SnetMessageBox = Snet.Windows.Controls.message.MessageBox;
 using SnetMessageButton = Snet.Windows.Controls.@enum.MessageBoxButton;
@@ -6,9 +7,22 @@ using SnetMessageImage = Snet.Windows.Controls.@enum.MessageBoxImage;
 
 namespace Snet.Deploy;
 
-/// <summary>适配工作台模态对话框、系统文件选择器与剪贴板。</summary>
+/// <summary>适配工作台模态对话框、系统文件选择器、浏览器与剪贴板。</summary>
 internal sealed class DesktopDialogs : IDesktopDialogs
 {
+    /// <summary>在后台调用系统的网页关联程序，避免阻塞界面。</summary>
+    /// <param name="address">不含凭据的 HTTP 或 HTTPS 访问地址。</param>
+    /// <returns>启动请求完成后释放本地进程句柄，浏览器保持运行。</returns>
+    public Task OpenBrowserAsync(Uri address)
+    {
+        if (!address.IsAbsoluteUri || address.Scheme is not ("http" or "https") || address.UserInfo.Length != 0)
+            throw new ArgumentException(Translate("无效的访问地址", "Invalid web address"), nameof(address));
+        return Task.Run(() =>
+        {
+            using var browser = Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
+        });
+    }
+
     /// <summary>延迟获取窗口，避免与主窗口模型循环依赖。</summary>
     static Window Owner => Application.Current.MainWindow;
 

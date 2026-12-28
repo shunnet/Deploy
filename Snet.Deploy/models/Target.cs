@@ -256,6 +256,13 @@ public sealed record Target
     /// <returns>长度和字符均满足规则时返回真。</returns>
     static bool Match(string? s, string pat) => s is { Length: > 0 and < 512 } && Regex.IsMatch(s, @"\A" + pat + @"\z");
 
+    /// <summary>按部署配置规则解析一条带明确端口的 HTTP 或 HTTPS 监听地址。</summary>
+    /// <param name="address">单个监听地址，不含分号。</param>
+    /// <returns>合法地址，缺少端口或格式不正确时返回空。</returns>
+    internal static Uri? ParseListener(string address) =>
+        Match(address, @"https?://[A-Za-z0-9.-]+:[0-9]{1,5}") &&
+        Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Port > 0 ? uri : null;
+
     /// <summary>验证启动字段，整段编辑时无需先填写 SSH 地址。</summary>
     public void ValidateStartup()
     {
@@ -266,8 +273,7 @@ public sealed record Target
             ReleaseVersion != "" && !ValidVersion(ReleaseVersion) ||
             Arguments != "" && !Match(Arguments, @"[A-Za-z0-9_:./=,+@ -]+"))
             throw new InvalidDataException(Translate("请检查 dotnet 路径、版本和参数，不支持 shell 表达式", "Check runtime, version and arguments. No shell syntax."));
-        if (ListenUrl is not { Length: < 512 } || ListenUrl != "" && ListenUrl.Split(';').Any(address => !Match(address, @"https?://[A-Za-z0-9.-]+:[0-9]{1,5}") ||
-            !Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Port < 1))
+        if (ListenUrl is not { Length: < 512 } || ListenUrl != "" && ListenUrl.Split(';').Any(address => ParseListener(address) == null))
             throw new InvalidDataException(Translate("请填写有效监听地址和端口，如 http://0.0.0.0:7000，多个地址用分号分隔", "Use a URL and port, e.g. http://0.0.0.0:7000. Separate URLs with semicolons."));
         if (EnvironmentLines is not { Length: <= 4096 } || EnvironmentLines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Any(line =>
             !Match(line, @"[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_:/.,+=@ -]*") ||

@@ -577,8 +577,9 @@ internal static class PreviewChecks
     /// <summary>用离线记录复核无显卡、首帧、短历史和缩放，随后恢复演示数据。</summary>
     /// <param name="window">需要调整尺寸的演示窗口。</param>
     /// <param name="model">持有离线采样历史的工作台。</param>
+    /// <param name="compact">主窗口 XAML 指定的最小尺寸。</param>
     /// <returns>验证曲线并还原窗口的任务。</returns>
-    static async Task CheckMetricLayoutAsync(MainWindow window, MainWindowModel model)
+    static async Task CheckMetricLayoutAsync(MainWindow window, MainWindowModel model, Size compact)
     {
         var history = model.Current!.History;
         var saved = history.ToArray();
@@ -609,9 +610,7 @@ internal static class PreviewChecks
                 await Task.Delay(100);
                 window.UpdateLayout();
                 var charts = Descendants(window).OfType<MetricChart>().Where(chart => chart.IsVisible).ToArray();
-                // 按实际窗口高度在最小窗口与设计尺寸之间插值，兼容小分辨率的 CI 桌面。
-                double scale = Math.Clamp((window.ActualHeight - window.MinHeight) / (880 - window.MinHeight), 0, 1);
-                double minimumHeight = 75 + 75 * scale;
+                const double minimumHeight = 150;
                 if (charts.Length == 2 && charts.All(chart => chart.Points?.Count == 1 && chart.ActualHeight >= minimumHeight && chart.ActualWidth >= 100))
                     break;
                 if (attempt >= 24)
@@ -625,9 +624,13 @@ internal static class PreviewChecks
             if (model.Metrics.Any(metric => metric.Points.Count != 5 || metric.Points[0].X != 0 || metric.Points[^1].X != 1))
                 throw new InvalidOperationException("Short history does not use full width");
             Capture(window, "monitor-cpu.png");
-            window.Width = window.MinWidth;
-            window.Height = window.MinHeight;
+            window.MinWidth = compact.Width;
+            window.MinHeight = compact.Height;
+            window.Width = compact.Width;
+            window.Height = compact.Height;
             await Task.Delay(250);
+            if (Math.Abs(window.ActualWidth - compact.Width) > 1 || Math.Abs(window.ActualHeight - compact.Height) > 1)
+                throw new InvalidOperationException($"Compact layout size {window.RenderSize}, expected {compact}");
             CheckServerIcon(window);
             CheckWorkspaceEdges(Descendants(window).OfType<Workbench>().Single());
             Capture(window, "monitor-small.png");
@@ -638,6 +641,8 @@ internal static class PreviewChecks
         }
         finally
         {
+            window.MinWidth = width;
+            window.MinHeight = height;
             window.Width = width;
             window.Height = height;
             history.Clear();
@@ -702,21 +707,41 @@ internal static class PreviewChecks
 
     /// <summary>校验部署包行的四边内距以及独立按钮命中区域，避免行内再画一层背景。</summary>
     /// <param name="row">工作台或服务器编辑器中已完成布局的部署包行。</param>
-    internal static void CheckPackageRow(FrameworkElement row)
+    /// <param name="serverSurface">工作台的服务器行背景，编辑器独立使用等宽内边距。</param>
+    internal static void CheckPackageRow(FrameworkElement row, System.Windows.Controls.Border? serverSurface = null)
     {
         var surface = Descendants(row).OfType<System.Windows.Controls.Border>().Single(item => item.Name == "RowSurface");
+        if (serverSurface != null && Math.Abs(surface.ActualHeight - serverSurface.ActualHeight) > 1)
+            throw new InvalidOperationException($"Row height mismatch: package {surface.ActualHeight}, server {serverSurface.ActualHeight}");
         var content = surface.Child;
         var bounds = content.TransformToAncestor(surface).TransformBounds(new Rect(content.RenderSize));
         double[] padding = [bounds.Left, bounds.Top, surface.ActualWidth - bounds.Right, surface.ActualHeight - bounds.Bottom];
-        if (padding.Min() <= 0 || padding.Max() - padding.Min() > 1 || row.Margin != new Thickness(4))
+        var inset = serverSurface?.Padding ?? new Thickness(10);
+        double[] expected = [inset.Left, inset.Top, inset.Right, inset.Bottom];
+        if (padding.Min() <= 0 || padding.Where((value, index) => Math.Abs(value - expected[index]) > 1).Any() || row.Margin != new Thickness(4))
             throw new InvalidOperationException("Uneven package row spacing: " + string.Join(", ", padding));
         foreach (var button in Descendants(row).OfType<Ui.Button>().Where(item => item.IsVisible && item.IsEnabled))
         {
             var center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2), row);
+            if (serverSurface != null && Math.Abs(center.Y - row.ActualHeight / 2) > 1)
+                throw new InvalidOperationException($"Package action is off-center: {button.ToolTip}");
             if (row.InputHitTest(center) is not DependencyObject hit || (hit != button && !button.IsAncestorOf(hit)) ||
                 VisualTreeHelper.GetChild(button, 0) is not System.Windows.Controls.Grid { Background: SolidColorBrush { Color.A: 0 } })
                 throw new InvalidOperationException($"Nested background or blocked package action: {button.ToolTip}");
         }
+    }
+
+    /// <summary>核对工作台实际显示的访问按钮与当前服务器勾选的部署包完全一致。</summary>
+    /// <param name="window">已加载部署包列表的工作台。</param>
+    /// <param name="model">提供当前服务器和包关联的离线模型。</param>
+    static void CheckVisitButtons(MainWindow window, MainWindowModel model)
+    {
+        window.UpdateLayout();
+        var list = Descendants(window).OfType<Ui.ListView>().Single(item => item.ItemsSource == model.PackageRows);
+        var buttons = Descendants(list).OfType<Ui.Button>().Where(item => item.Command == model.VisitPackageCommand).ToArray();
+        var visible = buttons.Where(item => item.IsVisible).Select(item => ((PackageChoice)item.CommandParameter).Package.Id).ToHashSet();
+        if (buttons.Length != model.PackageRows.Count || !visible.SetEquals(model.Current?.PackageIds ?? []))
+            throw new InvalidOperationException("Package visit icons do not match the selected server's assignments");
     }
 
     /// <summary>在选中并聚焦部署包后核对列表文字，防止按钮状态覆盖主题前景色。</summary>
@@ -731,7 +756,11 @@ internal static class PreviewChecks
         button.Focus();
         await Task.Delay(180);
         var row = (FrameworkElement)list.ItemContainerGenerator.ContainerFromIndex(0);
-        CheckPackageRow(row);
+        var servers = Descendants(window).OfType<Workbench>().Single().ServerPane.Servers;
+        var selectedServer = (FrameworkElement)servers.ItemContainerGenerator.ContainerFromItem(servers.SelectedItem);
+        var highlight = Descendants(selectedServer).OfType<System.Windows.Controls.Border>().Single(item => item.Name == "RowSurface");
+        foreach (var package in model.PackageRows)
+            CheckPackageRow((FrameworkElement)list.ItemContainerGenerator.ContainerFromItem(package), highlight);
         CheckServerIcon(window);
         if (!Descendants(row).OfType<Ui.Button>().Select(item => item.Command).ToHashSet()
                 .SetEquals([model.ActivatePackageCommand, model.EditPackageCommand, model.RemovePackageCommand, model.VisitPackageCommand]))
@@ -752,6 +781,7 @@ internal static class PreviewChecks
         }
         CheckSelectionColors(window);
         Capture(window, "selected.png");
+        CheckVisitButtons(window, model);
         var server = model.Current;
         var gateway = model.PackageRows[1];
         var visit = Descendants(list).OfType<Ui.Button>().Single(item => item.Command == model.VisitPackageCommand && item.CommandParameter == gateway);
@@ -1668,8 +1698,9 @@ internal static class PreviewChecks
     /// <param name="window">离线工作台窗口。</param>
     /// <param name="model">仅含演示数据的窗口模型。</param>
     /// <param name="args">决定语言、主题和空数据模式的启动参数。</param>
+    /// <param name="compact">主窗口 XAML 定义的最小可用尺寸。</param>
     /// <returns>离线交互回归任务。</returns>
-    public static async Task RunAsync(MainWindow window, MainWindowModel model, string[] args)
+    public static async Task RunAsync(MainWindow window, MainWindowModel model, string[] args, Size compact)
     {
         try
         {
@@ -1788,18 +1819,21 @@ internal static class PreviewChecks
             model.SelectedRow = model.Rows[0];
             if (model.PackageRows.Count(row => row.Selected) != 2)
                 throw new InvalidOperationException("Multiple packages");
-            await CheckMetricLayoutAsync(window, model);
+            await CheckMetricLayoutAsync(window, model, compact);
             var search = Descendants(window).OfType<TextBoxEx>().First(x => x.Name == "Search");
             await CheckSearchAsync(search, model, "192.168.10.11", 1);
             if (workspace.ProjectTotals.DataContext is not DeploymentSummary(8, 1, 1))
                 throw new InvalidOperationException("Search changed project totals");
             await CheckRolloutAsync(window, model, true);
             model.Query = "no matching host";
+            CheckVisitButtons(window, model);
             if (model.PackageRows.Any(row => model.VisitPackageCommand.CanExecute(row)))
                 throw new InvalidOperationException("Visit action retained a hidden host");
             if (model.Current != null || model.SelectedRow != null || model.CanMonitor || model.ActiveChoice != null)
                 throw new InvalidOperationException("Invisible selection remained actionable");
             model.Query = "192.168.10.12";
+            CheckVisitButtons(window, model);
+            Capture(window, "package-visit.png");
             if (model.VisitPackageCommand.CanExecute(model.PackageRows[0]) || !model.VisitPackageCommand.CanExecute(model.PackageRows[1]) ||
                 model.PackageRows[1].VisitAddress?.AbsoluteUri != "http://192.168.10.12:7010/")
                 throw new InvalidOperationException("Visit action did not follow server selection");

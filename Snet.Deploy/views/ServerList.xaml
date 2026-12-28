@@ -88,8 +88,7 @@
                 ItemsSource="{Binding Rows}"
                 SelectedItem="{Binding SelectedRow,Mode=TwoWay}">
                 <ui:ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem" BasedOn="{StaticResource WorkspaceRow}">
-                        <Setter Property="Padding" Value="10,4,14,4"/>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource SummaryRow}">
                         <Style.Triggers>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
@@ -99,7 +98,7 @@
                 </ui:ListView.ItemContainerStyle>
                 <ui:ListView.ItemTemplate>
                     <DataTemplate>
-                        <Grid MinHeight="40">
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="108"/>

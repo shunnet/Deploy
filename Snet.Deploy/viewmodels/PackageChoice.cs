@@ -21,7 +21,6 @@ internal sealed class PackageChoice : BindNotify
     /// <summary>鼠标悬停时显示实际访问地址或无法访问的原因。</summary>
     public string VisitHint => VisitAddress != null
         ? Translate("在浏览器中访问", "Open in browser") + " · " + VisitAddress.AbsoluteUri
-        : !Selected ? Translate("请选择已关联此部署包的服务器", "Select a server linked to this package")
         : Translate("请检查服务器地址和部署包的监听端口", "Check the server address and package listening port");
 
     /// <summary>切换服务器、更新配置或切换语言时同步访问地址及提示。</summary>

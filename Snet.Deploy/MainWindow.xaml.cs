@@ -19,8 +19,15 @@ public partial class MainWindow : WindowBase
     {
         InitializeComponent();
         // 离线回归先验证 XAML 设计尺寸，再主动缩到最小尺寸，不受构建机桌面大小影响。
-        bool smoke = options.Preview && options.Smoke;
-        if (!smoke)
+        if (options.Preview && options.Smoke)
+        {
+            // 无交互桌面还会限制窗口的最大跟踪尺寸，先锁定设计尺寸，再由回归用例主动缩放。
+            var compact = new Size(MinWidth, MinHeight);
+            MinWidth = Width;
+            MinHeight = Height;
+            Loaded += async (_, _) => await PreviewChecks.RunAsync(this, Model, options.Arguments, compact);
+        }
+        else
         {
             var area = SystemParameters.WorkArea;
             MinWidth = Math.Min(MinWidth, area.Width);
@@ -44,8 +51,6 @@ public partial class MainWindow : WindowBase
         });
         Closing += (_, e) => e.Cancel = !Model.CanClose();
         Closed += (_, _) => Model.Dispose();
-        if (smoke)
-            Loaded += async (_, _) => await PreviewChecks.RunAsync(this, Model, options.Arguments);
     }
 
     /// <summary>切换 32 位客户端主题，在主题资源更新后同步合成层颜色。</summary>

@@ -100,7 +100,7 @@ Connection tests and diagnostics preserve failed deployments for retry. Deployin
 
 Select a server and hover over the **Open in browser** icon at the far right of a package row to check the URL. Click to open it in your default browser. For server `192.0.2.7` and listener `http://0.0.0.0:8868`, the URL is `http://192.0.2.7:8868/`. If several listeners are configured, the first supplies the scheme and port.
 
-This works without an SSH connection and leaves the active service unchanged. The button is disabled for unassigned packages or an invalid host or port. Access still depends on the application's network binding and permissions.
+Only packages assigned to the selected server show this icon. Open each one independently without connecting to SSH or changing the active service. An invalid host or port disables the button. Access still depends on the application's network binding and permissions.
 
 ### 🐧 Ubuntu requirements
 

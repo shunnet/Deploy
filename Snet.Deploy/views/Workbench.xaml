@@ -766,7 +766,7 @@
                         <ui:ListView.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>
-                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource PackageAction}" Width="34"
+                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource VisitPackageAction}" Width="34"
                                                Command="{Binding DataContext.VisitPackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}"
                                                ToolTip="{Binding VisitHint}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{local:Text '访问部署包','Open in browser'}">
                                         <md:PackIcon Kind="OpenInNew"/>

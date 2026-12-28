@@ -130,7 +130,7 @@
                 </DockPanel>
                 <ui:ListView x:Name="Packages" Style="{StaticResource PackageList}" Margin="4,0,4,4" ItemsSource="{Binding FilteredChoices}">
                     <ui:ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem" BasedOn="{StaticResource PackageRow}">
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource WorkspaceRow}">
                             <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Selected}" Value="True">

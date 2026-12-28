@@ -581,10 +581,11 @@
                                             </GroupBox.Header>
                                             <Grid Margin="10,5,10,6">
                                                 <Grid.RowDefinitions>
-                                                    <RowDefinition Height="*" MinHeight="84"/>
+                                                    <!-- 小窗口为标题和时间标签保留字体度量差异所需的空间。 -->
+                                                    <RowDefinition Height="*" MinHeight="80"/>
                                                     <RowDefinition Height="Auto"/>
                                                 </Grid.RowDefinitions>
-                                                <Grid Margin="0,0,0,3">
+                                                <Grid Margin="0,0,0,2">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto"/>
                                                         <ColumnDefinition Width="*"/>

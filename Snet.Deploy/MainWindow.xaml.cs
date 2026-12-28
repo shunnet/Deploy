@@ -18,11 +18,16 @@ public partial class MainWindow : WindowBase
     public MainWindow(StartupOptions options)
     {
         InitializeComponent();
-        var area = SystemParameters.WorkArea;
-        MinWidth = Math.Min(MinWidth, area.Width);
-        MinHeight = Math.Min(MinHeight, area.Height);
-        Width = Math.Min(Width, area.Width);
-        Height = Math.Min(Height, area.Height);
+        // 离线回归先验证 XAML 设计尺寸，再主动缩到最小尺寸，不受构建机桌面大小影响。
+        bool smoke = options.Preview && options.Smoke;
+        if (!smoke)
+        {
+            var area = SystemParameters.WorkArea;
+            MinWidth = Math.Min(MinWidth, area.Width);
+            MinHeight = Math.Min(MinHeight, area.Height);
+            Width = Math.Min(Width, area.Width);
+            Height = Math.Min(Height, area.Height);
+        }
         AddHandler(DialogHost.DialogOpenedEvent, new DialogOpenedEventHandler(OnMessageOpened));
         using var stream = typeof(App).Assembly.GetManifestResourceStream("Snet.Deploy.icon.ico")!;
         Icon = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
@@ -39,7 +44,7 @@ public partial class MainWindow : WindowBase
         });
         Closing += (_, e) => e.Cancel = !Model.CanClose();
         Closed += (_, _) => Model.Dispose();
-        if (options.Preview && options.Smoke)
+        if (smoke)
             Loaded += async (_, _) => await PreviewChecks.RunAsync(this, Model, options.Arguments);
     }
 

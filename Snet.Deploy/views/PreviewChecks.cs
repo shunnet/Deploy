@@ -45,8 +45,18 @@ internal static class PreviewChecks
         if (files.TargetPath != "/data" || files.Detail != data || !data.Active || files.FreeText.Length == 0)
             throw new InvalidOperationException("Mounted volume did not update the file destination");
         await Task.Delay(150);
-        if (!small && view.DiskInspector.DetailsScroll.ScrollableHeight > 1)
-            throw new InvalidOperationException($"Disk details need {view.DiskInspector.DetailsScroll.ScrollableHeight} more pixels");
+        var scroll = view.DiskInspector.DetailsScroll;
+        if (!small && scroll.ScrollableHeight > 1)
+            throw new InvalidOperationException($"Disk details need {scroll.ScrollableHeight} more pixels at {window.RenderSize}, viewport {scroll.ViewportHeight}");
+        if (small && scroll.ScrollableHeight > 1)
+        {
+            scroll.ScrollToEnd();
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+            if (scroll.ScrollableHeight - scroll.VerticalOffset > 1)
+                throw new InvalidOperationException("Cannot reach the bottom of disk details in the compact window");
+            scroll.ScrollToTop();
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
         Capture(window, small ? "disk-detail-small.png" : "disk-detail.png");
         await files.SelectDiskCommand.ExecuteAsync(spare);
         view.UpdateLayout();

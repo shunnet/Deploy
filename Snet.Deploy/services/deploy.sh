@@ -39,7 +39,12 @@ owned_unit() {
         { if [ "$scope" = system ]; then grep -Fxq "$user_line" "$1"; else ! grep -q '^User=' "$1"; fi; }
 }
 valid_release() {
-    [[ "$1" =~ ^releases/[0-9a-f]{32}$ ]] && [ -d "$base/$1" ] && [ ! -L "$base/$1" ]
+    local tag="$base/$1/.snet-version"
+    [[ "$1" =~ ^releases/[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$ ]] &&
+        [ -d "$base/$1" ] && [ ! -L "$base/$1" ] && [ ! -L "$tag" ] &&
+        { [ ! -e "$tag" ] || [ -f "$tag" ]; } || return 1
+    # Legacy GUID releases may have no metadata, or carry a separate version number.
+    [[ "$1" =~ ^releases/[0-9a-f]{32}$ ]] || { [ -f "$tag" ] && [ "releases/$(head -c 256 "$tag")" = "$1" ]; }
 }
 check_ownership() {
     local owner active path
@@ -148,17 +153,44 @@ if [ "$action" = manage ]; then
 fi
 [[ "$id" =~ ^[0-9a-f]{32}$ ]] || die "Invalid release ID"
 if [ "$action" = deploy ]; then
+    [[ -z "${version:-}" || "$version" =~ ^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$ ]] || die "Invalid release version"
+    [ ! -L backups ] && { [ ! -e backups ] || [ -d backups ]; } || die "Invalid backup directory"
     (set -C; printf '%s\n%s %s\n' "$service" "$scope" "$user" > ".owner-$id")
     mv -Tf ".owner-$id" .snet-service
     mkdir -p releases
+    mkdir -p -m 700 backups
 fi
 same=0
 old=$(readlink current || true)
 previous=$(readlink previous || true)
 work=$(mktemp -d)
-wasEnabled=0; wasActive=0; phase=prepare; created=""
-ctl is-enabled --quiet "$service.service" && wasEnabled=1
-ctl is-active --quiet "$service.service" && wasActive=1
+wasEnabled=0; wasActive=0; phase=prepare; stage=""; candidate=""; replace=0
+
+# A query failure must never be interpreted as "the old service was stopped".
+stopped() {
+    local state
+    state=$(ctl show -p ActiveState --value "$service.service") || return 1
+    [[ "$state" = inactive || "$state" = failed ]]
+}
+stop_original() {
+    local state
+    [ -f "$unit" ] || return 0
+    state=$(ctl show -p UnitFileState --value "$service.service") || die "无法确认原服务自启状态 / Cannot determine original startup state"
+    case "$state" in
+        enabled) wasEnabled=1 ;;
+        disabled) wasEnabled=0 ;;
+        *) die "无法确认原服务自启状态 / Cannot determine original startup state" ;;
+    esac
+    state=$(ctl show -p ActiveState --value "$service.service") || die "原服务状态无法读取 / Cannot determine original service state"
+    case "$state" in
+        active) wasActive=1 ;;
+        inactive|failed) wasActive=0 ;;
+        *) die "原服务状态不稳定或无法读取 / Cannot determine original service state" ;;
+    esac
+    phase=copying
+    manage stop "$service.service"
+    stopped || die "服务未停止 / Service did not stop"
+}
 
 # Replace symlinks atomically; never follow a directory-valued link.
 switch_link() {
@@ -171,22 +203,54 @@ switch_link() {
 restore_file() {
     if [ -f "$1" ]; then admin install -m 644 "$1" "$2"; else admin rm -f -- "$2"; fi
 }
+# A fixed version may still be current or previous. Exchange the two directories
+# in a single filesystem operation so either name remains valid at all times.
+move_release() {
+    python3 - "$1" "$2" "$3" <<'PY'
+import ctypes, os, sys
+source, target, replace = sys.argv[1:]
+rename = ctypes.CDLL(None, use_errno=True).renameat2
+flags = 2 if replace == '1' else 1  # RENAME_EXCHANGE or RENAME_NOREPLACE
+if rename(-100, os.fsencode(source), -100, os.fsencode(target), flags):
+    error = ctypes.get_errno()
+    raise OSError(error, os.strerror(error), target)
+PY
+}
+resume_original() {
+    if [ "$wasActive" = 1 ] && ! ctl is-active --quiet "$service.service"; then
+        manage start "$service.service" && ctl is-active --quiet "$service.service"
+    fi
+}
 recover() {
     local failed=0
     echo "验证未完成，尝试恢复 / Attempting recovery" >&2
-    if [ -f "$unit" ]; then manage disable --now "$service.service" || failed=1; fi
+    # Failure before the swap leaves the original tree and unit untouched.
+    if [ "$phase" = copying ]; then resume_original || return 1; return 0; fi
+    if [ "$phase" = switching ] && [ -f "$unit" ]; then
+        manage stop "$service.service" && stopped || return 1
+        manage disable "$service.service" || failed=1
+    fi
+    # Check the actual inode, including a signal arriving just after renameat2.
+    if [ "$action" = deploy ]; then
+        if [ "$(stat -c '%d:%i' -- "$dest" 2>/dev/null)" = "$candidate" ]; then
+            move_release "$dest" "$stage" "$replace" || return 1
+        elif [ "$(stat -c '%d:%i' -- "$stage" 2>/dev/null)" != "$candidate" ]; then
+            return 1
+        fi
+        if [ "$phase" = publishing ]; then resume_original || return 1; return 0; fi
+    fi
     rm -f -- ".next-$id"
-    switch_link "$old" current || failed=1
+    switch_link "$old" current || return 1
     switch_link "$previous" previous || failed=1
-    restore_file "$work/old" "$unit" || failed=1
+    restore_file "$work/old" "$unit" || return 1
     restore_file "$work/previous" "$snapshot" || failed=1
-    manage daemon-reload || failed=1
+    manage daemon-reload || return 1
     if [ "$wasEnabled" = 1 ]; then
         manage enable "$service.service" && ctl is-enabled --quiet "$service.service" || failed=1
+    elif [ -f "$unit" ]; then
+        [ "$(ctl show -p UnitFileState --value "$service.service")" = disabled ] || failed=1
     fi
-    if [ "$wasActive" = 1 ]; then
-        manage start "$service.service" && ctl is-active --quiet "$service.service" || failed=1
-    fi
+    resume_original || failed=1
     [ "$(readlink current || true)" = "$old" ] && [ "$(readlink previous || true)" = "$previous" ] || failed=1
     [ "$failed" = 0 ]
 }
@@ -195,7 +259,11 @@ recover() {
 # "unpublished" is only used before switching any links or launching a unit.
 cleanup_release() {
     local release=$1
-    valid_release "$release" || return 0
+    if [ -n "$stage" ] && [ "$release" = "$stage" ]; then
+        [ -d "$stage" ] && [ ! -L "$stage" ] || return 0
+    else
+        valid_release "$release" || return 0
+    fi
     [ "$release" != "$(readlink current || true)" ] && [ "$release" != "$(readlink previous || true)" ] || return 0
     python3 - "$release" "$2" <<'PY'
 import json, pathlib, shutil, sys
@@ -207,7 +275,8 @@ if sys.argv[2] != 'unpublished':
         sys.exit()
     with manifest.open() as f:
         expected = json.load(f)
-    actual = {}
+    if not isinstance(expected, dict):
+        sys.exit('Invalid release inventory')
     for path in root.rglob('*'):
         if path == manifest:
             continue
@@ -215,8 +284,10 @@ if sys.argv[2] != 'unpublished':
             print('Kept release with link or mount:', root)
             sys.exit()
         stat = path.stat()
-        actual[str(path.relative_to(root))] = [stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
-    if expected != actual:
+        if expected.pop(str(path.relative_to(root)), None) != [stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]:
+            print('Kept release with local changes:', root)
+            sys.exit()
+    if expected:
         print('Kept release with local changes:', root)
         sys.exit()
 shutil.rmtree(root)
@@ -225,18 +296,19 @@ PY
 finish() {
     status=$?
     trap - EXIT
-    trap '' HUP INT TERM
+    trap '' HUP INT TERM PIPE
     set +e
-    if [ "$phase" = switching ]; then
+    if [[ "$phase" = copying || "$phase" = publishing || "$phase" = switching ]]; then
         if recover; then
             echo "已恢复原服务状态 / Previous state restored" >&2
         else
-            echo "恢复未完成，请手动核实 / Recovery incomplete, verify service and links: $base" >&2
-            created=""
+            echo "恢复未完成，已保留现场 / Recovery incomplete, verify service, links and backups: $base $stage $work" >&2
+            exit 1
         fi
     fi
-    if [ "$phase" != committed ] && [ -n "$created" ]; then
-        cleanup_release "$created" "$phase" || echo "检查残留目录 / Check failed release: $created" >&2
+    if [ "$phase" != committed ] && [ -n "$stage" ]; then
+        if [ "$phase" != switching ]; then phase=unpublished; fi
+        cleanup_release "$stage" "$phase" || echo "检查残留目录 / Check failed release: $stage" >&2
     fi
     rm -f -- "$work/old" "$work/new" "$work/previous" "$work/history"
     rmdir "$work"
@@ -247,31 +319,41 @@ trap 'exit 130' HUP INT TERM
 [ ! -f "$unit" ] || cp -- "$unit" "$work/old"
 [ ! -f "$snapshot" ] || cp -- "$snapshot" "$work/previous"
 if [ "$action" = deploy ]; then
-    dest=releases/$id
-    mkdir "$dest"
-    created=$dest
+    dest=releases/${version:-$id}
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+        { [ "$dest" = "$old" ] || [ "$dest" = "$previous" ]; } &&
+            [ -n "${version:-}" ] && valid_release "$dest" && [ -f "$dest/.snet-version" ] &&
+            [ "$(head -c 256 "$dest/.snet-version")" = "$version" ] ||
+            die "同名目录不属于当前或上一版本 / Release directory conflict: $dest"
+        replace=1
+    fi
+    [ "$(stat -c %d releases)" = "$(stat -c %d backups)" ] || die "版本与备份目录必须在同一文件系统 / Different release filesystems"
+    mkdir "backups/$id"
+    stage=backups/$id
     phase=unpublished
-    if [ -n "${version:-}" ] && [ -n "$old" ] && [ -f "$old/.snet-version" ] && [ "$(cat "$old/.snet-version")" = "$version" ]; then same=1; fi
-    python3 - "$archive" "$dest" "$entry" "$runtime" "${version:-}" "${preserve:-1}" <<'PY'
-import sys,zipfile,os,shutil,json,subprocess,pathlib
-file,dest,entry,runtime,version,preserve=sys.argv[1:]
-root=pathlib.Path(dest)
+    if [ -n "${version:-}" ] && [ -n "$old" ] && [ -f "$old/.snet-version" ] && [ "$(head -c 256 "$old/.snet-version")" = "$version" ]; then same=1; fi
+    python3 - "$archive" "$stage" "$entry" "$runtime" <<'PY'
+import sys,zipfile,os,shutil,json,subprocess,stat
+file,dest,entry,runtime=sys.argv[1:]
 with zipfile.ZipFile(file) as z:
-    if shutil.disk_usage(dest).free < sum(i.file_size for i in z.infolist())+67108864: sys.exit("磁盘空间不足")
+    size = 0
+    names = set()
+    for item in z.infolist():
+        name = item.filename[:-1] if item.is_dir() else item.filename
+        parts = name.split('/')
+        if parts[0] in ('.snet-version', '.snet-files.json'):
+            sys.exit('Reserved deployment file in ZIP: ' + name)
+        if (name in names or any(part in ('', '.', '..') for part in parts) or '\\' in name
+                or item.orig_filename != item.filename or stat.S_ISLNK(item.external_attr >> 16)):
+            sys.exit('Invalid ZIP path: ' + name)
+        names.add(name)
+        size += item.file_size
+        if item.file_size > 4 << 30 or size > 8 << 30: sys.exit('ZIP size limit exceeded')
+    if entry not in names or os.path.basename(entry) != entry: sys.exit('Missing entry in ZIP')
+    if shutil.disk_usage(dest).free < size + 67108864: sys.exit("磁盘空间不足")
     z.extractall(dest)
 rc=json.load(open(os.path.join(dest,entry[:-4]+".runtimeconfig.json")))['runtimeOptions']
 if 'Microsoft.AspNetCore.App' in str(rc) and 'Microsoft.AspNetCore.App '+rc['tfm'][3:]+'.' not in subprocess.check_output([runtime,'--list-runtimes'],text=True): sys.exit("缺少 ASP.NET Core Runtime")
-production = pathlib.Path('current/appsettings.Production.json')
-if preserve == '1' and production.is_file() and not production.is_symlink():
-    shutil.copy(production, root)
-(root / '.snet-version').write_text(version + '\n')
-inventory = {}
-for path in root.rglob('*'):
-    if path.name == '.snet-files.json': sys.exit('Reserved deployment file in ZIP')
-    stat = path.stat()
-    inventory[str(path.relative_to(root))] = [stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
-with (root / '.snet-files.json').open('x') as f:
-    json.dump(inventory, f)
 PY
     settings=$(while IFS= read -r line; do
         if [ -n "$line" ]; then printf 'Environment="%s"\n' "$line"; fi
@@ -295,6 +377,98 @@ RestartSec=${restartSec:-5}
 [Install]
 WantedBy=$target
 EOF
+    # Do not copy a live database or miss a final write in the stop handler.
+    stop_original
+    python3 - "$old" "$stage" "${version:-}" "${preserve:-1}" <<'PY'
+import errno, fcntl, json, os, pathlib, re, shutil, stat, sys
+old, stage, version, preserve = sys.argv[1:]
+root = pathlib.Path(stage)
+reserved = {'.snet-version', '.snet-files.json'}
+files = []
+directories = []
+mounts = set()
+with open('/proc/self/mountinfo', 'rb') as mountinfo:
+    for line in mountinfo:
+        raw = re.sub(rb'\\([0-7]{3})', lambda match: bytes([int(match[1], 8)]), line.split()[4])
+        mounts.add(os.path.relpath(os.fsdecode(raw)))
+
+def copy_file(src, dst, before):
+    """Prefer a copy-on-write clone, never a hard link to a running or rollback release."""
+    global clone_supported
+    cloned = False
+    if clone_supported and before.st_size >= 1048576:
+        with open(src, 'rb', opener=lambda path, flags: os.open(path, flags | os.O_NOFOLLOW)) as source, \
+             open(dst, 'wb', opener=lambda path, flags: os.open(path, flags | os.O_NOFOLLOW)) as target:
+            try:
+                fcntl.ioctl(target, 0x40049409, source.fileno())  # Linux FICLONE
+                cloned = True
+            except OSError as error:
+                if error.errno not in (errno.EOPNOTSUPP, errno.ENOTTY, errno.EXDEV, errno.EINVAL, errno.ENOSYS):
+                    raise
+                clone_supported = False
+    if cloned:
+        shutil.copystat(src, dst, follow_symlinks=False)
+    else:
+        shutil.copy2(src, dst, follow_symlinks=False)
+    after = src.lstat()
+    result = dst.lstat()
+    if (not os.path.samestat(before, after) or before.st_ctime_ns != after.st_ctime_ns or
+            not stat.S_ISREG(result.st_mode) or result.st_size != before.st_size):
+        sys.exit('复制期间文件发生变化 / File changed during copy: ' + str(src))
+
+def scan(source, target, top=False):
+    """The freshly extracted tree is the package list, including implicit directories."""
+    with os.scandir(source) as entries:
+        for item in entries:
+            src, dst = pathlib.Path(item.path), target / item.name
+            info = item.stat(follow_symlinks=False)
+            folder = stat.S_ISDIR(info.st_mode)
+            if (not folder and not stat.S_ISREG(info.st_mode)) or str(src) in mounts:
+                sys.exit('不支持的链接、挂载或特殊文件 / Unsupported release entry: ' + str(src))
+            if top and item.name in reserved:
+                if folder: sys.exit('File type conflict: ' + str(src))
+                continue
+            exists = dst.exists()
+            if exists and folder != dst.is_dir():
+                sys.exit('文件与目录类型冲突 / File type conflict: ' + str(src))
+            if folder:
+                if not exists: dst.mkdir()
+                scan(src, dst)
+                directories.append((src, dst, info))
+            elif not exists or (top and preserve == '1' and item.name == 'appsettings.Production.json'):
+                files.append((src, dst, info))
+
+if old:
+    if old in mounts: sys.exit('Unsupported release entry: ' + old)
+    scan(pathlib.Path(old), root, True)
+required = sum(info.st_size for _, _, info in files)
+if shutil.disk_usage(root).free < required + 67108864:
+    sys.exit('保留现场数据的磁盘空间不足 / Insufficient disk space for retained files')
+clone_supported = True
+for src, dst, before in files:
+    copy_file(src, dst, before)
+for src, dst, before in directories:
+    if src.lstat().st_ctime_ns != before.st_ctime_ns:
+        sys.exit('复制期间目录发生变化 / Directory changed during copy: ' + str(src))
+    shutil.copystat(src, dst, follow_symlinks=False)
+if old:
+    print(f'已继承现场文件 / Retained files: {len(files)}, {required} bytes')
+(root / '.snet-version').write_text(version + '\n')
+del files, directories
+with (root / '.snet-files.json').open('x') as f:
+    f.write('{')
+    separator = ''
+    for path in root.rglob('*'):
+        if path == root / '.snet-files.json': continue
+        info = path.lstat()
+        key = json.dumps(str(path.relative_to(root)))
+        f.write(f'{separator}{key}:[{info.st_ino},{info.st_size},{info.st_mtime_ns},{info.st_ctime_ns}]')
+        separator = ','
+    f.write('}')
+PY
+    candidate=$(stat -c '%d:%i' -- "$stage")
+    phase=publishing
+    move_release "$stage" "$dest" "$replace"
 else
     dest=$previous
     [ "$dest" != "$old" ] && valid_release "$dest" || die "没有可回滚的兼容版本 / No compatible release"
@@ -318,6 +492,7 @@ else
     [[ "$rollbackEntry" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.dll$ ]] &&
         [ "$assembly" = "$base/current/$rollbackEntry" ] && [ -f "$dest/$rollbackEntry" ] ||
         die "上一版不包含服务入口 / Missing previous entry"
+    stop_original
 fi
 phase=switching
 switch_link "$dest" current
@@ -400,9 +575,21 @@ fi
 phase=committed
 if [ "$same" = 1 ]; then
     echo "同版本已覆盖 / Replaced version $version"
-    cleanup_release "$old" retired || echo "旧包清理失败 / Retired release cleanup failed"
-elif [ "$action" = deploy ] && [ -n "$previous" ]; then
-    cleanup_release "$previous" retired || echo "旧包清理失败 / Retired release cleanup failed"
+fi
+if [ "$action" = deploy ]; then
+    # An exchanged directory is already in backups. Never clean the new
+    # contents of a reused current/previous path or an unrelated directory.
+    retired=$previous
+    if [ "$same" = 1 ]; then retired=$old; fi
+    if [ "$replace" = 1 ]; then retired=$stage; fi
+    if [ -n "$retired" ] && [ "$retired" != "$dest" ]; then
+        cleanup_release "$retired" retired || echo "旧包清理失败 / Retired release cleanup failed"
+        if [ -d "$retired" ] && [[ "$retired" != "$stage" && ! "$retired" =~ ^releases/[0-9a-f]{32}$ ]] &&
+            [ "$retired" != "$(readlink previous || true)" ]; then
+            move_release "$retired" "$stage" 0 || echo "旧版归档失败 / Could not archive: $retired"
+        fi
+        if [ -d "$stage" ]; then echo "保留旧版现场副本 / Backup retained: $stage"; fi
+    fi
 fi
 if [ "$action" = deploy ] && [ -n "${listen:-}" ]; then echo "ASPNETCORE_URLS=$listen"; fi
 echo "systemd 进程运行中 / Service process is running: $dest"

@@ -83,13 +83,22 @@ internal sealed partial class MainWindowModel
     /// <returns>监测结束且取消源已释放的任务。</returns>
     async Task WatchConnectionAsync(Target snapshot, UiCancellation source)
     {
+        var delay = new Progress<bool>(slow =>
+        {
+            if (closing || source.IsCancellationRequested ||
+                !heartbeats.TryGetValue(snapshot.SessionId, out var current) || current.Source != source)
+                return;
+            Log(current.Server.Name + (slow
+                ? Translate(" · SSH 回应较慢，正在等待原通道恢复。", " · Slow SSH reply. Waiting on the existing channel.")
+                : Translate(" · SSH 心跳已恢复。", " · SSH heartbeat recovered.")), slow ? "Warn" : "SSH", current.Server);
+        });
         try
         {
             while (true)
             {
                 try
                 {
-                    await SshHeartbeat.WatchAsync(snapshot, source.Token);
+                    await SshHeartbeat.WatchAsync(snapshot, source.Token, delay);
                     return;
                 }
                 catch (Exception error) when (SshHeartbeat.IsTransient(error))
@@ -134,11 +143,11 @@ internal sealed partial class MainWindowModel
         target.Report = "尚未检查";
     }
 
-    /// <summary>辅助页面单独登录失败时，避免中止仍有独立心跳的部署或传输。全机失联由心跳或网卡事件确认。</summary>
+    /// <summary>辅助页面使用独立通道。单页读取失败不代表整台主机离线，由当前会话的心跳或网卡事件确认。</summary>
     /// <param name="target">读取失败的页签所属目标。</param>
     /// <returns>只应更新当前页面的错误，不应取消同机其他操作时返回真。</returns>
     bool IsolatedReadFailure(Target target) => target.State == "设置网络" ||
-        IsBusy(target) && heartbeats.ContainsKey(target.SessionId);
+        heartbeats.TryGetValue(target.SessionId, out var watch) && ReferenceEquals(watch.Server, target);
 
     /// <summary>已打开的功能检测到 SSH 通道中断，统一清除该目标的旧状态。</summary>
     /// <param name="target">报告断线的工作区服务器。</param>

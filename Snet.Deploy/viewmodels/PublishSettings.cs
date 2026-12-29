@@ -158,8 +158,8 @@ internal sealed class PublishSettings : BindNotify
         }
     }
 
-    /// <summary>勾选时沿用服务器原有的生产配置文件。</summary>
-    [Description("保留服务器生产配置"), DisplayName("Keep production config")]
+    /// <summary>同名时优先服务器的 appsettings.Production.json。包外文件始终保留。</summary>
+    [Description("优先现场生产配置"), DisplayName("Prefer live production config")]
     public bool PreserveProduction
     {
         get => GetProperty(() => PreserveProduction);

@@ -108,7 +108,7 @@ public sealed record Target
     /// <summary>服务异常退出时是否自动重启，兼容旧版默认策略。</summary>
     public bool RestartOnFailure { get; set; } = true;
 
-    /// <summary>更新时沿用现有 appsettings.Production.json。</summary>
+    /// <summary>新包包含同名文件时沿用服务器的 appsettings.Production.json，包外文件始终继承。</summary>
     public bool PreserveProduction { get; set; } = true;
 
     /// <summary>转换为 systemd 支持的重启策略。</summary>

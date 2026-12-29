@@ -14,7 +14,8 @@ internal sealed partial class MainWindowModel
         if (!await dialogs.ConfirmAsync(Translate("恢复上一版本", "Restore previous release"), t.Host + " / " + t.Unit +
             (restoreConfiguration ? Translate(" 将恢复上一版程序、服务文件和自启设置。", " will restore the previous program, unit file and startup setting.")
                 : Translate(" 将仅恢复上一版程序，保留当前服务配置。", " will restore the previous program with the current service configuration.")) +
-            Translate("服务将重启，业务数据不会回退。", " The service will restart. Business data is not reverted.")))
+            Translate("服务将重启，版本目录内的配置和数据也会切换到上一版，请先备份。外部数据不变。",
+                " The service will restart with the previous directory's settings and data. Back them up first. External data is unchanged.")))
             return;
         await RunOperationAsync(t, "回滚中", async ct =>
         {

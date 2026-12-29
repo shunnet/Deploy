@@ -7,18 +7,29 @@ namespace Snet.Deploy;
 internal static class SshHeartbeat
 {
     static readonly TimeSpan interval = TimeSpan.FromSeconds(1);
-    static readonly TimeSpan responseTimeout = TimeSpan.FromSeconds(3);
+    static readonly TimeSpan warningDelay = TimeSpan.FromSeconds(3);
+
+    /// <summary>已认证通道等待单次回显的上限，包含短时延迟提示后的等待时间。</summary>
+    internal static TimeSpan ResponseTimeout { get; } = TimeSpan.FromSeconds(10);
 
     /// <summary>冻结本次认证的连接参数，持续检测服务器是否仍能响应 SSH 请求。</summary>
     /// <param name="target">本机已批准且本次会话已验证的服务器。</param>
     /// <param name="token">重新认证、删除目标或关闭程序时结束当前监视。</param>
+    /// <param name="delay">仅在进入延迟等待或收到有效恢复回显时报告一次。</param>
     /// <returns>正常监视时持续运行，取消或确认失联时结束的任务。</returns>
-    internal static async Task WatchAsync(Target target, CancellationToken token)
+    internal static async Task WatchAsync(Target target, CancellationToken token, IProgress<bool>? delay = null)
     {
         token.ThrowIfCancellationRequested();
         var snapshot = target with { };
         snapshot.RequireVerifiedConnection();
-        await WatchAsync((ready, confirm, ct) => MonitorAsync(snapshot, ready, confirm, ct), responseTimeout, token, TimeSpan.FromSeconds(8), interval)
+        int waiting = 0;
+        void Report(bool slow)
+        {
+            int value = slow ? 1 : 0;
+            if (Interlocked.Exchange(ref waiting, value) != value && !token.IsCancellationRequested)
+                delay?.Report(slow);
+        }
+        await WatchAsync((ready, confirm, ct) => MonitorAsync(snapshot, ready, confirm, Report, ct), ResponseTimeout, token, TimeSpan.FromSeconds(8), interval)
             .ConfigureAwait(false);
     }
 
@@ -111,10 +122,18 @@ internal static class SshHeartbeat
     /// <param name="target">本次监视的已验证连接快照。</param>
     /// <param name="ready">握手结束时切换至应答时限，不将握手当成有效回显。</param>
     /// <param name="confirm">只在服务器响应本轮请求时续期。</param>
+    /// <param name="report">报告等待和恢复，握手成功本身不能证明回显已恢复。</param>
     /// <param name="token">中断握手及后续探测的令牌。</param>
     /// <returns>本次会话的监视和资源回收任务。</returns>
-    static async Task MonitorAsync(Target target, Action ready, Action confirm, CancellationToken token)
+    static async Task MonitorAsync(Target target, Action ready, Action confirm, Action<bool> report, CancellationToken token)
     {
+        void Received()
+        {
+            token.ThrowIfCancellationRequested();
+            confirm();
+            report(false);
+        }
+
         await using var remote = new Remote(target);
         var client = await remote.OpenShellAsync(token).ConfigureAwait(false);
         ready();
@@ -129,7 +148,7 @@ internal static class SshHeartbeat
                 try
                 {
                     using var input = command.CreateInputStream();
-                    await EchoAsync(input, command.OutputStream, execution, confirm, token).ConfigureAwait(false);
+                    await EchoAsync(input, command.OutputStream, execution, Received, token, () => report(true)).ConfigureAwait(false);
                 }
                 catch (InvalidOperationException) when (execution.IsCompletedSuccessfully)
                 {
@@ -146,8 +165,8 @@ internal static class SshHeartbeat
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            await remote.RunAsync("true", token, (int)responseTimeout.TotalSeconds).ConfigureAwait(false);
-            confirm();
+            await remote.RunAsync("true", token, (int)ResponseTimeout.TotalSeconds).ConfigureAwait(false);
+            Received();
             await Task.Delay(interval, token).ConfigureAwait(false);
         }
     }
@@ -158,14 +177,17 @@ internal static class SshHeartbeat
     /// <param name="execution">命令执行任务，用于及时响应远端主动断开。</param>
     /// <param name="confirm">收到本轮心跳原样回显时的确认操作。</param>
     /// <param name="token">中止本次连接的令牌。</param>
+    /// <param name="slow">等待超过提示阈值时调用一次，继续等原请求，不重复登录。</param>
     /// <returns>命令退出或监视被取消时结束的任务。</returns>
-    internal static async Task EchoAsync(Stream input, Stream output, Task execution, Action confirm, CancellationToken token)
+    internal static async Task EchoAsync(Stream input, Stream output, Task execution, Action confirm, CancellationToken token, Action? slow = null)
     {
         byte[] pulse = [1, 10];
         var poll = TimeSpan.FromMilliseconds(100);
         while (!execution.IsCompleted)
         {
             token.ThrowIfCancellationRequested();
+            long sent = System.Diagnostics.Stopwatch.GetTimestamp();
+            bool warned = false;
             input.Write(pulse);
             while (true)
             {
@@ -184,6 +206,11 @@ internal static class SshHeartbeat
                 }
                 if (received)
                     break;
+                if (!warned && System.Diagnostics.Stopwatch.GetElapsedTime(sent) >= warningDelay)
+                {
+                    warned = true;
+                    slow?.Invoke();
+                }
             }
             confirm();
             pulse[0] = (byte)(3 - pulse[0]);

@@ -26,6 +26,7 @@ internal static class SshHeartbeatChecks
             }
         }
         await CheckEchoAsync(check, token);
+        await CheckDelayedEchoAsync(check, token);
         await CheckStartupAsync(check, token);
         await CheckUploadAsync(check, token);
         await CheckRetryAsync(check, token);
@@ -53,6 +54,56 @@ internal static class SshHeartbeatChecks
         output.WriteByte(1);
         await echo.WaitAsync(token);
         check(execution.Task.IsCompletedSuccessfully, "Matching SSH echo acknowledges the active probe and channel EOF exits promptly");
+    }
+
+    /// <summary>模拟已连接通道出现超过三秒的回包抖动，复用原连接并只确认本次回显。</summary>
+    /// <param name="check">宿主断言。</param>
+    /// <param name="token">本轮测试超时令牌。</param>
+    /// <returns>完成回显复核及通道清理的任务。</returns>
+    static async Task CheckDelayedEchoAsync(Action<bool, string> check, CancellationToken token)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var input = new PipeStream();
+        using var output = new PipeStream();
+        int opened = 0, warnings = 0, replies = 0;
+        var delayed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var watch = SshHeartbeat.WatchAsync(async (ready, confirm, ct) =>
+        {
+            Interlocked.Increment(ref opened);
+            ready();
+            try
+            {
+                await SshHeartbeat.EchoAsync(input, output, done.Task, () =>
+                {
+                    confirm();
+                    Interlocked.Increment(ref replies);
+                    stop.Cancel();
+                }, ct, () =>
+                {
+                    Interlocked.Increment(ref warnings);
+                    delayed.TrySetResult();
+                });
+            }
+            finally { done.TrySetResult(); }
+        }, SshHeartbeat.ResponseTimeout, stop.Token);
+        try
+        {
+            await delayed.Task.WaitAsync(token);
+            output.WriteByte(2);
+            await Task.Delay(400, token);
+            check(opened == 1 && warnings == 1 && replies == 0 && input.Length == 2 && !watch.IsCompleted,
+                "A delayed SSH echo warns once without logging in again, accepting stale data or resending probes");
+            output.WriteByte(1);
+            await watch;
+            throw new Exception("Cancellation after recovery was ignored");
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested && !token.IsCancellationRequested)
+        {
+            await done.Task.WaitAsync(token);
+            check(opened == 1 && replies == 1 && warnings == 1, "SSH recovers on the original channel after a delay longer than three seconds");
+        }
+        finally { stop.Cancel(); }
     }
 
     /// <summary>初次认证与重连均保留握手时限，确认后的正常发送间隔不挤占应答时限。</summary>

@@ -414,7 +414,8 @@ internal sealed partial class MainWindowModel
                 Log(context.Format(Translate("预检失败 · ", "Preflight failed · ") + e.Message), "Error", t);
                 if (connecting && !remote.IsConnected)
                 {
-                    MarkDisconnected(t);
+                    if (!IsolatedReadFailure(t))
+                        MarkDisconnected(t);
                     break;
                 }
             }

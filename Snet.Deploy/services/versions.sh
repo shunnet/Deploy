@@ -14,11 +14,13 @@ for slot in current previous; do
     link=$(readlink -- "$slot" || true)
     version=
     if [ -n "$link" ]; then
-        [[ "$link" =~ ^releases/[0-9a-f]{32}$ ]] && [ -d "$link" ] &&
-            [ ! -L releases ] && [ ! -L "$link" ] && [ ! -L "$link/.snet-version" ] || exit 1
+        [[ "$link" =~ ^releases/[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$ ]] && [ -d "$link" ] &&
+            [ ! -L releases ] && [ ! -L "$link" ] && [ ! -L "$link/.snet-version" ] &&
+            { [ ! -e "$link/.snet-version" ] || [ -f "$link/.snet-version" ]; } || exit 1
         if [ -f "$link/.snet-version" ]; then
             version=$(head -c 256 "$link/.snet-version" | head -n 1)
         fi
+        [[ "$link" =~ ^releases/[0-9a-f]{32}$ ]] || [ "$link" = "releases/$version" ] || exit 1
     fi
     printf '%s\n%s\n' "$link" "$version" | sed 's/^$/-/'
 done

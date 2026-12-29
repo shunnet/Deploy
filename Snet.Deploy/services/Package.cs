@@ -26,16 +26,35 @@ public static class Package
     {
         using var zip = ZipFile.OpenRead(file);
         var names = new HashSet<string>(StringComparer.Ordinal);
+        var directories = new HashSet<string>(StringComparer.Ordinal);
         long bytes = 0;
         foreach (var f in zip.Entries)
         {
             token.ThrowIfCancellationRequested();
-            string n = f.FullName;
-            if (n.StartsWith('/') || n.Contains('\\') || n.Split('/').Any(p => p is "." or "..") || n.Contains('\0')
+            bool directory = f.FullName.EndsWith('/');
+            string n = directory ? f.FullName[..^1] : f.FullName;
+            var parts = n.Split('/');
+            if (parts[0] is ".snet-version" or ".snet-files.json")
+                throw new InvalidDataException(Translate("ZIP 不允许包含部署工具的版本或清单文件", "Reserved deployment file in ZIP"));
+            if (n.Contains('\\') || parts.Any(p => p is "" or "." or "..") || n.Contains('\0')
                 || ((f.ExternalAttributes >> 16) & 0xf000) == 0xa000 || !names.Add(n) || f.Length > 4L << 30 || (bytes += f.Length) > 8L << 30)
                 throw new InvalidDataException(Translate("ZIP 包含不安全路径、重复文件、链接或超出大小限制", "Unsafe ZIP path, duplicate, link or size limit exceeded"));
+            if (directory)
+                directories.Add(n);
         }
-        if (!names.Contains(entry))
+        var entries = names.GetAlternateLookup<ReadOnlySpan<char>>();
+        var folders = directories.GetAlternateLookup<ReadOnlySpan<char>>();
+        foreach (string name in names)
+        {
+            token.ThrowIfCancellationRequested();
+            for (int slash = name.IndexOf('/'); slash >= 0; slash = name.IndexOf('/', slash + 1))
+            {
+                var parent = name.AsSpan(0, slash);
+                if (entries.Contains(parent) && !folders.Contains(parent))
+                    throw new InvalidDataException(Translate("ZIP 中文件与目录同名", "File type conflict in ZIP"));
+            }
+        }
+        if (!names.Contains(entry) || directories.Contains(entry))
             throw new InvalidDataException(Translate("ZIP 根目录未找到 ", "Missing in ZIP root: ") + entry);
         var rc = zip.GetEntry(Path.ChangeExtension(entry, "runtimeconfig.json")) ?? throw new InvalidDataException(Translate("缺少 runtimeconfig.json", "Missing runtimeconfig.json"));
         if (rc.Length > 1024 * 1024)

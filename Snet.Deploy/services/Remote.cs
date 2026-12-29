@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using Renci.SshNet;
 
@@ -212,7 +213,15 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     public static string Script(string name, string prefix = "")
     {
         using var reader = new StreamReader(typeof(Remote).Assembly.GetManifestResourceStream("Snet.Deploy." + name + ".sh")!);
-        return "bash -c \"$(echo " + Convert.ToBase64String(Encoding.UTF8.GetBytes(prefix + reader.ReadToEnd().Replace("\r", ""))) + " | base64 -d)\"";
+        var bytes = Encoding.UTF8.GetBytes(prefix + reader.ReadToEnd().Replace("\r", ""));
+        if (name != "deploy")
+            return "bash -c \"$(echo " + Convert.ToBase64String(bytes) + " | base64 -d)\"";
+        // 部署脚本与用户参数可能超过单个 SSH 通道请求的容量。解压失败时不能执行半截脚本。
+        using var buffer = new MemoryStream();
+        using (var gzip = new GZipStream(buffer, CompressionLevel.Fastest, true))
+            gzip.Write(bytes);
+        return "bash -c 'set -o pipefail; script=$(echo " + Convert.ToBase64String(buffer.ToArray()) +
+            " | base64 -d | gzip -dc) && exec bash -c \"$script\"'";
     }
 
     /// <summary>部署与服务操作共用的归属字段，须先通过目标校验。</summary>
@@ -248,7 +257,8 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
             ServiceVariables() + $"entry='{t.Entry}'\nnet={t.Net}\n" +
             $"machine={(t.Arch == "x64" ? "x86_64" : "aarch64")}\nhealth='{t.HealthUrl}'\nenable={(t.Enable ? "enable" : "disable")}\n" +
             $"restoreConfiguration={(restoreConfiguration ? 1 : 0)}\naction={action}\nid={id}\narchive='/tmp/snet-{id}.zip'\n";
-        return RunAsync(Script("deploy", vars + AdminPrefix()), ct, 240, !t.UserService);
+        // 大体积现场文件的复制可能超过原来的四分钟，仍响应用户取消和独立的断线检测。
+        return RunAsync(Script("deploy", vars + AdminPrefix()), ct, action == "deploy" ? 3600 : 240, !t.UserService);
     }
 
     /// <summary>检测 SSH 非交互环境及 Ubuntu 常见安装目录，优先完整的 Web 运行时。</summary>
@@ -364,9 +374,19 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
             token.ThrowIfCancellationRequested();
             log(summary);
             uploaded?.Invoke();
-            log(Translate("解压、注册服务并验证运行状态", "Extracting, registering and verifying service"));
+            log(Translate("校验新包、停服保留现场文件并验证新版本", "Checking the package, stopping the service to retain local files and verifying the release"));
             var version = t.ReleaseVersion != "" ? t.ReleaseVersion : await Task.Run(() => PackageVersion(zip, t.Entry), token);
-            return await ApplyAsync("deploy", id, token, version);
+            var application = ApplyAsync("deploy", id, token, version);
+            using var ticker = new PeriodicTimer(TimeSpan.FromSeconds(15));
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            while (!application.IsCompleted && !token.IsCancellationRequested)
+            {
+                var tick = ticker.WaitForNextTickAsync().AsTask();
+                if (await Task.WhenAny(application, tick) == application || token.IsCancellationRequested)
+                    break;
+                log(Translate("等待服务器完成部署", "Waiting for deployment on the server") + $" · {elapsed.Elapsed.TotalSeconds:F0} s");
+            }
+            return await application;
         }
         finally
         {

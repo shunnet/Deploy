@@ -11,7 +11,7 @@ finish() {
 }
 trap finish EXIT
 mkdir "$root/bin" "$root/units" "$root/app"
-export PATH="$root/bin:$PATH" HOME="$root/home" root
+export PATH="$root/bin:$PATH" HOME="$root/home" TMPDIR="$root" root
 mkdir "$HOME"
 cat > "$root/bin/dotnet" <<'EOF'
 #!/bin/sh
@@ -41,13 +41,28 @@ case "$1" in
     case "$3" in
       LoadState) echo not-found ;;
       FragmentPath) echo "${fragment:-$dir/$5}" ;;
+      ActiveState)
+        if [ -e "$root/unreadable-state" ]; then echo inactive; exit 1; fi
+        if [ -e "$root/active" ]; then echo active; else echo inactive; fi ;;
+      UnitFileState)
+        if [ -e "$root/enabled" ]; then echo enabled; else echo disabled; fi ;;
       MainPID) echo "${testPid:-1}" ;;
       NRestarts)
         if [ -e "$root/restarted" ]; then echo 1; else echo 0; fi ;;
       *) exit 1;;
     esac ;;
-  start|restart) touch "$root/active" ;;
-  stop) rm -f "$root/active" ;;
+  start|restart)
+    if [ -e "$root/change-on-start" ] && [ -e current/fail ]; then
+      echo 'failed deployment' > current/config/site/.private.ini || exit 1
+    fi
+    touch "$root/active" ;;
+  stop)
+    if [ -e "$root/refuse-stop" ]; then echo 'Stop rejected by fixture' >&2; exit 1; fi
+    # Emulate the application's final write during graceful shutdown.
+    if [ -f "$root/flush-on-stop" ]; then
+      mv "$root/flush-on-stop" "$base/current/data/live.db" || exit 1
+    fi
+    rm -f "$root/active" ;;
   enable) touch "$root/enabled" ;;
   disable)
     rm -f "$root/enabled"
@@ -68,6 +83,11 @@ import zipfile, sys
 with zipfile.ZipFile(sys.argv[1],'w') as z:
     z.writestr('Demo.dll',sys.argv[2])
     z.writestr('Demo.runtimeconfig.json','{"runtimeOptions":{"tfm":"net11.0"}}')
+    if sys.argv[2] in ('second','third'):
+        z.writestr('config/site/default.json','factory')
+        z.writestr('appsettings.Production.json','packaged')
+    if sys.argv[2]=='clash': z.writestr('config','not a directory')
+    if sys.argv[2]=='reserved': z.writestr('.snet-version','forged')
     if sys.argv[2]=='bad': z.writestr('fail','yes')
 PY
 }
@@ -139,6 +159,8 @@ package first
 test "$(bash Snet.Deploy/services/versions.sh)" = $'-\n-\n-\n-'
 run deploy 1 | tee "$root/process-only"
 grep -q 'Web access was not tested' "$root/process-only"
+initial="releases/$(printf '%032d' 1)"
+test "$(readlink "$base/current")" = "$initial"
 test "$(bash Snet.Deploy/services/versions.sh)" = "$(readlink "$base/current")"$'\n-\n-\n-'
 ln -s "$root/bogus-release" "$base/previous"
 if bash Snet.Deploy/services/versions.sh > "$root/unsafe"; then exit 1; fi
@@ -186,9 +208,32 @@ echo "OK ownership, opposing manager, matching unit, service and destination loc
 echo sample > "$base/.snet-service"
 run check 0
 echo keep > "$base/current/appsettings.Production.json"
+mkdir -p "$base/current/config/site" "$base/current/data/空 目录"
+echo old > "$base/current/config/site/default.json"
+echo custom > "$base/current/config/site/.private.ini"
+echo stale > "$base/current/data/live.db"
+printf 'final\000state\n' > "$root/flush-on-stop"
+chmod 600 "$root/flush-on-stop"
+touch -d '@1672531200' "$root/flush-on-stop"
+cp -p "$root/flush-on-stop" "$root/expected-state"
+check_runtime_data() {
+  local dir="$base/current"
+  test "$(cat "$dir/config/site/default.json")" = factory
+  test "$(cat "$dir/config/site/.private.ini")" = custom
+  test -d "$dir/data/空 目录"
+  cmp "$root/expected-state" "$dir/data/live.db"
+  test "$(stat -c '%a %Y' "$dir/data/live.db")" = '600 1672531200'
+  test ! "$dir/data/live.db" -ef "$base/$initial/data/live.db"
+}
 package second
 export description="Snet Visual Monitoring Platform" restartSec=9 version="1.2.0" args="--environment Production" listen="http://127.0.0.1:7000" environment=$'NO_PROXY=localhost,127.0.0.1\nHF_HUB_OFFLINE=0' restart=always
 run deploy 2
+test "$(readlink "$base/current")" = releases/1.2.0
+test "$(readlink "$base/previous")" = "$initial"
+test "$(cat "$base/current/.snet-version")" = '1.2.0'
+test ! -e "$root/flush-on-stop"
+check_runtime_data
+echo 'OK legacy GUID to named release, package precedence and independent copy of data flushed at stop'
 test "$(cat "$base/.snet-service")" = $'sample\nsystem '"$user"
 grep -Fxq 'Environment="ASPNETCORE_URLS=http://127.0.0.1:7000"' "$root/units/sample.service"
 grep -Fxq 'Environment="HF_HUB_OFFLINE=0"' "$root/units/sample.service"
@@ -201,25 +246,55 @@ test "$(cat "$base/current/Demo.dll")" = second
 test "$(cat "$base/current/appsettings.Production.json")" = keep
 package replaced
 export preserve=0 restart=no
+cp "$root/units/.snet-sample.previous" "$root/snapshot-before"
 run deploy 5
+test "$(readlink "$base/current")" = releases/1.2.0
+test "$(readlink "$base/previous")" = "$initial"
+cmp "$root/snapshot-before" "$root/units/.snet-sample.previous"
 test "$(bash Snet.Deploy/services/versions.sh)" = "$(readlink "$base/current")"$'\n1.2.0\n'"$(readlink "$base/previous")"$'\n-'
-test ! -f "$base/current/appsettings.Production.json"
+# With preserve=0, a packaged production file wins only when the ZIP includes it.
+test "$(cat "$base/current/appsettings.Production.json")" = keep
+check_runtime_data
 grep -Fxq 'Restart=no' "$root/units/sample.service"
 test "$(cat "$base/current/Demo.dll")" = replaced
 test "$(cat "$base/previous/Demo.dll")" = first
 test "$(ls "$base/releases" | wc -l)" -eq 2
 package bad
-if run deploy 6; then exit 1; fi
+cp "$unit" "$root/before-failure.service"
+enable=disable listen=http://127.0.0.1:9090 reject 'Service failed or restarted' run deploy 6
+grep -Fq 'Previous state restored' "$root/rejected"
+test "$(readlink "$base/current")" = releases/1.2.0
+test "$(readlink "$base/previous")" = "$initial"
+test -e "$root/active"
+test -e "$root/enabled"
+cmp "$root/before-failure.service" "$unit"
+cmp "$root/snapshot-before" "$root/units/.snet-sample.previous"
+check_runtime_data
 test "$(ls "$base/releases" | wc -l)" -eq 2
 test "$(cat "$base/current/Demo.dll")" = replaced
 test "$(cat "$base/previous/Demo.dll")" = first
+touch "$root/change-on-start"
+reject 'Service failed or restarted' run deploy 40
+rm "$root/change-on-start"
+grep -Fq 'Previous state restored' "$root/rejected"
+test "$(cat "$base/backups/$(printf '%032d' 40)/config/site/.private.ini")" = 'failed deployment'
+check_runtime_data
+test -e "$root/active"
+echo "OK writes by a failed release stay separate from the restored original data"
 run rollback 3
 grep -Fxq 'Restart=no' "$unit"
 test "$(bash Snet.Deploy/services/versions.sh)" = "$(readlink "$base/current")"$'\n-\n'"$(readlink "$base/previous")"$'\n1.2.0'
 echo "OK automatic release reads before deploy, after deploy and rollback"
 test "$(cat "$base/current/Demo.dll")" = first
+cp "$unit" "$root/before-previous.service"
+cp "$root/units/.snet-sample.previous" "$root/before-previous.snapshot"
 package bad
-if run deploy 4; then exit 1; fi
+reject 'Service failed or restarted' run deploy 4
+test "$(readlink "$base/current")" = "$initial"
+test "$(readlink "$base/previous")" = releases/1.2.0
+test "$(cat "$base/previous/Demo.dll")" = replaced
+cmp "$root/before-previous.service" "$unit"
+cmp "$root/before-previous.snapshot" "$root/units/.snet-sample.previous"
 test "$(cat "$base/current/Demo.dll")" = first
 grep -q 'restart sample.service' "$trace"
 echo "OK isolated deploy / preservation / rollback / failed health check"
@@ -230,6 +305,9 @@ grep -Fxq 'Environment="ASPNETCORE_URLS=http://127.0.0.1:7000"' "$unit"
 test "$(cat "$base/current/Demo.dll")" = replaced
 package third
 version=3.0.0 restart=always listen=http://127.0.0.1:9000 enable=disable run deploy 8
+test "$(readlink "$base/current")" = releases/3.0.0
+test "$(cat "$base/current/appsettings.Production.json")" = packaged
+check_runtime_data
 grep -Fxq 'Restart=always' "$unit"
 test ! -e "$root/enabled"
 test "$(cat "$base/releases/$(printf '%032d' 1)/appsettings.Production.json")" = keep
@@ -249,20 +327,73 @@ touch "$root/restarted"
 reject 'Service failed or restarted' run deploy 11
 rm "$root/restarted"
 test "$(cat "$base/current/Demo.dll")" = replaced
-test ! -d "$base/releases/$(printf '%032d' 11)"
+test "$(readlink "$base/current")" = releases/1.2.0
+test "$(readlink "$base/previous")" = releases/3.0.0
+test ! -e "$base/backups/$(printf '%032d' 11)"
+check_runtime_data
 printf 'Invalid zip' > "$archive"
 reject 'BadZipFile' run deploy 12
-test ! -d "$base/releases/$(printf '%032d' 12)"
+test "$(cat "$base/current/Demo.dll")" = replaced
+test "$(cat "$base/previous/Demo.dll")" = third
+test ! -e "$base/backups/$(printf '%032d' 12)"
+check_runtime_data
 echo "OK restart loop rejected and failed staging release removed"
 
-# Simulate cancellation immediately after retiring an identical version.
-sed '/^    cleanup_release "\$old" retired/a\    kill -TERM "$$"' "$root/run.sh" > "$root/signal.sh"
+package interrupted
+touch "$root/unreadable-state"
+reject 'Cannot determine original service state' run deploy 38
+rm "$root/unreadable-state"
+test -e "$root/active"
+test ! -e "$base/backups/$(printf '%032d' 38)"
+test "$(cat "$base/current/Demo.dll")" = replaced
+check_runtime_data
+echo "OK unreadable service state aborts without stopping or replacing the active version"
+
+sed 's/if shutil.disk_usage(root).free < required + 67108864:/if 0 < required + 67108864:/' "$root/run.sh" > "$root/low-space.sh"
+action=deploy id="$(printf '%032d' 39)" reject 'Insufficient disk space for retained files' bash "$root/low-space.sh"
+grep -Fq 'Previous state restored' "$root/rejected"
+test -e "$root/active"
+test ! -e "$base/backups/$(printf '%032d' 39)"
+test "$(cat "$base/current/Demo.dll")" = replaced
+check_runtime_data
+echo "OK insufficient space for runtime data restores the original service"
+
+touch "$root/refuse-stop"
+reject 'Stop rejected by fixture' run deploy 34
+rm "$root/refuse-stop"
+test -e "$root/active"
+test ! -e "$base/backups/$(printf '%032d' 34)"
+test "$(cat "$base/current/Demo.dll")" = replaced
+check_runtime_data
+sed '/^ *manage stop "\$service.service"$/a\echo stopped-signal; kill -TERM "$$"' "$root/run.sh" > "$root/stopped.sh"
+action=deploy id="$(printf '%032d' 35)" reject stopped-signal bash "$root/stopped.sh"
+grep -Fq 'Previous state restored' "$root/rejected"
+test -e "$root/active"
+test ! -e "$base/backups/$(printf '%032d' 35)"
+test "$(cat "$base/current/Demo.dll")" = replaced
+check_runtime_data
+echo "OK stop refusal and termination after stop preserve data and running state"
+
+# A termination immediately after the directory exchange must undo the swap.
+sed '/^phase=switching$/i\echo exchanged-signal; kill -TERM "$$"' "$root/run.sh" > "$root/exchanged.sh"
+action=deploy id="$(printf '%032d' 32)" reject exchanged-signal bash "$root/exchanged.sh"
+grep -Fq 'Previous state restored' "$root/rejected"
+test -e "$root/active"
+test ! -e "$base/backups/$(printf '%032d' 32)"
+test "$(cat "$base/current/Demo.dll")" = replaced
+test "$(cat "$base/previous/Demo.dll")" = third
+check_runtime_data
+echo "OK cancellation during a same-version exchange restores the original tree"
+
+# Simulate cancellation immediately after committing the replacement.
+sed '/^phase=committed$/a\echo committed-signal; kill -TERM "$$"' "$root/run.sh" > "$root/signal.sh"
 package committed
-action=deploy id="$(printf '%032d' 13)" reject 'Replaced version' bash "$root/signal.sh"
+action=deploy id="$(printf '%032d' 13)" reject committed-signal bash "$root/signal.sh"
 test -e "$root/active"
 test "$(cat "$base/current/Demo.dll")" = committed
-test ! -d "$base/releases/$(printf '%032d' 5)"
-echo "OK signal after commit cannot restore a retired release"
+test "$(readlink "$base/current")" = releases/1.2.0
+check_runtime_data
+echo "OK signal after commit cannot restore a superseded release"
 
 # Actual loopback listener; systemctl remains a stub for every test.
 python3 - "$root" <<'PY' &
@@ -286,7 +417,9 @@ package web
 version=4.0.0 testPid=$httpPid health="$url/ok" run deploy 14 | tee "$root/probe-ok"
 grep -q 'Loopback health check passed: HTTP 204' "$root/probe-ok"
 test "$(cat "$base/current/Demo.dll")" = web
-test ! -d "$base/releases/$(printf '%032d' 8)"
+test "$(readlink "$base/current")" = releases/4.0.0
+test ! -d "$base/releases/3.0.0"
+check_runtime_data
 health="$url/ok" testPid=$$ reject 'does not belong' run deploy 15
 health="$url/redirect" testPid=$httpPid reject 'HTTP health check failed: HTTP 302' run deploy 16
 health="$url/forbidden" testPid=$httpPid reject 'HTTP health check failed: HTTP 403' run deploy 21
@@ -321,7 +454,120 @@ package isolated
   printf 'modified' > "$base/current/Demo.dll"
   touch -r "$root/timestamp" "$base/current/Demo.dll"
   run deploy 20
-  test "$(cat "$base/$old/Demo.dll")" = modified
+  test "$(readlink "$base/current")" = "$old"
+  test "$(cat "$base/backups/$(printf '%032d' 20)/Demo.dll")" = modified
   test "$(cat "$base/current/Demo.dll")" = isolated
 )
 echo "OK fresh user and system destinations, user management and reverse scope guard"
+
+# A pre-upgrade client recorded a known version in a GUID directory.
+(
+  export base="$root/legacy" service=legacy
+  package legacy
+  version='' run deploy 22
+  legacy="releases/$(printf '%032d' 22)"
+  test "$(readlink "$base/current")" = "$legacy"
+  export version='2.0.0-rc.1+site_1'
+  echo "$version" > "$base/current/.snet-version"
+  mkdir "$base/current/config"
+  echo site > "$base/current/config/site.ini"
+  package upgrade
+  run deploy 23
+  test "$(readlink "$base/current")" = "releases/$version"
+  test "$(bash Snet.Deploy/services/versions.sh)" = "releases/$version"$'\n'"$version"$'\n-\n-'
+  test "$(cat "$base/current/config/site.ini")" = site
+  test "$(cat "$base/$legacy/config/site.ini")" = site
+  test "$(cat "$base/current/Demo.dll")" = upgrade
+  cp "$root/units/legacy.service" "$root/legacy.before"
+
+  package clash
+  reject 'File type conflict' run deploy 24
+  test -e "$root/active"
+  package reserved
+  reject 'Reserved deployment file' run deploy 25
+  package newer
+  ln -s "$root/expected-state" "$base/current/config/link"
+  reject 'Unsupported release entry' run deploy 26
+  test -L "$base/current/config/link"
+  rm "$base/current/config/link"
+  mkdir "$base/releases/9.9.9"
+  echo unrelated > "$base/releases/9.9.9/note"
+  version=9.9.9 reject 'Release directory conflict' run deploy 27
+  test "$(cat "$base/releases/9.9.9/note")" = unrelated
+  test "$(readlink "$base/current")" = "releases/$version"
+  test ! -L "$base/previous"
+  test "$(cat "$base/current/Demo.dll")" = upgrade
+  test "$(cat "$base/current/config/site.ini")" = site
+  cmp "$root/legacy.before" "$root/units/legacy.service"
+  test -e "$root/active"
+  command=stop run manage 0
+  command=disable run manage 0
+  package bad
+  reject 'Service failed or restarted' run deploy 33
+  test ! -e "$root/active"
+  test ! -e "$root/enabled"
+  test "$(cat "$base/current/Demo.dll")" = upgrade
+  test "$(cat "$base/current/config/site.ini")" = site
+  cmp "$root/legacy.before" "$root/units/legacy.service"
+)
+echo "OK GUID migration, reserved files, type conflicts, symlinks, unrelated releases and stopped service recovery"
+
+# Reusing the previous version slot must merge from current, never from that stale slot.
+(
+  export base="$root/reuse" service=reuse
+  package v1
+  version=1.0 run deploy 28
+  echo outdated > "$base/current/site.ini"
+  package v2
+  version=2.0 run deploy 29
+  echo latest > "$base/current/site.ini"
+  package v1-new
+  version=1.0 run deploy 30
+  test "$(readlink "$base/current")" = releases/1.0
+  test "$(readlink "$base/previous")" = releases/2.0
+  test "$(cat "$base/current/Demo.dll")" = v1-new
+  test "$(cat "$base/current/site.ini")" = latest
+  test "$(cat "$base/backups/$(printf '%032d' 30)/site.ini")" = outdated
+  echo changed > "$base/current/site.ini"
+  test "$(cat "$base/previous/site.ini")" = latest
+  restoreConfiguration=1 run rollback 31
+  test "$(cat "$base/current/Demo.dll")" = v2
+  test "$(cat "$base/current/site.ini")" = latest
+)
+echo "OK previous version replacement, local backup, inherited current state and isolated rollback"
+
+# Exercise a real on-disk SQLite file and nested, non-ASCII site paths in a single update.
+(
+  export base="$root/bulk" service=bulk
+  package first
+  run deploy 36
+  python3 - "$base/current" <<'PY'
+import pathlib, sqlite3, sys
+root = pathlib.Path(sys.argv[1]) / '现场参数'
+root.mkdir()
+(root / 'model.bin').write_bytes(bytes(range(256)) * 8192)
+with sqlite3.connect(root / 'site.db') as db:
+    db.execute('CREATE TABLE counts (id INTEGER PRIMARY KEY, value TEXT)')
+    for i in range(256):
+        folder = root / f'line {i % 16}'
+        folder.mkdir(exist_ok=True)
+        value = f'相机 {i}'
+        (folder / f'{i}.ini').write_text(value, encoding='utf-8')
+        db.execute('INSERT INTO counts VALUES(?, ?)', (i, value))
+db.close()
+PY
+  package updated
+  run deploy 37
+  test "$(cat "$base/current/Demo.dll")" = updated
+  saved="$base/backups/$(printf '%032d' 37)/现场参数"
+  diff -r "$saved" "$base/current/现场参数"
+  test ! "$saved/model.bin" -ef "$base/current/现场参数/model.bin"
+  python3 - "$base/current/现场参数/site.db" <<'PY'
+import pathlib, sqlite3, sys
+db = sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri() + '?mode=ro', uri=True)
+assert db.execute('PRAGMA integrity_check').fetchone() == ('ok',)
+assert db.execute('SELECT COUNT(*) FROM counts').fetchone() == (256,)
+db.close()
+PY
+)
+echo "OK 256 nested site files, independent 2 MiB model and SQLite integrity after a same-version deployment"

@@ -104,6 +104,7 @@
                                 <ColumnDefinition Width="108"/>
                                 <ColumnDefinition Width="128"/>
                             </Grid.ColumnDefinitions>
+                            <Border x:Name="ServerSelection" Style="{StaticResource SummarySelectionMarker}"/>
                             <DockPanel VerticalAlignment="Center" Margin="0,0,4,0">
                                 <md:PackIcon Kind="Server" Style="{StaticResource ListRowIcon}"/>
                                 <StackPanel>

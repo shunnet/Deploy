@@ -257,10 +257,20 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- 主界面的部署包和服务器均为两行摘要，选中和悬停只切换背景。 -->
+    <!-- 部署包和服务器的两行摘要共用行高和内边距。 -->
     <Style x:Key="SummaryRow" TargetType="ListViewItem" BasedOn="{StaticResource WorkspaceRow}">
         <Setter Property="MinHeight" Value="48"/>
         <Setter Property="Padding" Value="10,4,14,4"/>
+    </Style>
+    <!-- 竖线只占用摘要行已有的左侧留白，不参与按钮命中。 -->
+    <Style x:Key="SummarySelectionMarker" TargetType="Border">
+        <Setter Property="Width" Value="3"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Margin" Value="-8,0,5,0"/>
+        <Setter Property="CornerRadius" Value="1.5"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="Background" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        <Setter Property="Visibility" Value="{Binding IsSelected,RelativeSource={RelativeSource AncestorType=ListViewItem},Converter={StaticResource Visible}}"/>
     </Style>
     <Style x:Key="PackageRow" TargetType="ListViewItem" BasedOn="{StaticResource SummaryRow}">
         <Style.Triggers>

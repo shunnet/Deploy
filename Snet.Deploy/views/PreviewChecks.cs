@@ -634,6 +634,23 @@ internal static class PreviewChecks
             throw new InvalidOperationException("Monitor card gaps: " + string.Join(", ", gaps));
     }
 
+    /// <summary>核对两类摘要行的选中竖线，不允许占用点击区域或改变上下留白。</summary>
+    /// <param name="row">已完成布局的服务器或部署包行。</param>
+    /// <param name="name">该行内选中标记的名称。</param>
+    static void CheckSelectionMarker(System.Windows.Controls.ListViewItem row, string name)
+    {
+        var marker = Descendants(row).OfType<System.Windows.Controls.Border>().SingleOrDefault(item => item.Name == name);
+        if (marker == null || marker.IsVisible != row.IsSelected || marker.IsHitTestVisible)
+            throw new InvalidOperationException($"Incorrect selection marker: {name}");
+        if (!row.IsSelected)
+            return;
+        var position = marker.TranslatePoint(new Point(), row);
+        var primary = (SolidColorBrush)row.FindResource("TextFillColorPrimaryBrush");
+        if (Math.Abs(position.X - 2) > 1 || Math.Abs(position.Y - 4) > 1 || Math.Abs(marker.ActualWidth - 3) > 1 ||
+            Math.Abs(row.ActualHeight - marker.ActualHeight - 8) > 1 || (marker.Background as SolidColorBrush)?.Color != primary.Color)
+            throw new InvalidOperationException($"Selection marker layout or color mismatch: {name} {position}, {marker.RenderSize}");
+    }
+
     /// <summary>以实际文字边界核对服务器行图标，防止退回仅与首行对齐。</summary>
     /// <param name="window">包含演示服务器的主窗口。</param>
     static void CheckServerIcon(MainWindow window)
@@ -642,7 +659,8 @@ internal static class PreviewChecks
         var container = (FrameworkElement)list.Parent;
         if (Math.Abs(list.TranslatePoint(new Point(), container).Y - list.Margin.Top) > 1)
             throw new InvalidOperationException("Unexpected gap above the server list");
-        var row = (FrameworkElement)list.ItemContainerGenerator.ContainerFromIndex(0);
+        var row = (System.Windows.Controls.ListViewItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+        CheckSelectionMarker(row, "ServerSelection");
         var model = (ServerRowViewModel)row.DataContext;
         var icon = Descendants(row).OfType<MaterialDesignThemes.Wpf.PackIcon>()
             .Single(item => item.Kind == MaterialDesignThemes.Wpf.PackIconKind.Server);
@@ -831,9 +849,9 @@ internal static class PreviewChecks
             var row = (System.Windows.Controls.ListViewItem)list.ItemContainerGenerator.ContainerFromItem(package);
             bool assigned = model.Current?.PackageIds.Contains(package.Package.Id) == true;
             bool focused = ReferenceEquals(model.SelectedPackageRow, package);
-            var marker = Descendants(row).OfType<System.Windows.Controls.Border>().Single(item => item.Name == "PackageSelection");
+            CheckSelectionMarker(row, "PackageSelection");
             var expected = focused ? selected.Color : assigned ? linked.Color : Colors.Transparent;
-            if (assigned != package.Selected || row.IsSelected != focused || marker.IsVisible != focused ||
+            if (assigned != package.Selected || row.IsSelected != focused ||
                 (row.Background as SolidColorBrush)?.Color != expected)
                 throw new InvalidOperationException($"Package assignment or selection mismatch: {package.Package.Name}");
         }
@@ -2063,6 +2081,9 @@ internal static class PreviewChecks
             ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
         }
         await servers.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        foreach (var item in model.Rows)
+            if (servers.ItemContainerGenerator.ContainerFromItem(item) is System.Windows.Controls.ListViewItem container)
+                CheckSelectionMarker(container, "ServerSelection");
         if (!ReferenceEquals(servers.SelectedItem, row) || !ReferenceEquals(model.SelectedRow, row) ||
             !ReferenceEquals(model.Current, row.Server) || model.Tab != tab ||
             model.PackageRows.Any(item => item.Selected != row.Server.PackageIds.Contains(item.Package.Id) ||

@@ -824,13 +824,18 @@ internal static class PreviewChecks
         var visible = buttons.Where(item => item.IsVisible).Select(item => ((PackageChoice)item.CommandParameter).Package.Id).ToHashSet();
         if (buttons.Length != model.PackageRows.Count || !visible.SetEquals(model.Current?.PackageIds ?? []))
             throw new InvalidOperationException("Package visit icons do not match the selected server's assignments");
-        var selected = (SolidColorBrush)list.FindResource("SubtleFillColorSecondaryBrush");
+        var linked = (SolidColorBrush)list.FindResource("SubtleFillColorSecondaryBrush");
+        var selected = (SolidColorBrush)list.FindResource("SubtleFillColorTertiaryBrush");
         foreach (var package in model.PackageRows)
         {
             var row = (System.Windows.Controls.ListViewItem)list.ItemContainerGenerator.ContainerFromItem(package);
             bool assigned = model.Current?.PackageIds.Contains(package.Package.Id) == true;
-            if (assigned != package.Selected || (row.Background as SolidColorBrush)?.Color != (assigned ? selected.Color : Colors.Transparent))
-                throw new InvalidOperationException($"Package highlight does not follow assignments: {package.Package.Name}");
+            bool focused = ReferenceEquals(model.SelectedPackageRow, package);
+            var marker = Descendants(row).OfType<System.Windows.Controls.Border>().Single(item => item.Name == "PackageSelection");
+            var expected = focused ? selected.Color : assigned ? linked.Color : Colors.Transparent;
+            if (assigned != package.Selected || row.IsSelected != focused || marker.IsVisible != focused ||
+                (row.Background as SolidColorBrush)?.Color != expected)
+                throw new InvalidOperationException($"Package assignment or selection mismatch: {package.Package.Name}");
         }
     }
 
@@ -882,9 +887,23 @@ internal static class PreviewChecks
         var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(visit);
         ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
         await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        if (model.Current != server || list.SelectedIndex != 0 || model.ActiveChoice != model.PackageRows[0])
-            throw new InvalidOperationException("Visiting a package switched the active service");
-        list.SelectedIndex = -1;
+        if (!ReferenceEquals(model.Current, server) || list.SelectedItem != gateway || model.ActiveChoice != model.PackageRows[0])
+            throw new InvalidOperationException("Visit must select Gateway without changing the active Monitor service");
+        CheckVisitButtons(window, model);
+        Capture(window, "package-row-visit.png");
+        var worker = model.PackageRows[2];
+        var delete = Descendants(list).OfType<Ui.Button>().Single(item => item.Command == model.RemovePackageCommand && item.CommandParameter == worker);
+        var deletePeer = new System.Windows.Automation.Peers.ButtonAutomationPeer(delete);
+        ((System.Windows.Automation.Provider.IInvokeProvider)deletePeer).Invoke();
+        await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        if (list.SelectedItem != worker || worker.Selected || worker.IsActive || !ReferenceEquals(model.Current, server) ||
+            model.ActiveChoice != model.PackageRows[0] || model.PackageCount != 3)
+            throw new InvalidOperationException("A read-only delete must select the unassigned row without assigning or activating it");
+        CheckVisitButtons(window, model);
+        Capture(window, "package-row-delete.png");
+        model.ActivatePackageCommand.Execute(model.PackageRows[0]);
+        if (list.SelectedIndex != 0 || !ReferenceEquals(model.Current, server))
+            throw new InvalidOperationException("Clicking the active service did not restore its row selection");
     }
 
     /// <summary>等待输入框的延迟绑定和结果列表都更新，避免慢速渲染时抢先断言。</summary>
@@ -2191,7 +2210,7 @@ internal static class PreviewChecks
             CheckVisitButtons(window, model);
             if (model.PackageRows.Any(row => model.VisitPackageCommand.CanExecute(row)))
                 throw new InvalidOperationException("Visit action retained a hidden host");
-            if (model.Current != null || model.SelectedRow != null || model.CanMonitor || model.ActiveChoice != null)
+            if (model.Current != null || model.SelectedRow != null || model.CanMonitor || model.ActiveChoice != null || model.SelectedPackageRow != null)
                 throw new InvalidOperationException("Invisible selection remained actionable");
             model.Query = "192.168.10.12";
             CheckVisitButtons(window, model);
@@ -2199,7 +2218,7 @@ internal static class PreviewChecks
             if (model.VisitPackageCommand.CanExecute(model.PackageRows[0]) || !model.VisitPackageCommand.CanExecute(model.PackageRows[1]) ||
                 model.PackageRows[1].VisitAddress?.AbsoluteUri != "http://192.168.10.12:7010/")
                 throw new InvalidOperationException("Visit action did not follow server selection");
-            if (model.SelectedRow == null || model.Current?.Host != "192.168.10.12")
+            if (model.SelectedRow == null || model.Current?.Host != "192.168.10.12" || model.SelectedPackageRow != model.PackageRows[1])
                 throw new InvalidOperationException("Selection did not follow search");
             await CheckSearchAsync(search, model, "", 8);
             var staleRow = model.Rows[0];
@@ -2300,6 +2319,10 @@ internal static class PreviewChecks
             if (model.SnapshotSystem.Contains(originalSnapshot.Host))
                 throw new InvalidOperationException("Snapshot leaked between hosts");
             model.SelectedRow = model.Rows[0];
+            await model.RemovePackageCommand.ExecuteAsync(model.PackageRows[1]);
+            var packageList = Descendants(window).OfType<Ui.ListView>().Single(item => item.ItemsSource == model.PackageRows);
+            if (packageList.SelectedItem != model.PackageRows[1] || model.ActiveChoice != model.PackageRows[0])
+                throw new InvalidOperationException("The delete command lost its row or changed the active service");
             var capture = window.Dispatcher.InvokeAsync(async () =>
             {
                 await Task.Delay(650);
@@ -2307,6 +2330,8 @@ internal static class PreviewChecks
                 try
                 {
                     var editor = (PackageEditorViewModel)dialog.DataContext;
+                    if (packageList.SelectedItem != model.PackageRows[0])
+                        throw new InvalidOperationException("The editor opened before its row was selected");
                     var panel = Descendants(dialog).OfType<PackageEditor>().Single().ConnectionPanel;
                     if (editor.Section != 0 || !panel.IsVisible || editor.Connection.Source != editor.Publish.Source)
                         throw new InvalidOperationException("Unified publish settings");
@@ -2386,9 +2411,12 @@ internal static class PreviewChecks
                 }
                 finally { dialog.Close(); }
             });
-            model.EditPackageCommand.Execute(model.PackageRows[0]);
+            var editPackage = Descendants(packageList).OfType<Ui.Button>().Single(item =>
+                item.Command == model.EditPackageCommand && item.CommandParameter == model.PackageRows[0]);
+            var editPeer = new System.Windows.Automation.Peers.ButtonAutomationPeer(editPackage);
+            ((System.Windows.Automation.Provider.IInvokeProvider)editPeer).Invoke();
             await capture.Task.Unwrap();
-            if (model.Current?.Entry != "Monitor.dll")
+            if (model.Current?.Entry != "Monitor.dll" || packageList.SelectedItem != model.PackageRows[0])
                 throw new InvalidOperationException("Edit isolation");
             var serverDialog = CaptureDialogAsync(window, "server.png");
             model.EditCommand.Execute(null);

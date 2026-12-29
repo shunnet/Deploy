@@ -268,6 +268,9 @@
             <DataTrigger Binding="{Binding Selected}" Value="True">
                 <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
             </DataTrigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+            </Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="PackageList" TargetType="ui:ListView" BasedOn="{StaticResource FlatList}">

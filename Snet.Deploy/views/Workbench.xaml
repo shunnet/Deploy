@@ -736,10 +736,13 @@
                         <md:PackIcon Kind="FolderOpenOutline" Style="{StaticResource FieldIcon}"/>
                         <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{local:Text '点击右上角 + 添加项目或 ZIP','Use + to add a project or ZIP'}"/>
                     </DockPanel>
-                    <ui:ListView ItemsSource="{Binding PackageRows}" SelectedItem="{Binding ActiveChoice,Mode=TwoWay}" Style="{StaticResource PackageList}">
+                    <ui:ListView ItemsSource="{Binding PackageRows}" SelectedItem="{Binding SelectedPackageRow,Mode=TwoWay}" Style="{StaticResource PackageList}">
                         <ui:ListView.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>
+                                    <Border x:Name="PackageSelection" Width="3" Margin="-8,0,5,0" CornerRadius="1.5"
+                                            IsHitTestVisible="False" Background="{DynamicResource TextFillColorPrimaryBrush}"
+                                            Visibility="{Binding IsSelected,RelativeSource={RelativeSource AncestorType=ListViewItem},Converter={StaticResource Visible}}"/>
                                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource VisitPackageAction}" Width="34"
                                                Command="{Binding DataContext.VisitPackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}"
                                                ToolTip="{Binding VisitHint}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{local:Text '访问部署包','Open in browser'}">

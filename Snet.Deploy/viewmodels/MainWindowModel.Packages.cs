@@ -27,17 +27,36 @@ internal sealed partial class MainWindowModel
     /// <summary>右上列表所有包及与当前服务器的关联。</summary>
     public IReadOnlyList<PackageChoice> PackageRows { get; private set; } = [];
 
-    /// <summary>键盘选择与点击使用同一命令，未绑定的包不能成为当前服务。</summary>
-    public PackageChoice? ActiveChoice
+    /// <summary>当前服务器上用于服务控制的包，与列表操作选中的行相互独立。</summary>
+    public PackageChoice? ActiveChoice => PackageRows.FirstOrDefault(row => row.IsActive);
+
+    PackageChoice? selectedPackageRow;
+    Guid? packageSelectionSession;
+
+    /// <summary>工作台列表的单行选择。键盘切换沿用包名点击逻辑，行按钮只更新选择。</summary>
+    public PackageChoice? SelectedPackageRow
     {
-        get => PackageRows.FirstOrDefault(row => row.IsActive);
+        get => selectedPackageRow;
         set
         {
-            if (value == null || value.IsActive)
-                return;
-            ActivatePackageCommand.Execute(value);
-            OnPropertyChanged(nameof(ActiveChoice));
+            if (value != null && !ReferenceEquals(value, selectedPackageRow))
+                ActivatePackageCommand.Execute(value);
         }
+    }
+
+    /// <summary>先选中有效行，不改变服务目标、服务器勾选或磁盘浏览位置。</summary>
+    /// <param name="row">本次按钮所绑定的部署包行。</param>
+    /// <returns>行仍属于当前目录且工作台可以继续处理命令时返回真。</returns>
+    bool SelectPackageRow(PackageChoice row)
+    {
+        if (closing || !PackageRows.Contains(row))
+            return false;
+        if (!ReferenceEquals(selectedPackageRow, row))
+        {
+            selectedPackageRow = row;
+            OnPropertyChanged(nameof(SelectedPackageRow));
+        }
+        return true;
     }
 
     /// <summary>部署包数量。</summary>
@@ -50,7 +69,11 @@ internal sealed partial class MainWindowModel
     public IRelayCommand AddPackageCommand => addPackageCommand ??= new RelayCommand(() => EditPackage(null));
 
     /// <summary>编辑共享包，保存时检查所有绑定主机。</summary>
-    public IRelayCommand<PackageChoice> EditPackageCommand => editPackageCommand ??= new RelayCommand<PackageChoice>(row => EditPackage(row?.Package));
+    public IRelayCommand<PackageChoice> EditPackageCommand => editPackageCommand ??= new RelayCommand<PackageChoice>(row =>
+    {
+        if (row != null && SelectPackageRow(row))
+            EditPackage(row.Package);
+    });
 
     /// <summary>打开所在行部署包的地址，不改变当前服务或触发 SSH 操作。</summary>
     public IAsyncRelayCommand<PackageChoice> VisitPackageCommand => visitPackageCommand ??=
@@ -62,8 +85,8 @@ internal sealed partial class MainWindowModel
     async Task VisitPackageAsync(PackageChoice? row)
     {
         var server = Current;
-        if (closing || server == null || server.State == "离线" || row == null || !PackageRows.Contains(row) ||
-            !server.PackageIds.Contains(row.Package.Id) || row.Package.GetVisitAddress(server.Host) is not { } address)
+        if (server == null || server.State == "离线" || row == null || !server.PackageIds.Contains(row.Package.Id) ||
+            row.Package.GetVisitAddress(server.Host) is not { } address || !SelectPackageRow(row))
             return;
         if (preview)
         {
@@ -83,7 +106,7 @@ internal sealed partial class MainWindowModel
     /// <summary>切换当前主机的服务操作目标，不改变绑定集合。</summary>
     public IRelayCommand<PackageChoice> ActivatePackageCommand => activatePackageCommand ??= new RelayCommand<PackageChoice>(row =>
     {
-        if (row == null || Current == null || !PackageRows.Contains(row))
+        if (row == null || !SelectPackageRow(row) || Current == null)
             return;
         if (row.Package.Id == Current.ActivePackageId || !row.Selected && FilesVisible)
         {
@@ -115,14 +138,15 @@ internal sealed partial class MainWindowModel
     /// <summary>仅删除未使用的包，保留远程文件和服务。</summary>
     public IAsyncRelayCommand<PackageChoice> RemovePackageCommand => removePackageCommand ??= new AsyncRelayCommand<PackageChoice>(row => RunGuardedAsync(async () =>
     {
-        if (row == null || !Writable())
+        if (row == null || !SelectPackageRow(row) || !Writable())
             return;
         if (items.Any(t => t.PackageIds.Contains(row.Package.Id)))
         {
             Log(Translate("请先在服务器中解除此包的关联", "Unlink this package from servers first"), "Warn");
             return;
         }
-        if (await dialogs.ConfirmAsync(Translate("移除本地部署包", "Remove local package"), row.Package.Name))
+        if (await dialogs.ConfirmAsync(Translate("移除本地部署包", "Remove local package"), row.Package.Name) &&
+            !closing && PackageRows.Contains(row) && !items.Any(t => t.PackageIds.Contains(row.Package.Id)))
             await CommitPackagesAsync(packages.Where(p => p.Id != row.Package.Id).ToList());
     }));
 
@@ -151,6 +175,9 @@ internal sealed partial class MainWindowModel
     /// <summary>选择服务器后同步所有勾选标记。</summary>
     void SyncPackages()
     {
+        // 保存编辑会重建行实例。只在同一服务器按包标识恢复选择，换服或已删除时跟随当前服务。
+        var selectedId = packageSelectionSession == Current?.SessionId ? selectedPackageRow?.Package.Id : null;
+        packageSelectionSession = Current?.SessionId;
         var linked = Current?.PackageIds.ToHashSet() ?? [];
         if (!PackageRows.Select(row => row.Package).SequenceEqual(packages, ReferenceEqualityComparer.Instance))
         {
@@ -166,8 +193,10 @@ internal sealed partial class MainWindowModel
             row.IsActive = row.Package.Id == Current?.ActivePackageId;
             row.RefreshVisitAddress(Current?.Host);
         }
+        selectedPackageRow = PackageRows.FirstOrDefault(row => row.Package.Id == selectedId) ?? ActiveChoice;
         visitPackageCommand?.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(PackageRows));
+        OnPropertyChanged(nameof(SelectedPackageRow));
         OnPropertyChanged(nameof(ActiveChoice));
         OnPropertyChanged(nameof(ActivePackage));
         OnPropertyChanged(nameof(PackageCount));

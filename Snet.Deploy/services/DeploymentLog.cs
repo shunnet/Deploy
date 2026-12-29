@@ -20,15 +20,15 @@ internal sealed class DeploymentLog(string server, string package)
     /// <returns>当前服务器、正在处理的程序和操作详情。</returns>
     internal string Format(string message) => Server(server) + ProgramMessage(message);
 
-    /// <summary>上传尚未得到服务器确认时，已读取的字节数不能代表传输完成。</summary>
-    /// <param name="read">当前 ZIP 已读取的字节数。</param>
+    /// <summary>按远端写入应答计算进度，传输任务正常结束前最多显示 99%。</summary>
+    /// <param name="acknowledged">当前 ZIP 已确认的字节数。</param>
     /// <param name="length">当前 ZIP 的总字节数。</param>
     /// <param name="seconds">本包已用的秒数。</param>
     /// <returns>当前包的上传进度和平均速率。</returns>
-    internal static string Uploading(long read, long length, double seconds)
+    internal static string Uploading(long acknowledged, long length, double seconds)
     {
-        int percent = (int)Math.Clamp(100d * read / Math.Max(1, length), 0, 99);
-        double speed = read / 1048576d / Math.Max(.001, seconds);
+        int percent = (int)Math.Clamp(100d * acknowledged / Math.Max(1, length), 0, 99);
+        double speed = acknowledged / 1048576d / Math.Max(.001, seconds);
         return Translate("正在上传", "Uploading") + $" {percent}% · {speed:F1} MiB/s";
     }
 

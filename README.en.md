@@ -153,7 +153,9 @@ The version field overrides the application version in the entry .deps.json. A m
 
 The list renders 20 targets per page. Status changes update individual rows, log messages are batched and large transfers report progress and average speed.
 
-**Connection loss and recovery** — Each server verified in this session has its own SSH heartbeat. Monitoring continues when you change servers, switch pages or pause resource charts. When Windows reports a confirmed local link failure, the app marks the servers using that adapter offline. The app checks for SSH responses about once a second and retries once before marking an unresponsive server offline.
+**Connection loss and recovery** — Each server verified in this session has its own SSH heartbeat. Monitoring continues when you change servers, switch pages or pause resource charts. When Windows reports a confirmed local link failure, the app marks the servers using that adapter offline. Heartbeats run about once a second. SSH handshakes and heartbeat replies have separate timeouts.
+
+Package upload progress reflects bytes acknowledged by the server. If the heartbeat retry fails while that same server is still acknowledging SFTP writes, the app logs a warning and continues the upload. It checks SSH again when deployment ends or five seconds pass without a new acknowledgement. Authentication and host key failures still stop the operation.
 
 The list and active tab reflect the outage, stale readings disappear and the terminal closes. Use the plug button to reconnect, then resume paused file transfers manually from their checkpoints. The app never replays deployments, installations or terminal commands automatically. Check the remote state before retrying an interrupted operation.
 

@@ -13,6 +13,9 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     SshClient? client;
     string? received;
 
+    /// <summary>上传开始时将本包的写入确认记录交给当前服务器的连接监视器。</summary>
+    internal Action<UploadProgress>? TrackUpload { get; init; }
+
     /// <summary>
     /// 在后台创建本次登录独享的参数。所有 SSH、交互终端和 SFTP 均使用相同的路由判断。
     /// </summary>
@@ -354,7 +357,9 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
                 if (uploading && !token.IsCancellationRequested)
                     log(message);
             });
-            var summary = await SendPackageAsync(ftp, zip, path, progress, token);
+            var replies = new UploadProgress();
+            TrackUpload?.Invoke(replies);
+            var summary = await SendPackageAsync(ftp, zip, path, progress, replies, token);
             uploading = false;
             token.ThrowIfCancellationRequested();
             log(summary);
@@ -376,10 +381,11 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     /// <param name="zip">已验证的本地发布包。</param>
     /// <param name="path">本次部署的远程暂存路径。</param>
     /// <param name="progress">调用方提供的限频进度通知。</param>
+    /// <param name="replies">本包独享的远端写入应答记录。</param>
     /// <param name="token">中断传输的取消令牌。</param>
     /// <returns>已传输字节数、耗时和平均速度摘要。</returns>
     static async Task<string> SendPackageAsync(SftpClient ftp, string zip, string path, IProgress<string> progress,
-        CancellationToken token)
+        UploadProgress replies, CancellationToken token)
     {
         if (SynchronizationContext.Current != null)
             await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
@@ -388,13 +394,13 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         await using var file = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read,
             128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         long length = file.Length;
-        var upload = ftp.UploadFileAsync(file, path, token);
+        var upload = ftp.UploadFileAsync(file, path, replies, token);
         while (!upload.IsCompleted)
         {
             await Task.WhenAny(upload, Task.Delay(3000, token)).ConfigureAwait(false);
             if (upload.IsCompleted || token.IsCancellationRequested)
                 break;
-            progress.Report(DeploymentLog.Uploading(file.Position, length, timer.Elapsed.TotalSeconds));
+            progress.Report(DeploymentLog.Uploading(replies.Bytes, length, timer.Elapsed.TotalSeconds));
         }
         await upload.ConfigureAwait(false);
         timer.Stop();

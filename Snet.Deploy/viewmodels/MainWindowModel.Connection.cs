@@ -71,7 +71,13 @@ internal sealed partial class MainWindowModel
             MarkDisconnected(target, Translate("本机网络连接已断开", "Local network link down"));
     }
 
-    /// <summary>心跳仅在确认失联时返回界面线程。正常探测不更新绑定，也不产生运行日志。</summary>
+    /// <summary>独立心跳失败时只采信同一会话正在上传的远端写入确认，过期后重新核实 SSH。</summary>
+    /// <param name="session">当前受监视的服务器会话。</param>
+    /// <returns>该会话是否仍有近期的有效写入应答。</returns>
+    bool ReceivingUploadReplies(Guid session) => deploymentUploads.TryGetValue(session, out var upload) &&
+        upload.HasRecentResponse(TimeSpan.FromSeconds(5));
+
+    /// <summary>心跳异常时回到界面线程复核。上传仍在收到远端应答时不取消任务，也不反复登录。</summary>
     /// <param name="snapshot">本次认证的连接快照。</param>
     /// <param name="source">只属于本次检测的取消源。</param>
     /// <returns>监测结束且取消源已释放的任务。</returns>
@@ -79,13 +85,37 @@ internal sealed partial class MainWindowModel
     {
         try
         {
-            await SshHeartbeat.WatchAsync(snapshot, source.Token);
+            while (true)
+            {
+                try
+                {
+                    await SshHeartbeat.WatchAsync(snapshot, source.Token);
+                    return;
+                }
+                catch (Exception error) when (SshHeartbeat.IsTransient(error))
+                {
+                    if (closing || source.IsCancellationRequested ||
+                        !heartbeats.TryGetValue(snapshot.SessionId, out var watch) || watch.Source != source)
+                        return;
+                    if (!ReceivingUploadReplies(snapshot.SessionId))
+                        throw;
+                    Log(watch.Server.Name + Translate(" · SSH 心跳异常，近期收到 SFTP 写入确认，部署继续，稍后复核连接。",
+                        " · SSH heartbeat interrupted. Recent SFTP writes were acknowledged. Deployment will continue while SSH is rechecked."), "Warn", watch.Server);
+                    do
+                    {
+                        await Task.Delay(1000, source.Token);
+                    }
+                    while (ReceivingUploadReplies(snapshot.SessionId));
+                }
+            }
         }
         catch (Exception) when (source.IsCancellationRequested || closing) { }
         catch (Exception error)
         {
             if (heartbeats.TryGetValue(snapshot.SessionId, out var watch) && watch.Source == source)
-                MarkDisconnected(watch.Server, Translate("SSH 心跳检测失败", "SSH heartbeat failed") + " · " + error.GetType().Name);
+                MarkDisconnected(watch.Server, error is TimeoutException
+                    ? Translate("SSH 心跳重试后仍未收到应答", "No SSH heartbeat response after retry")
+                    : Translate("SSH 心跳检测失败", "SSH heartbeat failed") + " · " + error.GetType().Name);
         }
         finally
         {

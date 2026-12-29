@@ -7,6 +7,7 @@ namespace Snet.Deploy;
 internal static class SshHeartbeat
 {
     static readonly TimeSpan interval = TimeSpan.FromSeconds(1);
+    static readonly TimeSpan responseTimeout = TimeSpan.FromSeconds(3);
 
     /// <summary>冻结本次认证的连接参数，持续检测服务器是否仍能响应 SSH 请求。</summary>
     /// <param name="target">本机已批准且本次会话已验证的服务器。</param>
@@ -17,19 +18,27 @@ internal static class SshHeartbeat
         token.ThrowIfCancellationRequested();
         var snapshot = target with { };
         snapshot.RequireVerifiedConnection();
-        await WatchAsync((confirm, ct) => MonitorAsync(snapshot, confirm, ct), TimeSpan.FromSeconds(2), token, TimeSpan.FromSeconds(8))
+        await WatchAsync((ready, confirm, ct) => MonitorAsync(snapshot, ready, confirm, ct), responseTimeout, token, TimeSpan.FromSeconds(8), interval)
             .ConfigureAwait(false);
     }
 
-    /// <summary>限制首次握手及两次有效回显之间的等待时间。通信故障仅允许再验证一次，认证错误立即上报。</summary>
-    /// <param name="session">启动一个独立通道，收到有效应答后调用确认委托。</param>
-    /// <param name="timeout">持续收不到有效应答的时限。</param>
+    /// <summary>判断独立心跳通道的故障能否通过其他通道复核。凭据或主机指纹错误不能被传输进度掩盖。</summary>
+    /// <param name="error">独立心跳通道的异常。</param>
+    /// <returns>只对传输中断或超时返回真。</returns>
+    internal static bool IsTransient(Exception error) => error is IOException or SocketException or TimeoutException or
+        SshConnectionException or SshOperationTimeoutException;
+
+    /// <summary>每次握手分别计时。收到回显后给下轮探测保留完整的发送间隔和应答时限。</summary>
+    /// <param name="session">启动独立通道，握手完成及收到回显时分别通知计时器。</param>
+    /// <param name="timeout">发出探测后等待有效回显的时限。</param>
     /// <param name="token">停止所有尝试的外部令牌。</param>
-    /// <param name="initialTimeout">首次 SSH 握手的独立预算，后续确认断线时仍用短时限。</param>
+    /// <param name="handshakeTimeout">建立 SSH 连接的时限，重连也需重新握手。</param>
+    /// <param name="probeInterval">确认后到下次发送前的正常等待时间。</param>
     /// <returns>可在不接触网络的情况下验证取消、超时和短时中断的监视任务。</returns>
-    internal static async Task WatchAsync(Func<Action, CancellationToken, Task> session, TimeSpan timeout,
-        CancellationToken token, TimeSpan? initialTimeout = null)
+    internal static async Task WatchAsync(Func<Action, Action, CancellationToken, Task> session, TimeSpan timeout,
+        CancellationToken token, TimeSpan? handshakeTimeout = null, TimeSpan? probeInterval = null)
     {
+        var nextDeadline = timeout + probeInterval.GetValueOrDefault();
         bool retry = true;
         Task previous = Task.CompletedTask;
         while (true)
@@ -38,17 +47,23 @@ internal static class SshHeartbeat
             var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             var stop = new CancellationTokenSource();
             int confirmed = 0;
+            void Ready()
+            {
+                if (!deadline.IsCancellationRequested)
+                    deadline.CancelAfter(timeout);
+            }
+
             void Confirm()
             {
                 if (deadline.IsCancellationRequested)
                     return;
                 Interlocked.Increment(ref confirmed);
-                deadline.CancelAfter(timeout);
+                deadline.CancelAfter(nextDeadline);
             }
 
             // SSH.NET 打开通道和注销命令可能同步等待。监视时限与 SSH 取消回调必须互相独立。
-            deadline.CancelAfter(retry && initialTimeout.HasValue ? initialTimeout.Value : timeout);
-            var worker = Task.Run(() => session(Confirm, stop.Token), stop.Token);
+            deadline.CancelAfter(handshakeTimeout ?? timeout);
+            var worker = Task.Run(() => session(Ready, Confirm, stop.Token), stop.Token);
             try
             {
                 await worker.WaitAsync(deadline.Token).ConfigureAwait(false);
@@ -58,8 +73,7 @@ internal static class SshHeartbeat
             {
                 token.ThrowIfCancellationRequested();
                 bool expired = error is OperationCanceledException && deadline.IsCancellationRequested;
-                if (!expired && error is not (IOException or SocketException or TimeoutException or
-                    SshConnectionException or SshOperationTimeoutException))
+                if (!expired && !IsTransient(error))
                     throw;
                 // 只有连续收到两次回显且上次清理已结束才恢复重试机会，避免频繁掉线时循环登录。
                 if (!previous.IsCompleted || !retry && Volatile.Read(ref confirmed) < 2)
@@ -95,13 +109,15 @@ internal static class SshHeartbeat
 
     /// <summary>复用一次登录和一个非交互命令。只在远端不支持常驻回显时退回同一连接的空命令。</summary>
     /// <param name="target">本次监视的已验证连接快照。</param>
+    /// <param name="ready">握手结束时切换至应答时限，不将握手当成有效回显。</param>
     /// <param name="confirm">只在服务器响应本轮请求时续期。</param>
     /// <param name="token">中断握手及后续探测的令牌。</param>
     /// <returns>本次会话的监视和资源回收任务。</returns>
-    static async Task MonitorAsync(Target target, Action confirm, CancellationToken token)
+    static async Task MonitorAsync(Target target, Action ready, Action confirm, CancellationToken token)
     {
         await using var remote = new Remote(target);
         var client = await remote.OpenShellAsync(token).ConfigureAwait(false);
+        ready();
         Task execution = Task.CompletedTask;
         try
         {
@@ -130,7 +146,7 @@ internal static class SshHeartbeat
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            await remote.RunAsync("true", token, 2).ConfigureAwait(false);
+            await remote.RunAsync("true", token, (int)responseTimeout.TotalSeconds).ConfigureAwait(false);
             confirm();
             await Task.Delay(interval, token).ConfigureAwait(false);
         }

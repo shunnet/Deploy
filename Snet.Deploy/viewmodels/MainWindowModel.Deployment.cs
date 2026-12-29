@@ -3,6 +3,8 @@ namespace Snet.Deploy;
 /// <summary>统一确认批次、管理执行预约，并在同一批次内共享发布包。</summary>
 internal sealed partial class MainWindowModel
 {
+    readonly Dictionary<Guid, UploadProgress> deploymentUploads = [];
+
     /// <summary>
     /// 确认当前项目的目标集合后分批执行，遵循失败停止策略。
     /// </summary>
@@ -124,7 +126,15 @@ internal sealed partial class MainWindowModel
             throw new Exception(Translate("请先测试连接并确认指纹", "Test SSH and trust the fingerprint first"));
         var selected = PackageCatalog.Resolve(t, packages);
         await using var single = cache == null ? new BuildCache(ct) : null;
-        return await PackageRollout.RunAsync(t, selected, (target, remote, web, token) => EnsureRuntimeAsync(target, remote, token, web),
-            target => (cache ?? single!).GetPackageAsync(target), (msg, level) => Log(msg, level, t), stage => Advance(t, stage), ct);
+        try
+        {
+            return await PackageRollout.RunTrackedAsync(t, selected, (target, remote, web, token) => EnsureRuntimeAsync(target, remote, token, web),
+                target => (cache ?? single!).GetPackageAsync(target), (msg, level) => Log(msg, level, t), stage => Advance(t, stage),
+                progress => deploymentUploads[t.SessionId] = progress, ct);
+        }
+        finally
+        {
+            deploymentUploads.Remove(t.SessionId);
+        }
     }, "已部署", parent);
 }

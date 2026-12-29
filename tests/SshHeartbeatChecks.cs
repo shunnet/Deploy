@@ -27,6 +27,7 @@ internal static class SshHeartbeatChecks
         }
         await CheckEchoAsync(check, token);
         await CheckStartupAsync(check, token);
+        await CheckUploadAsync(check, token);
         await CheckRetryAsync(check, token);
         await CheckStopAsync(check, token);
     }
@@ -54,34 +55,64 @@ internal static class SshHeartbeatChecks
         check(execution.Task.IsCompletedSuccessfully, "Matching SSH echo acknowledges the active probe and channel EOF exits promptly");
     }
 
-    /// <summary>首次认证允许比平时的回显更慢，收到首个响应后立即使用短时限。</summary>
+    /// <summary>初次认证与重连均保留握手时限，确认后的正常发送间隔不挤占应答时限。</summary>
     /// <param name="check">宿主断言。</param>
     /// <param name="token">整个检查的时间上限。</param>
     /// <returns>模拟慢握手后确认静默通道被正确回收的任务。</returns>
     static async Task CheckStartupAsync(Action<bool, string> check, CancellationToken token)
     {
         int attempts = 0;
-        bool verified = false;
+        int verified = 0;
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            await SshHeartbeat.WatchAsync(async (confirm, stop) =>
+            await SshHeartbeat.WatchAsync(async (ready, confirm, stop) =>
             {
-                if (Interlocked.Increment(ref attempts) == 1)
+                int current = Interlocked.Increment(ref attempts);
+                await Task.Delay(450, stop);
+                ready();
+                Interlocked.Increment(ref verified);
+                if (current == 1)
                 {
-                    await Task.Delay(300, stop);
-                    verified = true;
                     confirm();
+                    await Task.Delay(350, stop);
+                    confirm();
+                    Interlocked.Increment(ref verified);
                 }
                 await Task.Delay(Timeout.Infinite, stop);
-            }, TimeSpan.FromMilliseconds(150), token, TimeSpan.FromSeconds(5));
+            }, TimeSpan.FromMilliseconds(200), token, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(300));
             throw new Exception("Expected an expired connection after the slow handshake");
         }
         catch (TimeoutException)
         {
-            check(verified && attempts == 2 && elapsed.Elapsed < TimeSpan.FromSeconds(5),
-                "A slow initial SSH handshake gets its own budget and cannot delay subsequent failure detection");
+            check(verified == 3 && attempts == 2 && elapsed.Elapsed < TimeSpan.FromSeconds(5),
+                "Both SSH handshakes get a full budget and the sleep between echoes does not consume reply time");
         }
+    }
+
+    /// <summary>验证独立的上传应答、乱序、超时、身份错误以及迟到通知。</summary>
+    /// <param name="check">宿主断言。</param>
+    /// <param name="token">整个检查的时间上限。</param>
+    /// <returns>上传应答的有效性检查任务。</returns>
+    static async Task CheckUploadAsync(Action<bool, string> check, CancellationToken token)
+    {
+        var first = new UploadProgress();
+        var second = new UploadProgress();
+        var window = TimeSpan.FromMilliseconds(120);
+        first.Acknowledge(0);
+        check(!first.HasRecentResponse(window), "Starting or reading a file is not an SFTP acknowledgement");
+        first.Acknowledge(8192);
+        check(first.HasRecentResponse(window) && !second.HasRecentResponse(window),
+            "Remote acknowledgements are scoped to one upload");
+        await Task.Delay(180, token);
+        first.Acknowledge(4096);
+        first.Acknowledge(8192);
+        check(!first.HasRecentResponse(window) && first.Bytes == 8192,
+            "Expired, duplicate or out-of-order receipts cannot conceal a lost connection or regress progress");
+        first.Acknowledge(16384);
+        check(first.HasRecentResponse(window) && first.Bytes == 16384 && SshHeartbeat.IsTransient(new TimeoutException()) &&
+            !SshHeartbeat.IsTransient(new SshAuthenticationException("denied")) && !SshHeartbeat.IsTransient(new InvalidOperationException()),
+            "New SFTP acknowledgements support transient heartbeat failures only, never authentication or trust failures");
     }
 
     /// <summary>验证短时故障只重连一次，恢复后可再验证，认证失败不会再次尝试。</summary>
@@ -95,7 +126,7 @@ internal static class SshHeartbeatChecks
             int attempts = 0;
             try
             {
-                await SshHeartbeat.WatchAsync((_, _) =>
+                await SshHeartbeat.WatchAsync((_, _, _) =>
                 {
                     attempts++;
                     return Task.FromException(failure);
@@ -111,7 +142,7 @@ internal static class SshHeartbeatChecks
         int sessions = 0;
         try
         {
-            await SshHeartbeat.WatchAsync((confirm, _) =>
+            await SshHeartbeat.WatchAsync((_, confirm, _) =>
             {
                 if (++sessions == 2)
                 {
@@ -138,7 +169,7 @@ internal static class SshHeartbeatChecks
         var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            await SshHeartbeat.WatchAsync(async (_, ct) =>
+            await SshHeartbeat.WatchAsync(async (_, _, ct) =>
             {
                 Interlocked.Increment(ref opened);
                 try { await Task.Delay(Timeout.Infinite, ct); }
@@ -160,7 +191,7 @@ internal static class SshHeartbeatChecks
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var late = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var watch = SshHeartbeat.WatchAsync(async (confirm, ct) =>
+        var watch = SshHeartbeat.WatchAsync(async (_, confirm, ct) =>
         {
             started.TrySetResult();
             await late.Task;

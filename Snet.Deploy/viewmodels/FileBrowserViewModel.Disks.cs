@@ -1,3 +1,7 @@
+using System.Net.Sockets;
+using Renci.SshNet.Common;
+using Renci.SshNet.Messages.Transport;
+
 namespace Snet.Deploy;
 
 /// <summary>磁盘清单和只在详情展开期间采集的物理设备速率。与目录、上传通道独立。</summary>
@@ -8,6 +12,8 @@ internal sealed partial class FileBrowserViewModel
     HashSet<string> diskWarnings = [];
     DiskNode? activeDisk;
     bool listingNewer;
+    bool diskLoading;
+    bool diskFailed;
     int detailVersion;
 
     /// <summary>按物理盘及卷顺序平铺的虚拟化列表。</summary>
@@ -17,14 +23,25 @@ internal sealed partial class FileBrowserViewModel
     public bool ShowDisks => Group == "disks";
 
     /// <summary>上传时显示已锁定的目标分区，空闲时跟随选中目录。</summary>
-    public DiskNode? TargetDisk => DiskNode.Resolve(DiskRows, TargetPath);
+    public DiskNode? TargetDisk => DiskCurrent ? DiskNode.Resolve(DiskRows, TargetPath) : null;
 
-    /// <summary>读取进度、空清单或读取失败原因。</summary>
-    public string DiskStatus
+    /// <summary>只有本服务器最近一次清单读取成功时，才可用已有行定位目标或发起挂载。</summary>
+    public bool DiskCurrent => !diskFailed && DiskRows.Length > 0;
+
+    /// <summary>保留的旧行仅用于对照，列表与详情应同步提示过期。</summary>
+    public bool DiskStale => diskFailed && DiskRows.Length > 0;
+
+    /// <summary>区分尚未读取、成功但没有设备，以及保留旧快照的故障状态。</summary>
+    public string DiskStatus => (diskFailed, diskLoading, DiskRows.Length > 0) switch
     {
-        get => GetProperty(() => DiskStatus) ?? "";
-        private set => SetProperty(() => DiskStatus, value);
-    }
+        (true, true, true) => Translate("数据已过时，正在重试…", "Outdated data. Retrying…"),
+        (true, false, true) => Translate("数据已过时，请刷新", "Outdated data. Refresh to retry."),
+        (true, true, false) => Translate("读取失败，正在重试…", "Read failed. Retrying…"),
+        (true, false, false) => Translate("无法读取磁盘，请刷新", "Cannot read disks. Refresh to retry."),
+        (false, true, false) => Translate("正在读取磁盘…", "Loading disks…"),
+        (false, false, false) => Translate("未发现磁盘", "No disks found"),
+        _ => ""
+    };
 
     /// <summary>用于详情面板的独立选择，不能隐式改变上传路径。</summary>
     public DiskNode? Detail
@@ -72,89 +89,68 @@ internal sealed partial class FileBrowserViewModel
         if (!visible || !MatchesServer || !target.SshVerified)
             return;
         UiCancellation.Request(diskRead);
-        if (DiskRows.Length == 0)
-            DiskStatus = Translate("正在读取磁盘…", "Loading disks…");
+        diskLoading = true;
+        OnPropertyChanged(nameof(DiskStatus));
         var source = new UiCancellation();
         diskRead = source;
         _ = WatchDisksAsync(source);
     }
 
-    /// <summary>可见期间复用一个独立 SSH 通道。清单低频更新，详情仅轮询轻量计数。</summary>
+    /// <summary>同时核对令牌、工作区和 SSH 核验状态，旧通道完成或取消时不能写入新页面。</summary>
+    /// <param name="source">启动本次读取的取消源。</param>
+    /// <returns>仅当前可见页面的最新请求可更新绑定。</returns>
+    bool ReadingDisks(UiCancellation source) => visible && MatchesServer && diskRead == source &&
+        !source.IsCancellationRequested && target.SshVerified;
+
+    /// <summary>仅对只读磁盘查询的临时通信故障重连。认证、主机指纹及格式错误均直接报告。</summary>
+    /// <param name="error">本次采集抛出的异常。</param>
+    /// <returns>是否适合换一个 SSH 会话再读一次。</returns>
+    internal static bool RetryDiskRead(Exception error) => error is TimeoutException or SshOperationTimeoutException
+        or SshConnectionException { DisconnectReason: DisconnectReason.ConnectionLost }
+        or SocketException { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted or SocketError.TimedOut };
+
+    /// <summary>限制重连次数并在释放旧 SSH 连接后重试，切页或主动刷新可中断等待。</summary>
     /// <param name="source">当前页面独有的取消源。</param>
     /// <returns>离开页面或采集失败后的回收任务。</returns>
     async Task WatchDisksAsync(UiCancellation source)
     {
         var token = source.Token;
-        bool Current() => visible && MatchesServer && diskRead == source && !token.IsCancellationRequested && target.SshVerified;
         try
         {
             await diskSlot.WaitAsync(token);
             try
             {
-                if (!Current())
+                if (!ReadingDisks(source))
                     return;
                 if (preview)
                 {
                     SetDiskRows(DiskDemo.Create());
                     return;
                 }
-                target.RequireVerifiedConnection();
-                await using var remote = new Remote(target);
-                Dictionary<string, DiskCounters>? previous = null;
-                long nextInventory = 0;
-                bool sampleFailed = false;
-                while (Current())
+                // 同一次故障只重连一次。恢复并稳定采集一个清单周期后才允许下一次重连。
+                long retryAfter = 0;
+                while (ReadingDisks(source))
                 {
-                    if (Environment.TickCount64 >= nextInventory)
+                    try
                     {
-                        var devices = await DiskInventory.ReadAsync(remote, token);
-                        if (!Current())
-                            return;
-                        SetDiskRows(devices);
-                        nextInventory = Environment.TickCount64 + 60000;
+                        await ReadDiskSessionAsync(source);
+                        return;
                     }
-                    if (Detail != null)
+                    catch (Exception error) when (ReadingDisks(source) && RetryDiskRead(error) &&
+                        (retryAfter == 0 || !diskFailed && Environment.TickCount64 >= retryAfter))
                     {
-                        try
-                        {
-                            var counters = await DiskInventory.SampleAsync(remote, token);
-                            if (!Current())
-                                return;
-                            if (Detail is { Drive.Name: var name } && counters.TryGetValue(name, out var counter))
-                            {
-                                var (readRate, writeRate) = counter.RateSince(previous?.GetValueOrDefault(name));
-                                DiskRates = readRate is { } readBytes && writeRate is { } writeBytes
-                                    ? $"↓ {SizeText((long)readBytes)}/s   ↑ {SizeText((long)writeBytes)}/s" : "—";
-                            }
-                            else
-                                DiskRates = "—";
-                            previous = counters;
-                            sampleFailed = false;
-                        }
-                        catch (Exception ex) when (Current() && remote.IsConnected)
-                        {
-                            previous = null;
-                            DiskRates = "—";
-                            if (!sampleFailed)
-                                log(target, Translate("未获取磁盘速率 · ", "Disk rates unavailable · ") + ex.Message);
-                            sampleFailed = true;
-                        }
+                        retryAfter = Environment.TickCount64 + 60000;
+                        ReportDiskFailure(error, true);
+                        await Task.Delay(1000, token);
                     }
-                    else
-                        previous = null;
-                    await Task.Delay(2000, token);
                 }
             }
             finally { diskSlot.Release(); }
         }
         catch (Exception ex)
         {
-            if (Current())
-            {
-                SetDiskRows([]);
-                DiskStatus = Translate("磁盘信息不可用，请刷新重试", "Disk information unavailable. Refresh to retry.");
-                log(target, DiskStatus + " · " + ex.Message);
-            }
+            if (ReadingDisks(source))
+                ReportDiskFailure(ex, false);
         }
         finally
         {
@@ -162,6 +158,87 @@ internal sealed partial class FileBrowserViewModel
                 diskRead = null;
             await source.DisposeAsync();
         }
+    }
+
+    /// <summary>在独立 SSH 通道中刷新清单，在详情可见期间轮询速率。新会话使用新的计数基线。</summary>
+    /// <param name="source">本页采集的取消源。</param>
+    /// <returns>会话结束并释放后完成的只读任务。</returns>
+    async Task ReadDiskSessionAsync(UiCancellation source)
+    {
+        target.RequireVerifiedConnection();
+        await using var remote = new Remote(target);
+        var token = source.Token;
+        Dictionary<string, DiskCounters>? previous = null;
+        long nextInventory = 0;
+        bool sampleFailed = false;
+        while (ReadingDisks(source))
+        {
+            if (Environment.TickCount64 >= nextInventory)
+            {
+                var devices = await DiskInventory.ReadAsync(remote, token);
+                if (!ReadingDisks(source))
+                    return;
+                SetDiskRows(devices);
+                nextInventory = Environment.TickCount64 + 60000;
+            }
+            if (Detail != null)
+            {
+                try
+                {
+                    var counters = await DiskInventory.SampleAsync(remote, token);
+                    if (!ReadingDisks(source))
+                        return;
+                    if (Detail is { Drive.Name: var name } && counters.TryGetValue(name, out var counter))
+                    {
+                        var (readRate, writeRate) = counter.RateSince(previous?.GetValueOrDefault(name));
+                        DiskRates = readRate is { } readBytes && writeRate is { } writeBytes
+                            ? $"↓ {SizeText((long)readBytes)}/s   ↑ {SizeText((long)writeBytes)}/s" : "—";
+                    }
+                    else
+                        DiskRates = "—";
+                    previous = counters;
+                    sampleFailed = false;
+                }
+                catch (Exception ex) when (ReadingDisks(source) && remote.IsConnected && !RetryDiskRead(ex))
+                {
+                    previous = null;
+                    DiskRates = "—";
+                    if (!sampleFailed)
+                        log(target, Translate("未获取磁盘速率 · ", "Disk rates unavailable · ") + ex.Message);
+                    sampleFailed = true;
+                }
+            }
+            else
+                previous = null;
+            await Task.Delay(2000, token);
+        }
+    }
+
+    /// <summary>将读盘异常压缩为可读提示，避免输出超时命令中包含的整段脚本。</summary>
+    /// <param name="error">当前磁盘采集错误。</param>
+    /// <param name="retrying">是否即将换一个只读会话自动重试。</param>
+    internal void ReportDiskFailure(Exception error, bool retrying)
+    {
+        MarkDiskStale(retrying);
+        var reason = error is TimeoutException or SshOperationTimeoutException
+            ? Translate("磁盘读取超时", "Disk read timed out") : error.Message;
+        log(target, reason + " · " + DiskStatus);
+    }
+
+    /// <summary>保留上次成功结果供查看，撤销过期挂载授权，避免把旧用量标成当前目标的容量。</summary>
+    /// <param name="retrying">是否正在自动重试。</param>
+    internal void MarkDiskStale(bool retrying)
+    {
+        diskLoading = retrying;
+        diskFailed = true;
+        detailVersion++;
+        WritableMount = false;
+        DiskRates = "—";
+        OnPropertyChanged(nameof(DiskCurrent));
+        OnPropertyChanged(nameof(DiskStale));
+        OnPropertyChanged(nameof(DiskStatus));
+        OnPropertyChanged(nameof(FreeText));
+        OnPropertyChanged(nameof(TargetDisk));
     }
 
     /// <summary>替换设备快照，按真实设备和挂载点重新匹配选中项。异常只在首次出现时写入日志。</summary>
@@ -189,10 +266,15 @@ internal sealed partial class FileBrowserViewModel
         diskWarnings = warnings;
         DiskRows = rows.ToArray();
         listingNewer = false;
-        DiskStatus = rows.Count == 0 ? Translate("未发现磁盘", "No disks found") : "";
+        if (diskFailed && !preview)
+            log(target, Translate("已重新读取磁盘清单", "Disk inventory refreshed"));
+        diskLoading = diskFailed = false;
         if (Detail is { } selected)
             Detail = DiskRows.FirstOrDefault(selected.SameDevice);
         OnPropertyChanged(nameof(DiskRows));
+        OnPropertyChanged(nameof(DiskCurrent));
+        OnPropertyChanged(nameof(DiskStale));
+        OnPropertyChanged(nameof(DiskStatus));
         SyncDiskSelection();
     }
 
@@ -215,7 +297,7 @@ internal sealed partial class FileBrowserViewModel
     /// <summary>检查选择是否仍属于当前服务器的当前快照。</summary>
     /// <param name="node">用户选中的行。</param>
     /// <returns>确认提示返回后重新检查该条件。</returns>
-    bool IsCurrentDisk(DiskNode node) => visible && MatchesServer && target.SshVerified && DiskRows.Contains(node);
+    bool IsCurrentDisk(DiskNode node) => visible && MatchesServer && target.SshVerified && DiskCurrent && DiskRows.Contains(node);
 
     /// <summary>只打开详情，不改变目录或文件选择。</summary>
     /// <param name="node">右击或键盘选中的物理盘或卷。</param>
@@ -285,6 +367,7 @@ internal sealed partial class FileBrowserViewModel
             return;
         }
         var host = target;
+        int inspected = detailVersion;
         bool writable = WritableMount && !volume.ReadOnly;
         string mode = writable ? Translate("读写（允许修改数据）", "Read/write (allows data changes)") :
             Translate("只读（不回放文件系统日志）", "Read only (no journal replay)");
@@ -297,7 +380,7 @@ internal sealed partial class FileBrowserViewModel
             if (!await desktop.ConfirmAsync(Translate("确认临时挂载", "Confirm temporary mount"), prompt) ||
                 !visible || !ReferenceEquals(target, host))
                 return;
-            if (!Ready || Detail is not { } current || !IsCurrentDisk(current) || !node.SameDevice(current) ||
+            if (!Ready || inspected != detailVersion || Detail is not { } current || !IsCurrentDisk(current) || !node.SameDevice(current) ||
                 writable != (WritableMount && !volume.ReadOnly))
             {
                 Message = Translate("磁盘或操作状态已变化，请重新核对。", "Disk or operation changed. Review it again.");

@@ -68,8 +68,15 @@ internal sealed partial class MainWindowModel
                 return;
             Network = new NetworkEditorViewModel(snapshot, preferred, receipts, SubmitNetworkAsync);
             NetworkStatus = "";
+            if (snapshot.Adapters.Any(adapter => adapter.Reason == "timeout"))
+                Log(target.Name + " · " + NetworkInventory.DescribeReason("timeout"), "Warn", target);
         }
         catch (Exception) when (source.IsCancellationRequested) { }
+        catch (Exception error) when (error is TimeoutException or Renci.SshNet.Common.SshOperationTimeoutException)
+        {
+            NetworkStatus = Translate("读取网卡与 IP 地址超时，请刷新重试。", "Reading adapters and IP addresses timed out. Refresh to retry.");
+            Log(target.Name + " · " + NetworkStatus, "Warn", target);
+        }
         catch (Exception error)
         {
             if (!preview && !remote.IsConnected)

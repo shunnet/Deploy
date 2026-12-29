@@ -77,6 +77,29 @@ internal static class PreviewChecks
             view.DiskInspector.DetailsScroll.ScrollToBottom();
             await Task.Delay(150);
             Capture(window, "disk-unmounted.png");
+
+            var rows = files.DiskRows;
+            files.WritableMount = true;
+            files.MarkDiskStale(false);
+            try
+            {
+                view.DiskList.ScrollIntoView(spare);
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+                if (!view.DiskNotice.IsVisible || view.DiskNotice.Text.Length == 0 || !inspector.StaleNotice.IsVisible ||
+                    inspector.Mount.IsEnabled || bar.IsEnabled || files.WritableMount || files.DiskRows != rows ||
+                    files.Detail != spare || files.TargetDisk != null || files.TargetPath != "/data" ||
+                    view.DiskNotice.TranslatePoint(new Point(0, view.DiskNotice.ActualHeight), view.DiskList).Y > 0)
+                    throw new InvalidOperationException("Stale inventory lost its rows, overlapped content or exposed mount actions");
+                Capture(window, "disk-stale.png");
+            }
+            finally
+            {
+                await files.DiskCommand.ExecuteAsync("refresh");
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+            }
+            if (view.DiskNotice.IsVisible || inspector.StaleNotice.IsVisible || !inspector.Mount.IsEnabled ||
+                files.WritableMount || !spare.SameDevice(files.Detail) || files.TargetPath != "/data")
+                throw new InvalidOperationException("Disk refresh did not restore the live view safely");
         }
         await files.DiskCommand.ExecuteAsync("mount");
         if (files.Message.Length == 0 || files.TargetPath != "/data")
@@ -1215,6 +1238,14 @@ internal static class PreviewChecks
                 throw new InvalidOperationException("Directory shortcut alignment");
             if (view.DirectoryColumns.IsVisible)
             {
+                foreach (var header in new[] { view.NameHeader, view.ModifiedHeader })
+                {
+                    var columnIcon = Bounds(header.Children.OfType<MaterialDesignThemes.Wpf.PackIcon>().Single());
+                    var label = Bounds(header.Children.OfType<TextBlockEx>().Single());
+                    if (columnIcon.Width == 0 || label.Width == 0 || Math.Abs(label.Left - columnIcon.Right - 8) > 1 ||
+                        Math.Abs(columnIcon.Top + columnIcon.Height / 2 - label.Top - label.Height / 2) > 1)
+                        throw new InvalidOperationException($"Directory header {header.Name}: icon {columnIcon}, text {label}");
+                }
                 var modified = Bounds(view.ModifiedHeader);
                 foreach (var date in Descendants(view.RemoteList).OfType<TextBlockEx>().Where(text =>
                     text.IsVisible && text.DataContext is RemoteEntry entry && text.Text == entry.Modified.ToString("MM-dd HH:mm")))

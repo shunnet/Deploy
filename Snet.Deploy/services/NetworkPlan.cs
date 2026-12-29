@@ -46,6 +46,11 @@ internal static class NetworkPlan
         {
             saved = await remote.RunAsync(Command(remote, "read", new { }), token, admin: true).ConfigureAwait(false);
         }
+        catch (Exception error) when (error is TimeoutException or Renci.SshNet.Common.SshOperationTimeoutException)
+        {
+            // 运行信息已经成功读取。持久配置超时只能查看，不重复发送 sudo 请求。
+            saved = "{\"error\":\"timeout\"}";
+        }
         catch (Exception) when (!token.IsCancellationRequested && remote.IsConnected)
         {
             saved = "{\"error\":\"permission\"}";

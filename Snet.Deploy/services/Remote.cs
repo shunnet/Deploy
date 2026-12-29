@@ -14,11 +14,15 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     string? received;
 
     /// <summary>
-    /// 根据部署用户和当前会话凭据构造 SSH 连接参数。
+    /// 在后台创建本次登录独享的参数。所有 SSH、交互终端和 SFTP 均使用相同的路由判断。
     /// </summary>
+    /// <param name="token">取消密钥读取前的准备工作或后续连接。</param>
     /// <returns>具有连接超时设置的 SSH 配置。</returns>
-    ConnectionInfo Info()
+    async Task<ConnectionInfo> InfoAsync(CancellationToken token)
     {
+        if (SynchronizationContext.Current != null)
+            await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        token.ThrowIfCancellationRequested();
         AuthenticationMethod auth;
         if (t.Key.Length > 0)
         {
@@ -29,16 +33,12 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         else
             auth = new PasswordAuthenticationMethod(t.User, t.Secret);
         resources.Add(auth);
-        return new ConnectionInfo(t.Host, t.Port, t.User, auth) { Timeout = TimeSpan.FromSeconds(8) };
-    }
-
-    /// <summary>在后台读取并解析密钥文件，纯密码连接直接创建参数。</summary>
-    /// <param name="token">尚未开始解析时可以取消的令牌。</param>
-    /// <returns>当前请求独享的连接参数。</returns>
-    Task<ConnectionInfo> InfoAsync(CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        return t.Key.Length == 0 ? Task.FromResult(Info()) : Task.Run(Info, token);
+        var bridge = await SshSocketBridge.OpenAsync(t.Host, t.Port, token).ConfigureAwait(false);
+        if (bridge != null)
+            resources.Add(bridge);
+        var info = bridge?.Connection(t, auth) ?? new ConnectionInfo(t.Host, t.Port, t.User, auth);
+        info.Timeout = TimeSpan.FromSeconds(8);
+        return info;
     }
 
     /// <summary>
@@ -135,6 +135,28 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     /// <param name="installProgress">接收安装阶段的回调，普通命令留空。</param>
     /// <returns>普通命令的完整输出或流式安装的末尾诊断。</returns>
     async Task<string> RunCommandAsync(string command, CancellationToken ct, int timeout, bool admin, Action<string>? installProgress)
+    {
+        try
+        {
+            return await ExecuteAsync(command, ct, timeout, admin, installProgress).ConfigureAwait(false);
+        }
+        catch (Renci.SshNet.Common.SshOperationTimeoutException)
+        {
+            // SSH.NET 的原异常会带上完整命令和内嵌脚本。命令可能已经执行，禁止隐式重放。
+            ct.ThrowIfCancellationRequested();
+            throw new TimeoutException(Translate($"SSH 命令等待超过 {timeout} 秒，请检查网络并核实远端状态。",
+                $"SSH command timed out after {timeout} s. Check the connection and remote state."));
+        }
+    }
+
+    /// <summary>在已固定主机指纹的会话中执行一次远程命令，保留标准输出、错误和退出状态。</summary>
+    /// <param name="command">待执行的远程命令。</param>
+    /// <param name="ct">请求取消命令的令牌。</param>
+    /// <param name="timeout">命令超时秒数。</param>
+    /// <param name="admin">是否通过标准输入传递授权。</param>
+    /// <param name="installProgress">安装进度回调，普通命令留空。</param>
+    /// <returns>完整输出或流式安装的诊断尾部。</returns>
+    async Task<string> ExecuteAsync(string command, CancellationToken ct, int timeout, bool admin, Action<string>? installProgress)
     {
         // 复用连接时 OpenShellAsync 会同步完成，仍需在后台创建、执行和释放命令通道。
         if (SynchronizationContext.Current != null)

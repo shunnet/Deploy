@@ -199,8 +199,9 @@ internal sealed partial class MainWindowModel
         ResetMonitor(Translate("正在连接监控通道…", "Connecting to monitoring session…"));
         await using var source = new UiCancellation(lifetime.Token);
         monitoring = source;
-        await using var remote = new Remote(target);
+        var remote = new Remote(target);
         bool connected = false;
+        bool retrying = false;
         try
         {
             if (!preview)
@@ -217,8 +218,35 @@ internal sealed partial class MainWindowModel
             {
                 if (!preview)
                 {
-                    var sample = Sample.Parse(await remote.RunAsync(script, source.Token));
+                    Sample sample;
+                    try
+                    {
+                        sample = Sample.Parse(await remote.RunAsync(script, source.Token));
+                    }
+                    catch (Exception error) when ((error is TimeoutException or Renci.SshNet.Common.SshOperationTimeoutException)
+                        && !source.IsCancellationRequested && monitoring == source)
+                    {
+                        // 仅重试只读采样。保留最近一帧，连续两次超时后由用户决定是否继续。
+                        MonitorNote = retrying
+                            ? Translate("连续采样超时，已暂停。点击继续重试。", "Sampling timed out twice. Monitoring paused. Resume to retry.")
+                            : Translate("采样超时，正在重新连接监控通道…", "Sampling timed out. Reconnecting the monitor…");
+                        Log(target.Name + " · " + MonitorNote, "Warn", target);
+                        if (retrying)
+                        {
+                            MonitorPaused = true;
+                            return;
+                        }
+                        retrying = true;
+                        var previous = remote;
+                        remote = new Remote(target);
+                        await previous.DisposeAsync();
+                        await Task.Delay(1000, source.Token);
+                        if (monitoring != source || !ReferenceEquals(Current, target) || !CanMonitor || MonitorPaused)
+                            return;
+                        continue;
+                    }
                     source.Token.ThrowIfCancellationRequested();
+                    retrying = false;
                     target.History.Add(sample);
                     if (target.History.Count > 90)
                         target.History.RemoveAt(0);
@@ -253,6 +281,11 @@ internal sealed partial class MainWindowModel
             ResetMonitor(state, Translate("请重新测试连接。", "Test the connection again."));
             Log($"{target.Name} · {state} · {error.Message}", "Error", target: target);
         }
-        finally { if (monitoring == source) monitoring = null; }
+        finally
+        {
+            if (monitoring == source)
+                monitoring = null;
+            await remote.DisposeAsync();
+        }
     }
 }

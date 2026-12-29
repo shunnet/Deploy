@@ -43,6 +43,13 @@ internal static class NetworkInventoryChecks
             adapter.Dns.SequenceEqual(["192.0.2.2", "2001:db8::2"]), "DHCP, static CIDRs and per-link DNS remain distinct");
         Require(result.Adapters[2] is { Connected: false, Addresses.Length: 0, ConfiguredAddresses: ["198.51.100.11/24"],
             Gateway: "198.51.100.1", Dhcp4: false }, "disconnected adapter retains saved settings");
+        var timedOut = NetworkInventory.Parse(live, """{"error":"timeout"}""");
+        var hint = NetworkInventory.DescribeReason("timeout");
+        Require(timedOut.Revision.Length == 0 && timedOut.SshAddress == result.SshAddress &&
+            timedOut.Adapters.Length == result.Adapters.Length && timedOut.Adapters[1].Addresses.SequenceEqual(adapter.Addresses) &&
+            timedOut.Adapters.All(item => !item.Editable && item.Reason == "timeout" && item.ConfiguredAddresses.Length == 0) &&
+            hint.Contains("Netplan") && !hint.Contains("sudo") && hint != NetworkInventory.DescribeReason("read_failed"),
+            "Netplan timeout preserves live addresses read-only and reports timeout separately from sudo denial");
         foreach (string? bad in new[] { null, "{}", "{", """{"error":"private text"}""", plan.Replace(revision, "bad"), plan.Replace("/24", "/33") })
         {
             var fallback = NetworkInventory.Parse(live, bad);

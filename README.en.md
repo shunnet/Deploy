@@ -185,6 +185,10 @@ The terminal recognizes common English and Chinese `[sudo]` and `[sudo: authenti
 
 ## 💽 Disks, partitions and file transfers
 
+If SSH connects but disk queries or large directory listings time out, check that the entire network path supports jumbo frames. When Windows reports a path MTU above 1500, the app uses a single-use loopback connection to limit send and receive sizes for that SSH or SFTP session. Host key checks stay in place and network adapter settings stay unchanged. Downloads over high-latency links may be slower.
+
+Disk inventory reconnects once after a transient communication failure. Stale results remain visible for reference, with navigation and mounting disabled until a successful refresh. Monitoring and directory reads also retry once on timeout. The app never automatically replays deployments, installations, mounts or terminal input after a timeout.
+
 Open [Disks](images/wpf-files-en.png) between Terminal and Settings. Use the plug button to connect if prompted. The first visit opens the active package's existing Ubuntu folder or the login user's home directory. Returning to the tab refreshes the last folder browsed on that server.
 
 ### Browse disks and mount points

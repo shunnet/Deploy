@@ -38,7 +38,11 @@
                     <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '磁盘详情','Disk details'}"/>
                 </DockPanel>
             </Border>
+            <snet:TextBlockEx x:Name="StaleNotice" DockPanel.Dock="Top" Margin="12,4,12,0" FontSize="12" TextWrapping="Wrap"
+                              Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{local:Text '上次读取的快照，仅供参考','Last snapshot · Read only'}"
+                              Visibility="{Binding DiskStale,Converter={StaticResource Visible},FallbackValue=Collapsed}"/>
             <Border x:Name="MountBar" DockPanel.Dock="Bottom" Style="{StaticResource PanelBar}" Height="35"
+                    IsEnabled="{Binding DiskCurrent}"
                     BorderThickness="0,1,0,0" Padding="12,3,3,3"
                     Visibility="{Binding Detail.Mountable,Converter={StaticResource Visible},FallbackValue=Collapsed}">
                 <DockPanel VerticalAlignment="Center">

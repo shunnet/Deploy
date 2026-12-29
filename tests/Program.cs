@@ -40,6 +40,8 @@ internal static class Program
             DeploymentDetailChecks.Run(Require, Reject);
             await RuntimeInstallOutputChecks.RunAsync(Require);
             DiskInventoryChecks.Run(Require);
+            await DiskRecoveryChecks.RunAsync(Require);
+            await SshSocketBridgeChecks.RunAsync(Require);
             VolumeMountChecks.Run();
             await UploadSpaceChecks.RunAsync();
             NetworkAddressChecks.Run();

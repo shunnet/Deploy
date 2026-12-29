@@ -53,6 +53,11 @@
                 <Setter Property="VerticalAlignment" Value="Center"/>
                 <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             </Style>
+            <Style x:Key="DirectoryColumnIcon" TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Margin" Value="0,0,8,0"/>
+            </Style>
             <Style x:Key="DiskRow" TargetType="ListViewItem" BasedOn="{StaticResource FileRow}">
                 <Setter Property="Padding" Value="6,0"/>
                 <Style.Triggers>
@@ -414,13 +419,29 @@
                                 </DataTemplate>
                             </ui:ListView.ItemTemplate>
                         </ui:ListView>
-                        <Grid Visibility="{Binding ShowDisks,Converter={StaticResource Visible}}">
+                        <DockPanel Visibility="{Binding ShowDisks,Converter={StaticResource Visible}}">
+                            <snet:TextBlockEx x:Name="DiskNotice" DockPanel.Dock="Top" Margin="8,6,8,0" TextWrapping="Wrap" TextAlignment="Center"
+                                              Text="{Binding DiskStatus}" IsHitTestVisible="False">
+                                <snet:TextBlockEx.Style>
+                                    <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource FileNote}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DiskStatus}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding DiskStale}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </snet:TextBlockEx.Style>
+                            </snet:TextBlockEx>
                             <ui:ListView x:Name="DiskList" Margin="{DynamicResource FilePaneInset}" Style="{StaticResource FilesList}" VirtualizingPanel.ScrollUnit="Pixel"
                                          ItemContainerStyle="{StaticResource DiskRow}" ItemsSource="{Binding DiskRows}">
                                 <ui:ListView.ItemTemplate>
                                     <DataTemplate>
                                         <ui:Button Style="{StaticResource FlatAction}" Height="25" HorizontalAlignment="Stretch"
                                                    HorizontalContentAlignment="Stretch" ToolTip="{Binding Hint}"
+                                                   IsEnabled="{Binding DataContext.DiskCurrent,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
                                                    Command="{Binding DataContext.SelectDiskCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
                                                    CommandParameter="{Binding}" PreviewMouseRightButtonUp="InspectDisk">
                                             <DockPanel>
@@ -491,9 +512,7 @@
                                     </DataTemplate>
                                 </ui:ListView.ItemTemplate>
                             </ui:ListView>
-                            <snet:TextBlockEx Style="{StaticResource FileNote}" Margin="10,4" TextWrapping="Wrap" TextAlignment="Center"
-                                              Text="{Binding DiskStatus}" IsHitTestVisible="False"/>
-                        </Grid>
+                        </DockPanel>
                     </Grid>
                 </DockPanel>
             </Border>
@@ -504,8 +523,14 @@
                 </Grid.RowDefinitions>
                 <Border x:Name="DirectoryColumns" Style="{StaticResource DirectoryHeader}" Padding="0">
                     <DockPanel Margin="{DynamicResource FilePaneInset}" ClipToBounds="True">
-                        <snet:TextBlockEx x:Name="ModifiedHeader" DockPanel.Dock="Right" Width="144" Margin="0,0,3,0" Style="{StaticResource FileNote}" Text="{local:Text '修改时间','Modified'}"/>
-                        <snet:TextBlockEx Margin="7,0,0,0" Style="{StaticResource FileNote}" Text="{local:Text '名称','Name'}"/>
+                        <DockPanel x:Name="ModifiedHeader" DockPanel.Dock="Right" Width="144" Margin="0,0,3,0">
+                            <md:PackIcon Kind="ClockOutline" Style="{StaticResource DirectoryColumnIcon}"/>
+                            <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{local:Text '修改时间','Modified'}"/>
+                        </DockPanel>
+                        <DockPanel x:Name="NameHeader" Margin="7,0,0,0">
+                            <md:PackIcon Kind="FileDocumentOutline" Style="{StaticResource DirectoryColumnIcon}"/>
+                            <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{local:Text '名称','Name'}"/>
+                        </DockPanel>
                     </DockPanel>
                 </Border>
                 <ui:ListView x:Name="RemoteList" Grid.Row="1" Margin="{DynamicResource FilePaneInset}" ItemsSource="{Binding Entries}" Style="{StaticResource FilesList}"

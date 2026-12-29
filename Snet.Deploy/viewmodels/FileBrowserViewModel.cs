@@ -249,8 +249,12 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         diskRead = null;
         Detail = null;
         DiskRows = [];
+        diskFailed = diskLoading = false;
         activeDisk = null;
         OnPropertyChanged(nameof(DiskRows));
+        OnPropertyChanged(nameof(DiskCurrent));
+        OnPropertyChanged(nameof(DiskStale));
+        OnPropertyChanged(nameof(DiskStatus));
         UiCancellation.Request(read);
         filter?.Cancel();
         read = null;
@@ -384,39 +388,55 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             }
             else
             {
-                var remote = idleBrowser ?? new RemoteFiles(target);
-                idleBrowser = null;
-                try
+                for (var attempt = 0; ; attempt++)
                 {
-                    var login = await remote.OpenAsync(source.Token);
                     source.Token.ThrowIfCancellationRequested();
-                    home = login;
+                    if (read != source || !visible || !MatchesServer)
+                        return;
+                    var remote = idleBrowser ?? new RemoteFiles(target);
+                    idleBrowser = null;
+                    bool reusable = false;
                     try
                     {
-                        result = await remote.ListAsync(path ?? home, source.Token);
+                        var login = await remote.OpenAsync(source.Token);
+                        source.Token.ThrowIfCancellationRequested();
+                        home = login;
+                        try
+                        {
+                            result = await remote.ListAsync(path ?? home, source.Token);
+                        }
+                        catch (Exception ex) when (locating && ex is DirectoryNotFoundException or
+                            Renci.SshNet.Common.SftpPathNotFoundException or InvalidDataException)
+                        {
+                            if (listing != null && !entering)
+                                return;
+                            path = listing?.Path ?? home;
+                            result = await remote.ListAsync(path, source.Token);
+                        }
+                        if (!Running)
+                            await MeasureInterruptedAsync(remote, source.Token);
+                        reusable = true;
+                        break;
                     }
-                    catch (Exception ex) when (locating && ex is DirectoryNotFoundException or
-                        Renci.SshNet.Common.SftpPathNotFoundException or InvalidDataException)
+                    catch (Exception ex) when (attempt == 0 && !source.IsCancellationRequested &&
+                        ex is TimeoutException or Renci.SshNet.Common.SshOperationTimeoutException)
                     {
-                        if (listing != null && !entering)
-                            return;
-                        path = listing?.Path ?? home;
-                        result = await remote.ListAsync(path, source.Token);
+                        // 只重试本次目录查询。超时的通道即使 IsConnected 尚未变更也必须丢弃。
+                        Message = Translate("目录读取超时，正在重新连接…", "Directory read timed out. Reconnecting…");
                     }
-                    if (!Running)
-                        await MeasureInterruptedAsync(remote, source.Token);
-                }
-                catch
-                {
-                    failedConnection = !remote.IsConnected;
-                    throw;
-                }
-                finally
-                {
-                    if (visible && read == source && remote.IsConnected && !source.IsCancellationRequested)
-                        idleBrowser = remote;
-                    else
-                        await ReleaseAsync(remote);
+                    catch
+                    {
+                        failedConnection = !remote.IsConnected;
+                        throw;
+                    }
+                    finally
+                    {
+                        if (reusable && visible && read == source && remote.IsConnected && !source.IsCancellationRequested)
+                            idleBrowser = remote;
+                        else
+                            await ReleaseAsync(remote);
+                    }
+                    await Task.Delay(500, source.Token);
                 }
             }
             if (read != source || !visible || !MatchesServer)

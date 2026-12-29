@@ -51,7 +51,7 @@ internal static class NetworkInventory
             if (root.TryGetProperty("error", out var issue))
                 return ReadOnly(live, issue.GetString() switch
                 {
-                    "permission" or "missing_yaml" or "missing_netplan" or "invalid_config" or "busy" => issue.GetString()!,
+                    "permission" or "timeout" or "missing_yaml" or "missing_netplan" or "invalid_config" or "busy" => issue.GetString()!,
                     _ => "read_failed"
                 });
             string revision = root.GetProperty("revision").GetString() ?? "";
@@ -150,6 +150,7 @@ internal static class NetworkInventory
         "" => "",
         "ssh" => Translate("无法唯一识别当前 SSH 地址，仅可查看。", "Cannot identify the SSH address. View only."),
         "permission" => Translate("无法读取 Netplan，请检查 sudo 权限。", "Cannot read Netplan. Check sudo access."),
+        "timeout" => Translate("读取 Netplan 超时，仅显示运行信息。请刷新重试。", "Netplan read timed out. Showing live data only. Refresh to retry."),
         "missing_yaml" => Translate("缺少 Python YAML 支持，仅可查看。", "Python YAML support is missing. View only."),
         "missing_netplan" => Translate("未找到 Netplan，仅可查看。", "Netplan was not found. View only."),
         "invalid_config" => Translate("网卡配置无法安全解析，仅可查看。", "Cannot safely parse the network configuration. View only."),

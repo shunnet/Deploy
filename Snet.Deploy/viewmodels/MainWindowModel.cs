@@ -282,23 +282,42 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         OnPropertyChanged(nameof(WatchText));
     }
 
+    /// <summary>只接受当前页的行命令，先同步选中项，再由按钮处理本行任务。</summary>
+    /// <param name="row">按钮绑定的行实例，筛选或翻页后旧实例失效。</param>
+    /// <param name="testConnection">即将重新验证连接时，等待认证完成后再加载对应页。</param>
+    /// <returns>当前行仍有效且可以继续派发命令时返回真。</returns>
+    internal bool SelectActionRow(ServerRowViewModel row, bool testConnection = false)
+    {
+        if (closing || !rows.Contains(row))
+            return false;
+        if (!ReferenceEquals(Current, row.Server))
+        {
+            // 自动预检与行命令共用服务器任务锁，不能抢在按钮前启动。连接及部署成功后会按需刷新。
+            bool connecting = testConnection && !preview && !readOnly && row.Server.Approved && row.CanTest;
+            Select(row.Server, deferLoad: connecting || Tab == 2);
+        }
+        return true;
+    }
+
     /// <summary>选择服务器并同步采样生命周期。</summary>
     /// <param name="t">待选中的主机，无结果时为空。</param>
     /// <param name="tab">要打开的页签编号，空值保留当前页。</param>
-    void Select(Target? t, int? tab = null)
+    /// <param name="deferLoad">只切换详情绑定，不抢先启动即将由行操作接管的请求。</param>
+    void Select(Target? t, int? tab = null, bool deferLoad = false)
     {
         Current = t;
         if (filterLog)
             RefreshActivity();
         SyncPackages();
         OnPropertyChanged(nameof(SelectedRow));
-        ShowTab(tab ?? Tab);
+        ShowTab(tab ?? Tab, deferLoad: deferLoad);
     }
 
     /// <summary>切换详情页签并释放之前的采样任务。</summary>
     /// <param name="index">目标页签编号。</param>
     /// <param name="installer">仅通过文件页安装入口传递的命令草稿。</param>
-    void ShowTab(int index, RemoteInstaller? installer = null)
+    /// <param name="deferLoad">清理原主机的资源后，暂缓新页签的自动请求。</param>
+    void ShowTab(int index, RemoteInstaller? installer = null, bool deferLoad = false)
     {
         CancelSnapshot();
         pendingPreflight = null;
@@ -310,6 +329,8 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         MonitorPaused = false;
         Tab = index;
         NotifyDetails();
+        if (deferLoad)
+            return;
         ResumeServerTools(installer);
         if (ReportVisible)
             StartPreflight(Current!);

@@ -1931,6 +1931,10 @@ internal static class PreviewChecks
         model.TabCommand.Execute("5");
         if (model.Terminal != shell || shell.Input != "unsent")
             throw new InvalidOperationException("Reselecting Terminal discarded the active shell");
+        model.SelectedRow!.MenuCommand.Execute(null);
+        if (model.Terminal != shell || shell.Input != "unsent" || !model.SelectedRow.MenuOpen)
+            throw new InvalidOperationException("The current server menu reset the terminal or dropped the draft");
+        model.SelectedRow.MenuOpen = false;
         if (!small)
         {
             shell.ApplyOutput("[sudo] password for deploy: ");
@@ -2013,6 +2017,38 @@ internal static class PreviewChecks
             if (tab == "6")
                 Capture(window, "connection-lost.png");
         }
+    }
+
+    /// <summary>从另一行触发真实按钮，确认列表、详情、关联包和当前页签同时跟随操作目标。</summary>
+    /// <param name="servers">已加载的服务器列表。</param>
+    /// <param name="model">禁止实际部署及 SSH 登录的预览工作台。</param>
+    /// <param name="row">要操作的非选中行。</param>
+    /// <param name="command">按钮绑定的本行命令。</param>
+    /// <returns>按钮命令及选择绑定更新完成后的任务。</returns>
+    static async Task CheckRowActionAsync(Ui.ListView servers, MainWindowModel model, ServerRowViewModel row, ICommand command)
+    {
+        int tab = model.Tab;
+        if (ReferenceEquals(servers.SelectedItem, row))
+            throw new InvalidOperationException("The row must not be selected before the action");
+        var button = Descendants(servers).OfType<Ui.Button>().Single(item => item.Command == command);
+        if (command == row.CancelCommand)
+        {
+            // 离线演示没有正在执行的真实任务，停止按钮应禁用，仅验证其绑定命令。
+            if (button.IsEnabled)
+                throw new InvalidOperationException("Cancel must be disabled on an idle server");
+            button.Command.Execute(null);
+        }
+        else
+        {
+            var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(button);
+            ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
+        }
+        await servers.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        if (!ReferenceEquals(servers.SelectedItem, row) || !ReferenceEquals(model.SelectedRow, row) ||
+            !ReferenceEquals(model.Current, row.Server) || model.Tab != tab ||
+            model.PackageRows.Any(item => item.Selected != row.Server.PackageIds.Contains(item.Package.Id) ||
+                item.IsActive != (item.Package.Id == row.Server.ActivePackageId)))
+            throw new InvalidOperationException("Server action did not select its own row and packages: " + button.ToolTip);
     }
 
     /// <summary>检查真实绑定、窗口载入和属性编辑器，不访问 SSH 或实际配置。</summary>
@@ -2166,8 +2202,13 @@ internal static class PreviewChecks
             if (model.SelectedRow == null || model.Current?.Host != "192.168.10.12")
                 throw new InvalidOperationException("Selection did not follow search");
             await CheckSearchAsync(search, model, "", 8);
+            var staleRow = model.Rows[0];
             model.Project = model.Projects.Single(scope => scope.Key == "Gateway");
             await Task.Delay(100);
+            var filteredRow = model.SelectedRow;
+            staleRow.MenuCommand.Execute(null);
+            if (staleRow.MenuOpen || !ReferenceEquals(model.SelectedRow, filteredRow))
+                throw new InvalidOperationException("An obsolete row changed selection after filtering");
             if (model.Rows.Count != 4 || model.Current?.Project != "Gateway" ||
                 workspace.ProjectTotals.DataContext is not DeploymentSummary(4, 0, 0))
                 throw new InvalidOperationException("Project selection");
@@ -2178,8 +2219,16 @@ internal static class PreviewChecks
             await Task.Delay(80);
             if (model.Current != model.Rows[1].Server || model.PackageRows.Count(row => row.Selected) != 1)
                 throw new InvalidOperationException("Selection");
-            servers.SelectedIndex = 0;
-            model.Rows[0].MenuCommand.Execute(null);
+            await CheckRowActionAsync(servers, model, model.Rows[0], model.Rows[0].DeployCommand);
+            model.TabCommand.Execute("2");
+            model.Rows[1].Server.Report = "before-test";
+            await CheckRowActionAsync(servers, model, model.Rows[1], model.Rows[1].TestCommand);
+            if (model.Current?.Report != "before-test")
+                throw new InvalidOperationException("Preflight competed with the test connection command");
+            await CheckRowActionAsync(servers, model, model.Rows[0], model.Rows[0].CancelCommand);
+            model.TabCommand.Execute("1");
+            servers.SelectedIndex = 1;
+            await CheckRowActionAsync(servers, model, model.Rows[0], model.Rows[0].MenuCommand);
             await Task.Delay(250);
             var popup = Descendants(window).OfType<Ui.Flyout>().First();
             if (!popup.IsOpen || popup.Content is not FrameworkElement { IsVisible: true } ||

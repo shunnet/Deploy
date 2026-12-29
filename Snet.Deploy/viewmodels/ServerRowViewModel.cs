@@ -23,15 +23,21 @@ internal sealed class ServerRowViewModel : BindNotify
     }
 
     /// <summary>发布到当前服务器。</summary>
-    public IAsyncRelayCommand DeployCommand => deployCommand ??= new AsyncRelayCommand(() => owner.DeployOneAsync(Server));
+    public IAsyncRelayCommand DeployCommand => deployCommand ??= new AsyncRelayCommand(() =>
+        owner.SelectActionRow(this) ? owner.DeployOneAsync(Server) : Task.CompletedTask);
     private IAsyncRelayCommand? deployCommand;
 
     /// <summary>取消当前服务器的任务。</summary>
-    public IRelayCommand CancelCommand => cancelCommand ??= new RelayCommand(() => owner.Stop(Server));
+    public IRelayCommand CancelCommand => cancelCommand ??= new RelayCommand(() =>
+    {
+        if (owner.SelectActionRow(this))
+            owner.Stop(Server);
+    });
     private IRelayCommand? cancelCommand;
 
     /// <summary>核对指纹并测试连接。</summary>
-    public IAsyncRelayCommand TestCommand => testCommand ??= new AsyncRelayCommand(() => owner.TestAsync(Server));
+    public IAsyncRelayCommand TestCommand => testCommand ??= new AsyncRelayCommand(() =>
+        owner.SelectActionRow(this, testConnection: true) ? owner.TestAsync(Server) : Task.CompletedTask);
     private IAsyncRelayCommand? testCommand;
 
     /// <summary>显示针对当前目标的操作。</summary>
@@ -105,6 +111,8 @@ internal sealed class ServerRowViewModel : BindNotify
     /// <summary>操作前关闭菜单，防止嵌套弹窗抢占焦点。</summary>
     void OpenMenu()
     {
+        if (!owner.SelectActionRow(this))
+            return;
         Actions.Clear();
         owner.AddOperations(Server, (glyph, title, action) => Actions.Add(new MenuAction(glyph, title, new AsyncRelayCommand(async () =>
         {

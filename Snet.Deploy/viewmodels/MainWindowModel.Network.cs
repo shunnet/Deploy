@@ -79,7 +79,7 @@ internal sealed partial class MainWindowModel
         }
         catch (Exception error)
         {
-            if (!preview && !remote.IsConnected)
+            if (!preview && !remote.IsConnected && !IsolatedReadFailure(target))
                 MarkDisconnected(target);
             else
                 NetworkStatus = Translate("无法读取网卡，请检查 ip 和 python3 后刷新。", "Check ip and python3, then refresh the adapters.");

@@ -59,7 +59,7 @@ internal sealed class ServerRowViewModel : BindNotify
     public bool CanTest => !Busy && !owner.Saving;
 
     /// <summary>诊断过程结束后仍要显示尚未解决的部署失败。</summary>
-    bool DeploymentFailed => !Busy && Server.LastDeployment == DeploymentOutcome.Failed;
+    bool DeploymentFailed => !Busy && Server.State != "离线" && Server.LastDeployment == DeploymentOutcome.Failed;
 
     /// <summary>本地化状态。</summary>
     public string Status => Display(DeploymentFailed ? "部署失败" : Server.State);
@@ -95,7 +95,12 @@ internal sealed class ServerRowViewModel : BindNotify
     public bool Success => !Failure && Server.State is "已连接" or "已部署" or "预检通过" or "已完成";
 
     /// <summary>刷新服务状态及指示颜色。</summary>
-    public void Update() => OnPropertyChanged(string.Empty);
+    public void Update()
+    {
+        if (MenuOpen && Server.State == "离线")
+            MenuOpen = false;
+        OnPropertyChanged(string.Empty);
+    }
 
     /// <summary>操作前关闭菜单，防止嵌套弹窗抢占焦点。</summary>
     void OpenMenu()

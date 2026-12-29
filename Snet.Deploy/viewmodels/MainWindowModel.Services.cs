@@ -38,15 +38,37 @@ internal sealed partial class MainWindowModel
             if (batch != null || saving || !Writable() || IsBusy(t) || !await dialogs.ConfirmAsync(Translate("清除已保存指纹", "Clear trusted host key"), t.Host + Translate(" 将断开监控，下次连接须重新核对指纹。", " will require verification on the next connection.")))
                 return;
             await SaveAsync(items.Select(item => ReferenceEquals(item, t) ? t with { Pin = "" } : item).ToList(), packages);
+            StopHeartbeat(t);
             CancelSnapshot(t);
             t.Snapshot = null;
             t.Pin = "";
             t.SshVerified = false;
             t.State = "待连接";
+            UpdateRow(t);
             Select(t);
         }));
         add("copy", Translate("复制服务器", "Duplicate server"), () => { EditServer(t, true); return Task.CompletedTask; });
         add("clipboard-check", Translate("部署预检", "Preflight"), () => { Select(t, 2); return Task.CompletedTask; });
+        if (t.State != "离线")
+            AddRemoteOperations(t, add);
+        add("trash-2", Translate("移除本地记录", "Remove local record"), () => RunGuardedAsync(async () =>
+        {
+            if (batch != null || saving || !Writable() || IsBusy(t) || !await dialogs.ConfirmAsync(Translate("移除本地记录", "Remove local record"), t.Name + Translate(" · 不会删除远程文件或服务", " · Remote files and services will be kept")))
+                return;
+            var next = items.Where(x => !ReferenceEquals(x, t)).ToList();
+            await SaveAsync(next, packages);
+            items.Clear();
+            items.AddRange(next);
+            Current = Visible().FirstOrDefault();
+            Refresh();
+        }));
+    }
+
+    /// <summary>仅为尚未确认失联的服务器提供远程服务控制和回滚操作。</summary>
+    /// <param name="t">菜单绑定的服务目标。</param>
+    /// <param name="add">接收可用动作的菜单构建器。</param>
+    void AddRemoteOperations(Target t, Action<string, string, Func<Task>> add)
+    {
         foreach (var pair in new[]{(Translate("启动服务","Start service"),"start"),(Translate("停止服务","Stop service"),"stop"),(Translate("重启服务","Restart service"),"restart"),(Translate("重载服务配置","Reload service configuration"),"reload"),(Translate("重载 systemd 配置","Reload systemd"),"daemon-reload"),
             (t.UserService ? Translate("启用登录自启","Enable at login") : Translate("启用开机自启","Enable at boot"),"enable"),(t.UserService ? Translate("禁用登录自启","Disable at login") : Translate("禁用开机自启","Disable at boot"),"disable"),(Translate("查看服务状态","Service status"),"status"),(Translate("实时状态","Watch status"),"watch"),(Translate("实时服务日志","Follow logs"),"follow"),(Translate("最近 50 行日志","Last 50 lines"),"logs")})
         {
@@ -69,6 +91,8 @@ internal sealed partial class MainWindowModel
             {
                 t.Validate();
                 await using var r = new Remote(t);
+                await r.OpenShellAsync(ct);
+                StartHeartbeat(t);
                 var control = t.UserService ? "systemctl --user" : "systemctl";
 
                 var journal = t.UserService ? "journalctl --user" : "journalctl";
@@ -108,16 +132,5 @@ internal sealed partial class MainWindowModel
         }
         add("undo-2", Translate("回滚程序", "Restore program"), () => RollbackAsync(t));
         add("undo-2", Translate("回滚程序和服务配置", "Restore program and unit"), () => RollbackAsync(t, true));
-        add("trash-2", Translate("移除本地记录", "Remove local record"), () => RunGuardedAsync(async () =>
-        {
-            if (batch != null || saving || !Writable() || IsBusy(t) || !await dialogs.ConfirmAsync(Translate("移除本地记录", "Remove local record"), t.Name + Translate(" · 不会删除远程文件或服务", " · Remote files and services will be kept")))
-                return;
-            var next = items.Where(x => !ReferenceEquals(x, t)).ToList();
-            await SaveAsync(next, packages);
-            items.Clear();
-            items.AddRange(next);
-            Current = Visible().FirstOrDefault();
-            Refresh();
-        }));
     }
 }

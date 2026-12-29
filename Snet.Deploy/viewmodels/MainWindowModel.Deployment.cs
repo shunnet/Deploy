@@ -72,7 +72,9 @@ internal sealed partial class MainWindowModel
         var live = items.ToHashSet(ReferenceEqualityComparer.Instance);
         if (reservations.Reserve(targets, target => !live.Contains(target) || !CanDeploy(target) || !target.Approved, token) is { } blocked)
         {
-            Log(blocked.Name + Translate(" · 目标忙、已变更或尚未确认，未启动本次部署", " · Busy, changed or unapproved target. Deployment was not started."), "Warn", target: blocked);
+            Log(blocked.Name + (blocked.State == "离线"
+                ? Translate(" · 服务器离线，请重新连接后再部署。", " · Server offline. Reconnect before deploying.")
+                : Translate(" · 目标忙、已变更或尚未确认，未启动本次部署", " · Busy, changed or unapproved target. Deployment was not started.")), "Warn", target: blocked);
             return false;
         }
         foreach (var row in Rows)

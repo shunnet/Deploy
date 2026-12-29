@@ -133,6 +133,8 @@ internal sealed partial class MainWindowModel
                     : Translate("请先编辑并保存服务器，确认导入配置。", "Review and save the imported server first.");
             if (target.State == "连接中")
                 return Translate("正在连接 SSH…", "Connecting to SSH…");
+            if (target.State == "离线")
+                return Translate("SSH 连接已断开，请检查网络后重新连接。", "SSH disconnected. Check the network and reconnect.");
             if (target.State == "操作失败")
                 return Translate("SSH 未连接，请查看运行日志并重试。", "SSH not connected. Check the log and retry.");
             return Tab switch
@@ -170,6 +172,7 @@ internal sealed partial class MainWindowModel
         OnPropertyChanged(nameof(ShowingInstallation));
         OnPropertyChanged(nameof(CanTestConnection));
         OnPropertyChanged(nameof(CanMonitor));
+        visitPackageCommand?.NotifyCanExecuteChanged();
     }
 
     /// <summary>取消旧会话并清除画面，避免把旧数据误判为当前实时读数。</summary>
@@ -269,16 +272,10 @@ internal sealed partial class MainWindowModel
             var state = !connected ? Translate("SSH 连接失败", "SSH connection failed")
                 : !remote.IsConnected ? Translate("SSH 连接已断开", "SSH disconnected")
                 : Translate("资源采样失败", "Sampling failed");
-            if (!remote.IsConnected)
-            {
-                target.SshVerified = false;
-                if (target.State == "已连接")
-                {
-                    target.State = "离线";
-                    UpdateRow(target);
-                }
-            }
-            ResetMonitor(state, Translate("请重新测试连接。", "Test the connection again."));
+            if (!remote.IsConnected && !IsolatedReadFailure(target))
+                MarkDisconnected(target);
+            else
+                ResetMonitor(state, Translate("请重新测试连接。", "Test the connection again."));
             Log($"{target.Name} · {state} · {error.Message}", "Error", target: target);
         }
         finally

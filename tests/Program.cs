@@ -41,7 +41,10 @@ internal static class Program
             await RuntimeInstallOutputChecks.RunAsync(Require);
             DiskInventoryChecks.Run(Require);
             await DiskRecoveryChecks.RunAsync(Require);
+            await FileDisconnectChecks.RunAsync(Require);
             await SshSocketBridgeChecks.RunAsync(Require);
+            await SshHeartbeatChecks.RunAsync(Require);
+            LocalNetworkMonitorChecks.Run(Require);
             VolumeMountChecks.Run();
             await UploadSpaceChecks.RunAsync();
             NetworkAddressChecks.Run();

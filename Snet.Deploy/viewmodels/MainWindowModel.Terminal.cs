@@ -29,7 +29,8 @@ internal sealed partial class MainWindowModel
         session = new TerminalViewModel(target, preview, dialogs, () =>
         {
             // FinishAsync 已在界面线程核对通道归属。切包后通知当前记录，避免更新旧目标。
-            if (!closing && Terminal == session && Current is { } current && ReferenceEquals(current, session?.Server))
+            if (!closing && Terminal == session && Current is { } current && ReferenceEquals(current, session?.Server) &&
+                !IsolatedReadFailure(current))
                 MarkDisconnected(current);
         });
         Terminal = session;
@@ -39,17 +40,6 @@ internal sealed partial class MainWindowModel
             if (installer != null && !closing && Terminal == session && ReferenceEquals(Current, session.Server))
                 session.PrepareInstall(installer);
         });
-    }
-
-    /// <summary>更新断线主机和统一的连接提示，禁止使用失效的会话。</summary>
-    /// <param name="target">出现实际 SSH 断线的当前服务器。</param>
-    void MarkDisconnected(Target target)
-    {
-        target.SshVerified = false;
-        if (!active.ContainsKey(target))
-            target.State = "离线";
-        UpdateRow(target);
-        NotifyDetails();
     }
 
     /// <summary>先断开界面绑定，再释放交互通道及其历史记录。</summary>

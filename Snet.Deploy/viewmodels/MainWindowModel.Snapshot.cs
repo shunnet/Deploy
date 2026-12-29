@@ -139,11 +139,8 @@ internal sealed partial class MainWindowModel
         catch (Exception) when (source.IsCancellationRequested) { }
         catch (Exception error)
         {
-            target.SshVerified = false;
-            target.Snapshot = null;
-            if (target.State == "已连接")
-                target.State = "离线";
-            UpdateRow(target);
+            if (!IsolatedReadFailure(target))
+                MarkDisconnected(target);
             Log($"{target.Name} · SSH · {error.Message}", "Error", target: target);
         }
         finally

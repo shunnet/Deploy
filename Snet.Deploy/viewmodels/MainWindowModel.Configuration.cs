@@ -49,6 +49,7 @@ internal sealed partial class MainWindowModel
             if (!Writable())
                 throw new InvalidOperationException(Translate("演示模式不保存", "Preview is read-only"));
             var next = items.ToList();
+            bool inheritedConnection = false;
             if (copy || original == null)
                 next.Add(target);
             else
@@ -57,10 +58,16 @@ internal sealed partial class MainWindowModel
                 if (index < 0 || IsBusy(original))
                     throw new InvalidOperationException(Translate("服务器已变更或正在执行任务，请稍后重试。", "Server changed or busy. Please retry."));
                 if (original.SameHost(target) && original.User == target.User)
+                {
+                    inheritedConnection = original.SshVerified && original.Key == target.Key &&
+                        original.Secret == target.Secret && original.Pin == target.Pin;
                     target = PreserveSession(original, target);
+                }
                 next[index] = target;
             }
             await SaveAsync(next, packages, validate: true);
+            if (inheritedConnection && original is { State: "离线" })
+                ClearConnection(target);
             if (!copy && original != null && original.Key == target.Key && original.Secret == target.Secret &&
                 original.SudoPassword == target.SudoPassword && original.Pin == target.Pin)
                 RebindFiles(original, target);
@@ -95,6 +102,8 @@ internal sealed partial class MainWindowModel
             target.Arch = original.Arch;
             if (target.SshVerified)
                 target.State = "已连接";
+            else if (original.State == "离线")
+                target.State = "离线";
         }
         if (target.PackageIds.Contains(original.ActivePackageId))
             return packages.First(package => package.Id == original.ActivePackageId).Bind(target);

@@ -33,7 +33,11 @@ internal sealed partial class MainWindowModel
                 (host, state, run, token) => RunOperationAsync(host, state, run,
                     host.State is "已部署" or "预检通过" ? host.State : "已连接", token),
                 (host, message) => Log(DeploymentLog.Server(host.Name) + message, "SFTP", host),
-                MarkDisconnected, owner?.Name, PrepareInstall);
+                host =>
+                {
+                    if (host.State is "传输中" or "管理文件" or "解压中" || !IsolatedReadFailure(host))
+                        MarkDisconnected(host);
+                }, owner?.Name, PrepareInstall);
             browsers.Add(target, browser);
         }
         Files = browser;
@@ -76,5 +80,16 @@ internal sealed partial class MainWindowModel
     {
         Files?.Hide();
         Files = null;
+    }
+
+    /// <summary>只暂停断线服务器的工作区，包括切换页签或主机后仍在后台传输的队列。</summary>
+    /// <param name="target">当前连接已失效的执行目标。</param>
+    void DisconnectFiles(Target target)
+    {
+        if (!browsers.TryGetValue(target, out var browser))
+            return;
+        browser.Disconnect();
+        if (ReferenceEquals(Files, browser))
+            Files = null;
     }
 }

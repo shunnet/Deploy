@@ -1952,6 +1952,69 @@ internal static class PreviewChecks
             throw new InvalidOperationException("Terminal cleanup");
     }
 
+    /// <summary>停留在各个页签模拟已验证主机断线，核对绑定立即刷新且不会误伤其他会话。</summary>
+    /// <param name="window">已加载的离线工作台。</param>
+    /// <param name="model">包含八台演示主机的工作台模型。</param>
+    /// <returns>完成逐页断线、重新进入及后台主机隔离检查的任务。</returns>
+    static async Task CheckConnectionLossAsync(MainWindow window, MainWindowModel model)
+    {
+        model.SelectedRow = model.Rows[0];
+        model.TabCommand.Execute("5");
+        var old = model.Current!;
+        var terminal = model.Terminal;
+        model.ActivatePackageCommand.Execute(model.PackageRows[1]);
+        model.MarkDisconnected(old);
+        var background = model.Rows[1];
+        model.MarkDisconnected(background.Server);
+        if (ReferenceEquals(model.Current, old) || model.Terminal != terminal || terminal?.Connected != true ||
+            !model.TerminalVisible || !background.Failure || background.Status != Display("离线") ||
+            background.Server.LastDeployment != DeploymentOutcome.Failed || background.CanDeploy)
+            throw new InvalidOperationException("A stale or background disconnect affected the active terminal or obscured the offline state");
+
+        var server = model.Current!;
+        var history = server.History.ToArray();
+        var snapshot = server.Snapshot;
+        foreach (var tab in new[] { "5", "6", "3", "4", "2", "0", "1" })
+        {
+            server.State = "已连接";
+            server.SshVerified = true;
+            server.History = [.. history];
+            server.Snapshot = snapshot;
+            model.SelectedRow!.Update();
+            model.TabCommand.Execute(tab);
+            if (tab == "1")
+                model.ToggleMonitorCommand.Execute(null);
+            await Task.Delay(80);
+            bool live = tab switch
+            {
+                "5" => model.Terminal?.Connected == true,
+                "6" => model.Files?.DiskRows.Length > 0,
+                "3" => model.Network != null,
+                "4" => model.CanRestoreRelease,
+                "2" => model.PreflightItems.Count > 0,
+                "0" => model.InfoVisible && server.Snapshot != null,
+                _ => model.CanMonitor && model.MonitorPaused && model.Metrics.Count > 0
+            };
+            if (!live)
+                throw new InvalidOperationException("Expected an active page before disconnect " + tab);
+            var row = model.SelectedRow!;
+            row.MenuCommand.Execute(null);
+            model.MarkDisconnected(server);
+            model.MarkDisconnected(server);
+            window.UpdateLayout();
+            if (server.SshVerified || server.State != "离线" || server.History.Count != 0 || server.Snapshot != null ||
+                model.InfoVisible || model.CanMonitor || model.MonitorPaused || model.Metrics.Count != 0 ||
+                model.ReportVisible || server.CheckResults.Count != 0 || model.CanRestoreRelease || model.VersionText.Length != 0 ||
+                model.Terminal != null || model.Network != null || model.Files != null || model.Tab.ToString() != tab ||
+                row.MenuOpen || row.CanDeploy || !row.Failure || !row.CanTest || !model.CanTestConnection ||
+                model.PackageRows.Any(package => model.VisitPackageCommand.CanExecute(package)) ||
+                !Descendants(window).OfType<Ui.Button>().Any(button => button.IsVisible && button.Command == model.ConnectDetailsCommand))
+                throw new InvalidOperationException("Connection loss left stale UI on tab " + tab);
+            if (tab == "6")
+                Capture(window, "connection-lost.png");
+        }
+    }
+
     /// <summary>检查真实绑定、窗口载入和属性编辑器，不访问 SSH 或实际配置。</summary>
     /// <param name="window">离线工作台窗口。</param>
     /// <param name="model">仅含演示数据的窗口模型。</param>
@@ -2341,6 +2404,7 @@ internal static class PreviewChecks
             await window.SkinCommand.ExecuteAsync(null);
             await Task.Delay(200);
             VerifyTheme(window);
+            await CheckConnectionLossAsync(window, model);
             window.Close();
         }
         catch (Exception error)

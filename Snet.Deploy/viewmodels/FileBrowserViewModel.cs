@@ -164,8 +164,9 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <summary>侧栏当前模式。</summary>
     public string Group => group;
 
-    /// <summary>未提交地址、请求中或离开页面时禁止写入。</summary>
-    public bool Ready => visible && !changing && read == null && filter == null && listing != null && Address == CurrentPath && !Running;
+    /// <summary>未核验连接、未提交地址、请求中或离开页面时禁止写入。</summary>
+    public bool Ready => visible && target.SshVerified && !changing && read == null && filter == null &&
+        listing != null && Address == CurrentPath && !Running;
 
     /// <summary>关闭窗口前等待已提交的本地记录写入或清理完成。</summary>
     internal bool SavingFiles => pendingSaves != 0 || removing;
@@ -202,6 +203,8 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <returns>本次加载完成的任务。</returns>
     public async Task ShowAsync()
     {
+        if (!target.SshVerified || !MatchesServer)
+            return;
         visible = true;
         RefreshDisks();
         var currentVisit = ++navigationVersion;
@@ -268,12 +271,28 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         UpdateActions();
     }
 
+    /// <summary>断线时先声明保留分片，再中断阻塞中的传输。清空远程快照，重连仅恢复浏览，不自动续传。</summary>
+    internal void Disconnect()
+    {
+        RequestPause();
+        UiCancellation.Request(transfer);
+        Hide();
+        MenuEntry = null;
+        listing = null;
+        Address = "";
+        SetEntries([]);
+        OnPropertyChanged(nameof(CurrentPath));
+        OnPropertyChanged(nameof(Destination));
+        OnPropertyChanged(nameof(TargetPath));
+        OnPropertyChanged(nameof(FreeText));
+    }
+
     /// <summary>处理地址栏和目录导航命令。</summary>
     /// <param name="action">按钮动作或侧栏中的完整路径。</param>
     /// <returns>同步界面或完成异步跳转的任务。</returns>
     public async Task BrowseAsync(string? action)
     {
-        if (!visible || changing || action == null || !MatchesServer)
+        if (!visible || !target.SshVerified || changing || action == null || !MatchesServer)
             return;
         switch (action)
         {
@@ -340,7 +359,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <returns>验证并读取现有目录的任务，不会创建文件夹。</returns>
     public async Task LocateAsync(string directory)
     {
-        if (!visible || changing || !MatchesServer)
+        if (!visible || !target.SshVerified || changing || !MatchesServer)
             return;
         await ReadAsync(directory, true);
     }

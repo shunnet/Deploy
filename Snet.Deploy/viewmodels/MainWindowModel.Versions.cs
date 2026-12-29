@@ -77,15 +77,8 @@ internal sealed partial class MainWindowModel
         catch (Exception) when (source.IsCancellationRequested) { }
         catch (Exception error)
         {
-            if (connecting && !remote.IsConnected)
-            {
-                target.SshVerified = false;
-                if (!active.ContainsKey(target))
-                    target.State = "离线";
-                VersionText = "";
-                UpdateRow(target);
-                NotifyDetails();
-            }
+            if (connecting && !remote.IsConnected && !IsolatedReadFailure(target))
+                MarkDisconnected(target);
             else
                 VersionText = Translate("版本读取失败，请检查部署目录和权限后重新打开此页。", "Check the deployment directory and permissions, then reopen this tab.");
             Log(target.Name + " · " + error.Message, "Error", target: target);

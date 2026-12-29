@@ -311,6 +311,9 @@ internal sealed partial class FileBrowserViewModel
                     return ConflictChoice.Cancel;
                 }
                 var result = dialogs.Resolve(path);
+                token.ThrowIfCancellationRequested();
+                if (pause)
+                    throw new TransferPausedException();
                 if (result.ApplyAll)
                     remembered = result.Choice;
                 return result.Choice;
@@ -421,9 +424,9 @@ internal sealed partial class FileBrowserViewModel
                         if (service.ConnectionLost || checkpoints.ContainsKey(row) ||
                             checkpoint.Files.Values.Any(file => file.TemporaryId != null))
                         {
-                            await SavePausedAsync(rows, batch, index);
                             if (service.ConnectionLost)
                                 disconnected(target);
+                            await SavePausedAsync(rows, batch, index);
                             throw;
                         }
                         failed++;
@@ -490,7 +493,7 @@ internal sealed partial class FileBrowserViewModel
         return Task.CompletedTask;
     }
 
-    /// <summary>点击暂停或关闭工作台时，通知传输线程在安全边界保存分片。</summary>
+    /// <summary>点击暂停、连接中断或关闭工作台时，通知传输线程在安全边界保存分片。</summary>
     internal void RequestPause()
     {
         if (!CanPause)

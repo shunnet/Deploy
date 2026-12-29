@@ -132,7 +132,10 @@ internal sealed partial class FileBrowserViewModel
             Report(reason + " " + ex.Message);
             throw new IOException(reason, ex);
         }
-        return Translate("传输已暂停，断点已保存。", "Transfer paused. Progress saved.");
+        var message = Translate("传输已暂停，断点已保存。", "Transfer paused. Progress saved.");
+        if (!target.SshVerified)
+            log(target, message + Translate("重新连接后可手动继续。", " Resume manually after reconnecting."));
+        return message;
     }
 
     /// <summary>完成或主动移除时清理本机续传记录，不通过记录删除源文件或正式目标。</summary>

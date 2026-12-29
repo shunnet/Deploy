@@ -54,7 +54,7 @@ internal sealed partial class MainWindowModel
 
     /// <summary>打开所在行部署包的地址，不改变当前服务或触发 SSH 操作。</summary>
     public IAsyncRelayCommand<PackageChoice> VisitPackageCommand => visitPackageCommand ??=
-        new AsyncRelayCommand<PackageChoice>(VisitPackageAsync, row => row?.VisitAddress != null);
+        new AsyncRelayCommand<PackageChoice>(VisitPackageAsync, row => Current is { State: not "离线" } && row?.VisitAddress != null);
 
     /// <summary>点击时重新确认主机和包的关联，离线演示仅记录目标地址。</summary>
     /// <param name="row">用户点击的部署包行，可以不是当前活动包。</param>
@@ -62,7 +62,7 @@ internal sealed partial class MainWindowModel
     async Task VisitPackageAsync(PackageChoice? row)
     {
         var server = Current;
-        if (closing || server == null || row == null || !PackageRows.Contains(row) ||
+        if (closing || server == null || server.State == "离线" || row == null || !PackageRows.Contains(row) ||
             !server.PackageIds.Contains(row.Package.Id) || row.Package.GetVisitAddress(server.Host) is not { } address)
             return;
         if (preview)
@@ -106,6 +106,7 @@ internal sealed partial class MainWindowModel
         var server = row.Package.Bind(Current);
         RebindFiles(Current, server);
         items[index] = server;
+        SyncConnections();
         Current = server;
         RefreshRows(forceSelection: true);
         LocatePackage(row.Package);
@@ -220,7 +221,12 @@ internal sealed partial class MainWindowModel
         int index = items.FindIndex(item => ReferenceEquals(item, Current));
         for (int i = 0; i < items.Count; i++)
             if (!ReferenceEquals(items[i], updated[i]))
+            {
+                // 写盘期间心跳可能已失效，不能用保存前的在线副本覆盖断线状态。
+                if (items[i].State == "离线")
+                    ClearConnection(updated[i]);
                 RebindFiles(items[i], updated[i]);
+            }
         packages = next;
         items.Clear();
         items.AddRange(updated);

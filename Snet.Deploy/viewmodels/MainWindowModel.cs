@@ -219,6 +219,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <summary>配置变化后同步项目、分页和选择。</summary>
     void Refresh()
     {
+        SyncConnections();
         if (!items.Any(t => t.Project == project))
             project = "";
         Projects = ProjectScope.Create(items);
@@ -414,6 +415,8 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         if (closing)
             return;
         closing = true;
+        foreach (var watch in heartbeats.Values.ToArray())
+            StopHeartbeat(watch.Server);
         UiCancellation.Request(monitoring);
         CancelSnapshot();
         CancelVersionRead();

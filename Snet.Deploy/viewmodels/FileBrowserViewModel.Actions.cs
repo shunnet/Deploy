@@ -45,7 +45,8 @@ internal sealed partial class FileBrowserViewModel
             Message = "";
             return;
         }
-        if (!visible || listing == null || read != null)
+        var snapshot = listing;
+        if (!visible || !target.SshVerified || snapshot == null || read != null)
             return;
         Message = "";
         if (entry != null && !Entries.Contains(entry))
@@ -78,7 +79,7 @@ internal sealed partial class FileBrowserViewModel
             if (action == "download" && CanDownload)
             {
                 var destination = dialogs.PickDestination();
-                if (Ready && destination != null && Entries.Contains(entry!))
+                if (Ready && ReferenceEquals(snapshot, listing) && destination != null && Entries.Contains(entry!))
                 {
                     var row = new TransferRowViewModel(entry!.Path, false, entry.Size, destination);
                     await RunQueueAsync([row], destination);
@@ -110,7 +111,8 @@ internal sealed partial class FileBrowserViewModel
                     return;
                 destinationPath = RemotePath.Child(container, name);
             }
-            if (!Ready || CurrentPath != parent || entry != null && !Entries.Contains(entry) || !MatchesServer)
+            // 断线重连后，同名路径和文件也必须基于新目录快照重新确认。
+            if (!Ready || !ReferenceEquals(snapshot, listing) || entry != null && !Entries.Contains(entry) || !MatchesServer)
                 return;
             changing = true;
             UpdateActions();
@@ -137,7 +139,7 @@ internal sealed partial class FileBrowserViewModel
                                     Translate("当前账户没有写入权限。是否仅此次使用 sudo 新建上面的文件夹，并将新目录交给当前账户？父目录和已有文件的权限保持不变。",
                                         "Write access denied. Use sudo once to create this folder for the current account? Parent and existing permissions stay unchanged.");
                                 return await desktop.ConfirmAsync(Translate("使用 sudo 新建文件夹", "Create folder with sudo"), question)
-                                    && visible && CurrentPath == parent && MatchesServer;
+                                    && !token.IsCancellationRequested && visible && ReferenceEquals(snapshot, listing) && MatchesServer;
                             });
                             if (!created)
                                 return Translate("已取消创建文件夹", "Folder creation cancelled");

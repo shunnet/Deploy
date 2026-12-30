@@ -22,6 +22,11 @@ internal interface IDesktopDialogs
     /// <param name="editor">部署包编辑副本。</param>
     void EditPackage(PackageEditorViewModel editor);
 
+    /// <summary>为仍保留原配置的共享包重新选择本机发布来源。</summary>
+    /// <param name="name">部署包名称。</param>
+    /// <returns>确认的项目或 ZIP 绝对路径，取消时为空。</returns>
+    string? ChoosePackageSource(string name);
+
     /// <summary>编辑工作台共用的发布策略。</summary>
     /// <param name="editor">可丢弃的发布策略副本。</param>
     /// <returns>确认应用时返回真。</returns>

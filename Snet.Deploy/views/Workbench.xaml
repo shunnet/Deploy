@@ -752,6 +752,15 @@
                                         <md:PackIcon Kind="TagOutline" Style="{StaticResource FieldIcon}"/>
                                         <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Version}" MaxWidth="90" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
+                                    <!-- 来源异常独立于服务器关联状态，恢复后将按钮占用的空间还给名称与说明。 -->
+                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource PackageAction}" Width="34"
+                                               Visibility="{Binding HasSourceProblem,Converter={StaticResource Visible}}"
+                                               Command="{Binding DataContext.RelocatePackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}"
+                                               ToolTip="{Binding SourceProblemTip}" ToolTipService.ShowOnDisabled="True" ToolTipService.InitialShowDelay="150"
+                                               AutomationProperties.Name="{local:Text '重新定位项目或 ZIP','Locate project or ZIP'}"
+                                               AutomationProperties.HelpText="{Binding SourceProblemTip}">
+                                        <md:PackIcon Kind="AlertCircleOutline" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                    </ui:Button>
                                     <ui:Button Style="{StaticResource FlatAction}" Height="Auto" MinHeight="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding DataContext.ActivatePackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{local:Text '切换当前服务，在服务器编辑中修改关联','Switch active service. Edit server to change assignments.'}">
                                         <DockPanel>
                                             <md:PackIcon>

@@ -9,6 +9,19 @@ namespace Snet.Deploy;
 /// <summary>只读取本机项目或压缩包元数据，不执行项目中的构建逻辑。</summary>
 public static class SourceInfo
 {
+    /// <summary>为文件内容、访问权限等底层错误补充当前语言的来源类型，保留原始诊断。</summary>
+    /// <param name="settings">待检查的包设置。</param>
+    /// <param name="error">读取或解析异常。</param>
+    /// <returns>用于警告、导入报告和部署日志的说明。</returns>
+    internal static string FailureDetail(Target settings, Exception error)
+    {
+        if (error is FileNotFoundException or DirectoryNotFoundException)
+            return Translate("项目或 ZIP 不存在，请重新选择本机路径", "Project or ZIP missing. Select a local file.");
+        var label = settings.IsZip ? Translate("ZIP 检查失败", "ZIP check failed")
+            : Translate("项目文件检查失败", "Project file check failed");
+        return label + " · " + error.Message;
+    }
+
     /// <summary>先归一化再判定绝对路径，阻止以混合分隔符书写的 UNC 路径。</summary>
     /// <param name="path">待读取的项目、ZIP 或密钥路径。</param>
     /// <returns>使用本机绝对路径语法时返回真。</returns>
@@ -17,15 +30,18 @@ public static class SourceInfo
 
     /// <summary>验证来源并从 ZIP 清单或项目直接声明识别 Web 框架，发布后仍需按产物复核。</summary>
     /// <param name="target">要在本机检查的目标。</param>
+    /// <param name="token">取消当前来源检查，包含 ZIP 目录遍历。</param>
     /// <returns>有明确 ASP.NET Core 依赖时返回真。</returns>
-    internal static bool CheckPrerequisites(Target target)
+    internal static bool CheckPrerequisites(Target target, CancellationToken token = default)
     {
-        target.CheckSource();
+        bool web = target.CheckSource(token);
         if (target.IsZip)
-            return RequiresWeb(target.Source, target.Entry);
+            return web;
         using var stream = File.OpenRead(target.Source);
         using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, MaxCharactersInDocument = 2097152 });
         var root = XDocument.Load(reader).Root!;
+        if (root.Name.LocalName != "Project")
+            throw new InvalidDataException(Translate("项目文件缺少 Project 根节点", "Missing Project root in project file"));
         return ((string?)root.Attribute("Sdk"))?.Split('/')[0].Equals("Microsoft.NET.Sdk.Web", StringComparison.OrdinalIgnoreCase) == true ||
             root.Descendants("FrameworkReference").Any(item => (string?)item.Attribute("Include") == "Microsoft.AspNetCore.App" &&
                 item.Attribute("Condition") == null && item.Parent?.Attribute("Condition") == null);

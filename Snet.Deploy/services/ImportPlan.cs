@@ -42,7 +42,7 @@ internal sealed class ImportPlan
                 if (!names.Add(package.Name))
                     throw new InvalidDataException(Translate("部署包名称已存在", "Duplicate package name"));
                 profiles.Add(package.Id, package);
-                sources.Add(package.Id, new Lazy<bool>(() => SourceInfo.CheckPrerequisites(settings)));
+                sources.Add(package.Id, new Lazy<bool>(() => SourceInfo.CheckPrerequisites(settings, token)));
             }
             catch (Exception error) when (error is InvalidDataException or ArgumentException)
             {
@@ -72,14 +72,15 @@ internal sealed class ImportPlan
     /// <summary>检测本机来源和远端依赖。新服务器只读取一次指纹，未绑定包不访问网络。</summary>
     /// <param name="index">当前审核行索引。</param>
     /// <param name="token">关闭审核窗口时取消。</param>
-    /// <returns>完整报告和默认是否选中。</returns>
-    public async Task<(string Report, bool Passed)> CheckAsync(int index, CancellationToken token)
+    /// <returns>完整报告、默认勾选状态和来源缺失标记。允许保留配置不代表允许部署。</returns>
+    public async Task<(string Report, bool SelectByDefault, bool MissingSource)> CheckAsync(int index, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var (server, packageId, error) = Rows[index];
         if (error != "")
-            return (error, false);
-        bool passed = true;
+            return (error, false, false);
+        bool selectByDefault = true;
+        bool missingSource = false;
         var report = new List<string>();
         trusted.TryGetValue((server.Host.ToUpperInvariant(), server.Port, server.User), out var account);
         Guid[] ids = packageId.HasValue ? [packageId.Value] : server.PackageIds;
@@ -94,10 +95,16 @@ internal sealed class ImportPlan
                 web = sources[id].Value;
                 report.Add(Translate("本地检查通过", "Local check passed") + (web ? " · ASP.NET Core" : ""));
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
-                passed = false;
-                report.Add(ex.Message);
+                // 换机导入时只缺本机文件，保留完整包配置。继续核对其他包和主机，不能因此跳过 SSH 审核。
+                missingSource = true;
+                report.Add(Translate("本地项目或 ZIP 缺失", "Local project or ZIP missing") + " · " + package.Settings.Source);
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                selectByDefault = false;
+                report.Add(SourceInfo.FailureDetail(package.Settings, ex));
             }
             if (packageId.HasValue || account == null)
                 continue;
@@ -115,19 +122,21 @@ internal sealed class ImportPlan
             }
             catch (Exception ex) when (!token.IsCancellationRequested)
             {
-                passed = false;
+                selectByDefault = false;
                 report.Add(ex.Message);
             }
         }
         if (!packageId.HasValue && account == null)
         {
             token.ThrowIfCancellationRequested();
-            passed = false;
+            selectByDefault = false;
             using var remote = new Remote(server);
             try { report.Add(Translate("待核对 SHA256:", "Verify SHA256:") + await remote.ProbeAsync(token)); }
             catch (Exception ex) when (!token.IsCancellationRequested) { report.Add(ex.Message); }
         }
         token.ThrowIfCancellationRequested();
-        return (string.Join("   ·   ", report), passed);
+        if (missingSource)
+            report.Add(Translate("勾选导入可保留配置和关联，部署前请重新定位文件。", "Select to keep settings and links. Locate the file before deploying."));
+        return (string.Join("   ·   ", report), selectByDefault, missingSource);
     }
 }

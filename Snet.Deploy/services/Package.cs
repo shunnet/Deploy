@@ -22,8 +22,10 @@ public static class Package
     /// <param name="entry">入口文件名。</param>
     /// <param name="net">框架主版本号。</param>
     /// <param name="token">取消校验的令牌。</param>
-    static void Check(string file, string entry, int net, CancellationToken token)
+    /// <returns>运行时清单中包含 ASP.NET Core 依赖时返回真，避免自检重复打开 ZIP。</returns>
+    internal static bool Check(string file, string entry, int net, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         using var zip = ZipFile.OpenRead(file);
         var names = new HashSet<string>(StringComparer.Ordinal);
         var directories = new HashSet<string>(StringComparer.Ordinal);
@@ -61,8 +63,10 @@ public static class Package
             throw new InvalidDataException(Translate("运行配置过大", "Runtime config too large"));
         using var stream = rc.Open();
         using var doc = JsonDocument.Parse(stream);
-        if (doc.RootElement.GetProperty("runtimeOptions").GetProperty("tfm").GetString() != "net" + net + ".0")
+        var options = doc.RootElement.GetProperty("runtimeOptions");
+        if (options.GetProperty("tfm").GetString() != "net" + net + ".0")
             throw new InvalidDataException(Translate("发布包目标框架不匹配", "Target framework mismatch"));
+        return options.GetRawText().Contains("Microsoft.AspNetCore.App", StringComparison.Ordinal);
     }
 
     /// <summary>本地缺少 dotnet 时提示安装 SDK 或切换到现有发布包。</summary>

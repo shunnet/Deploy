@@ -812,7 +812,7 @@ internal static class PreviewChecks
                 {
                     MaterialDesignThemes.Wpf.PackIconKind.CheckCircleOutline when icon.DataContext is PackageChoice { Selected: true } or ServerRowViewModel { Success: true } or PreflightResult { Passed: true }
                         => (SolidColorBrush)root.FindResource("SystemFillColorSuccessBrush"),
-                    MaterialDesignThemes.Wpf.PackIconKind.AlertCircleOutline when icon.DataContext is ServerRowViewModel { Failure: true } or PreflightResult { Failed: true }
+                    MaterialDesignThemes.Wpf.PackIconKind.AlertCircleOutline when icon.DataContext is ServerRowViewModel { Failure: true } or PreflightResult { Failed: true } or PackageChoice { HasSourceProblem: true }
                         => (SolidColorBrush)root.FindResource("SystemFillColorCriticalBrush"),
                     _ => primary
                 };
@@ -904,6 +904,54 @@ internal static class PreviewChecks
         }
     }
 
+    /// <summary>模拟已关联包的本地文件丢失和恢复，检查警告、操作命中区域及原有服务上下文。</summary>
+    /// <param name="window">离线工作台，不访问本机文件选择器。</param>
+    /// <param name="model">当前演示数据。</param>
+    /// <param name="list">已呈现的工作台部署包列表。</param>
+    /// <param name="highlight">用于比对行高及内距的服务器行背景。</param>
+    /// <returns>检查完成并恢复演示来源状态的任务。</returns>
+    static async Task CheckSourceWarningAsync(MainWindow window, MainWindowModel model, Ui.ListView list, System.Windows.Controls.Border highlight)
+    {
+        var package = model.PackageRows[1];
+        var server = model.Current;
+        var active = model.ActiveChoice;
+        var row = (FrameworkElement)list.ItemContainerGenerator.ContainerFromItem(package);
+        var actions = Descendants(row).OfType<Ui.Button>().ToArray();
+        var warning = actions.Single(button => button.Command == model.RelocatePackageCommand);
+        var title = actions.Single(button => button.Command == model.ActivatePackageCommand);
+        double width = title.ActualWidth;
+        if (warning.Visibility != Visibility.Collapsed || !package.Selected || package.IsActive)
+            throw new InvalidOperationException("Unexpected initial package warning or assignment");
+        try
+        {
+            package.SourceProblem = Translate("项目或 ZIP 不存在", "Project or ZIP missing");
+            await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+            if (!warning.IsVisible || !warning.IsEnabled || warning.CommandParameter != package ||
+                warning.Content is not MaterialDesignThemes.Wpf.PackIcon { Kind: MaterialDesignThemes.Wpf.PackIconKind.AlertCircleOutline } ||
+                warning.ToolTip is not string tip || tip != package.SourceProblemTip || !tip.Contains(package.SourceProblem) ||
+                Math.Abs(width - title.ActualWidth - warning.ActualWidth) > 1)
+                throw new InvalidOperationException("Missing source warning, tooltip or action");
+            CheckSelectionColors(row);
+            CheckPackageRow(row, highlight);
+            var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(warning);
+            ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
+            await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            if (list.SelectedItem != package || !ReferenceEquals(model.Current, server) || model.ActiveChoice != active || !package.Selected)
+                throw new InvalidOperationException("Locating a package changed its server assignment or active service");
+            CheckVisitButtons(window, model);
+            Capture(window, "package-source-missing.png");
+        }
+        finally
+        {
+            package.SourceProblem = "";
+            await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+        }
+        if (warning.Visibility != Visibility.Collapsed || Math.Abs(width - title.ActualWidth) > 1)
+            throw new InvalidOperationException("Restored source did not reclaim warning space");
+    }
+
     /// <summary>在选中并聚焦部署包后核对列表文字，防止按钮状态覆盖主题前景色。</summary>
     /// <param name="window">演示窗口。</param>
     /// <param name="model">当前演示包的绑定源。</param>
@@ -923,7 +971,7 @@ internal static class PreviewChecks
             CheckPackageRow((FrameworkElement)list.ItemContainerGenerator.ContainerFromItem(package), highlight);
         CheckServerIcon(window);
         if (!Descendants(row).OfType<Ui.Button>().Select(item => item.Command).ToHashSet()
-                .SetEquals([model.ActivatePackageCommand, model.EditPackageCommand, model.RemovePackageCommand, model.VisitPackageCommand]))
+                .SetEquals([model.ActivatePackageCommand, model.EditPackageCommand, model.RemovePackageCommand, model.VisitPackageCommand, model.RelocatePackageCommand]))
             throw new InvalidOperationException("Package commands must remain independent");
         var title = Descendants(button).OfType<TextBlockEx>().Single(text => text.Text == model.PackageRows[0].Package.Name);
         var expected = (SolidColorBrush)window.FindResource("TextFillColorPrimaryBrush");
@@ -966,6 +1014,7 @@ internal static class PreviewChecks
             throw new InvalidOperationException("A read-only delete must select the unassigned row without assigning or activating it");
         CheckVisitButtons(window, model);
         Capture(window, "package-row-delete.png");
+        await CheckSourceWarningAsync(window, model, list, highlight);
         model.ActivatePackageCommand.Execute(model.PackageRows[0]);
         if (list.SelectedIndex != 0 || !ReferenceEquals(model.Current, server))
             throw new InvalidOperationException("Clicking the active service did not restore its row selection");

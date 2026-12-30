@@ -36,7 +36,8 @@ internal static class Program
         try
         {
             NetworkInventoryChecks.Run();
-            ReleasePackageChecks.Run(root.FullName, Require, Reject);
+            await ReleasePackageChecks.RunAsync(root.FullName, Require, Reject);
+            PackageSourceChecks.Run(root.FullName, Require, Reject);
             PackageVisitChecks.Run(Require);
             DeploymentDetailChecks.Run(Require, Reject);
             await RuntimeInstallOutputChecks.RunAsync(Require);

@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using Snet.Deploy;
 
-/// <summary>在独立临时目录验证并发配置、导入审核和导出，不连接任何 SSH 端点。</summary>
+/// <summary>在独立临时目录验证并发配置、导入审核和导出，仅使用本机回环模拟断开的连接。</summary>
 internal static class WorkspaceChecks
 {
     /// <summary>验证断言并将结果写入回归日志。</summary>
@@ -70,14 +70,20 @@ internal static class WorkspaceChecks
         using var review = new ImportViewModel(catalog, new PortableWorkspace([], []));
         await review.CheckAsync();
         Require(review.Completed && review.Rows.Count == 4 && review.Rows[0].Report.Contains("ASP.NET Core")
-            && review.Rows[1].Allowed == false && review.Rows[2].Allowed == false && !review.Rows[3].Selected,
-            "independent package checks, duplicate names, unavailable source and Web SDK");
+            && !review.Rows[0].MissingSource && !review.Rows[1].Allowed && !review.Rows[2].Allowed,
+            "independent package checks, duplicate names and Web SDK");
+        Require(review.Rows[3] is { Allowed: true, Selected: true, MissingSource: true }
+            && review.Rows[3].Report.Contains(missing.Settings.Source)
+            && review.Selection().Packages.Select(package => package.Id).SequenceEqual([web.Id, missing.Id]),
+            "missing project path warns but keeps the original package selected");
         review.Rows[1].Selected = true;
+        review.Rows[3].Selected = false;
         Require(review.Selection().Packages.Single().Id == web.Id && review.Selection().Servers.Count == 0,
             "rejected or unselected packages cannot be imported");
         using var duplicate = new ImportViewModel(new PortableWorkspace([web], []), new PortableWorkspace([sameName], []));
         await duplicate.CheckAsync();
         Require(!duplicate.Completed && !duplicate.Rows.Single().Allowed, "package names checked against existing workspace");
+        await CheckMissingSourcesAsync(root, server, web);
 
         var conflict = PackageProfile.From(server with { Service = "next", Folder = server.Folder + "/nested", ListenUrl = "" }, "Nested");
         var incoming = new PortableWorkspace([profile, conflict],
@@ -88,5 +94,60 @@ internal static class WorkspaceChecks
         var thousand = Enumerable.Range(1, 1000).Select(index => linked with { Host = $"host-{index}" }).ToList();
         var large = new ImportPlan(new PortableWorkspace([profile], thousand), [], [], CancellationToken.None);
         Require(large.Rows.Count == 1000 && large.Rows.All(row => row.Error == ""), "indexed import plan for 1000 hosts without connecting");
+    }
+
+    /// <summary>验证换机后的路径丢失可保留设置与多包顺序，未核对的服务器仍须手动选择。</summary>
+    /// <param name="root">本轮测试独占目录。</param>
+    /// <param name="server">带有示例发布配置的服务器。</param>
+    /// <param name="web">具有可读项目文件的独立部署包。</param>
+    /// <returns>导入、保存及重新加载检查。</returns>
+    static async Task CheckMissingSourcesAsync(string root, Target server, PackageProfile web)
+    {
+        string source = Path.Combine(root, "missing", "App.zip");
+        var zip = PackageProfile.From(server with
+        {
+            Source = source, Service = "zip-worker", Folder = "/opt/snet/zip-worker", ReleaseVersion = "2.3.4",
+            ListenUrl = "http://127.0.0.1:9080", EnvironmentLines = "MODE=demo"
+        }, "Worker");
+        string damaged = Path.Combine(root, "damaged.zip");
+        await File.WriteAllTextAsync(damaged, "broken");
+        var broken = PackageProfile.From(server with { Source = damaged }, "Broken");
+        var relative = PackageProfile.From(server with { Source = "relative.zip" }, "Relative");
+        using var standalone = new ImportViewModel(new PortableWorkspace([zip, broken, relative], []), new PortableWorkspace([], []));
+        await standalone.CheckAsync();
+        Require(standalone.Rows[0] is { MissingSource: true, Selected: true }
+            && standalone.Rows[1] is { MissingSource: false, Selected: false } && !standalone.Rows[2].Allowed
+            && standalone.Selection().Packages.Single().Id == zip.Id, "missing ZIP differs from corrupted ZIP and invalid relative path");
+
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        listener.Start();
+        var endpoint = (System.Net.IPEndPoint)listener.LocalEndpoint;
+        var offline = server with { Host = endpoint.Address.ToString(), Port = endpoint.Port, PackageIds = [zip.Id, web.Id] };
+        var incoming = Config.ParseWorkspace(Config.ExportWorkspace(new PortableWorkspace([web, zip], [offline])));
+        using var review = new ImportViewModel(incoming, new PortableWorkspace([], []));
+        var checking = review.CheckAsync();
+        using (var socket = await listener.AcceptTcpClientAsync(deadline.Token))
+            socket.Close();
+        await checking.WaitAsync(deadline.Token);
+        var row = review.Rows.Single();
+        Require(review.Completed && row is { MissingSource: true, Allowed: true, Selected: false }
+            && row.Report.Contains(source) && row.Report.Contains(web.Name) && review.Selection().Servers.Count == 0,
+            "a missing source never auto-selects an unverified server or hides the other package");
+        row.Selected = true;
+        var selected = review.Selection();
+        var store = new WorkspaceStore(Path.Combine(root, "imported", "servers.json"));
+        store.Load();
+        await store.SaveAsync(selected.Servers, selected.Packages, CancellationToken.None);
+        var restored = store.Load();
+        var host = restored.Servers.Single();
+        var packages = PackageCatalog.Resolve(host, restored.Packages);
+        Require(!host.Approved && host.Pin == "" && host.Secret == "" && host.Key == "" && host.SudoPassword == ""
+            && host.PackageIds.SequenceEqual(incoming.Servers.Single().PackageIds)
+            && packages.Length == 2 && packages[0].Name == zip.Name && packages[1].Name == web.Name
+            && packages[0].Settings.Source == source && packages[0].Settings.Service == zip.Settings.Service
+            && packages[0].Settings.Folder == zip.Settings.Folder && packages[0].Settings.ReleaseVersion == zip.Settings.ReleaseVersion
+            && packages[0].Settings.ListenUrl == zip.Settings.ListenUrl && packages[0].Settings.EnvironmentLines == zip.Settings.EnvironmentLines,
+            "manual import keeps missing ZIP settings and binding order across restart without granting SSH trust");
     }
 }

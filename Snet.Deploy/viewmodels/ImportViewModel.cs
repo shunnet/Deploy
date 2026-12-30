@@ -62,7 +62,7 @@ internal sealed class ImportViewModel(PortableWorkspace workspace, PortableWorks
                         continue;
                     var result = await Task.Run(() => plan.CheckAsync(index, token), token);
                     token.ThrowIfCancellationRequested();
-                    Rows[index].Complete(result.Report, result.Passed);
+                    Rows[index].Complete(result.Report, result.SelectByDefault, result.MissingSource);
                 }
             }
             await Task.WhenAll(Enumerable.Range(0, Math.Min(4, Rows.Count)).Select(_ => WorkerAsync()));

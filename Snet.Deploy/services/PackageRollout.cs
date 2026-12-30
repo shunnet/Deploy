@@ -15,7 +15,7 @@ public static class PackageRollout
     public static Task<string> RunAsync(Target server, IReadOnlyList<PackageProfile> profiles,
         Func<Target, Remote, bool, CancellationToken, Task> ensureRuntime, Func<Target, Task<string>> build,
         Action<string, string> log, Action<int> advance, CancellationToken token) =>
-        RunTrackedAsync(server, profiles, ensureRuntime, build, log, advance, null, 0, token);
+        RunTrackedAsync(server, profiles, ensureRuntime, build, log, advance, null, 0, null, token);
 
     /// <summary>按顺序发布并将每个包的远端上传应答与本次部署关联。</summary>
     /// <param name="server">目标服务器。</param>
@@ -26,17 +26,44 @@ public static class PackageRollout
     /// <param name="advance">通知当前部署阶段。</param>
     /// <param name="trackUpload">每个包开始上传时接收独立的进度记录。</param>
     /// <param name="backupLimit">各部署目录在验证成功后保留的备份数，零表示关闭清理。</param>
+    /// <param name="sourceUnavailable">仅在本地来源检查失败时请求工作台刷新，不将 SSH 或构建异常标记为文件缺失。</param>
     /// <param name="token">本次部署的取消令牌。</param>
     /// <returns>全部包部署完成的摘要。</returns>
     internal static async Task<string> RunTrackedAsync(Target server, IReadOnlyList<PackageProfile> profiles,
         Func<Target, Remote, bool, CancellationToken, Task> ensureRuntime, Func<Target, Task<string>> build,
-        Action<string, string> log, Action<int> advance, Action<UploadProgress>? trackUpload, int backupLimit, CancellationToken token)
+        Action<string, string> log, Action<int> advance, Action<UploadProgress>? trackUpload, int backupLimit,
+        Action? sourceUnavailable, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        PackageCatalog.Materialize([server], profiles);
+        var selected = PackageCatalog.Resolve(server, profiles);
+        // 先验证整台主机的所有来源，避免后一个包失效时前一个包已安装远程依赖。
+        // 仅复用本轮相同来源的检查结果，重试和下一台主机都重新读取文件。
+        var sources = new Dictionary<(string Source, string Entry, int Net), bool>();
+        foreach (var profile in selected)
+        {
+            token.ThrowIfCancellationRequested();
+            var target = profile.Bind(server);
+            var key = (target.Source, target.Entry, target.Net);
+            if (sources.ContainsKey(key))
+                continue;
+            try
+            {
+                sources.Add(key, await Task.Run(() => SourceInfo.CheckPrerequisites(target, token), token));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                token.ThrowIfCancellationRequested();
+                sourceUnavailable?.Invoke();
+                var context = new DeploymentLog(server.Name, profile.Name);
+                throw new InvalidOperationException(context.ProgramMessage(target.Source + " · " + SourceInfo.FailureDetail(target, ex)), ex);
+            }
+        }
+        token.ThrowIfCancellationRequested();
         if (server.Pin == "")
             throw new InvalidOperationException(Translate("请先测试连接并确认指纹", "Test connection and verify host key first"));
-        PackageCatalog.Materialize([server], profiles);
         var prepared = new List<(Target Target, string File, DeploymentLog Context)>();
-        foreach (var profile in PackageCatalog.Resolve(server, profiles))
+        foreach (var profile in selected)
         {
             token.ThrowIfCancellationRequested();
             var target = profile.Bind(server);
@@ -45,7 +72,7 @@ public static class PackageRollout
             {
                 advance(1);
                 log(context.Format(Translate("正在预检 ", "Checking ") + target.Unit), "Deploy");
-                bool web = await Task.Run(() => SourceInfo.CheckPrerequisites(target), token);
+                bool web = sources[(target.Source, target.Entry, target.Net)];
                 await using var remote = new Remote(target);
                 await ensureRuntime(target, remote, web, token);
                 server.Arch = target.Arch;

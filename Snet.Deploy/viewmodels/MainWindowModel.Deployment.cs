@@ -125,15 +125,13 @@ internal sealed partial class MainWindowModel
     /// <returns>操作完成后返回是否成功。</returns>
     Task<bool> DeployAsync(Target t, BuildCache? cache, int backupLimit, CancellationToken parent) => RunOperationAsync(t, "部署中", async ct =>
     {
-        if (t.Pin == "")
-            throw new Exception(Translate("请先测试连接并确认指纹", "Test SSH and trust the fingerprint first"));
         var selected = PackageCatalog.Resolve(t, packages);
         await using var single = cache == null ? new BuildCache(ct) : null;
         try
         {
             return await PackageRollout.RunTrackedAsync(t, selected, (target, remote, web, token) => EnsureRuntimeAsync(target, remote, token, web),
                 target => (cache ?? single!).GetPackageAsync(target), (msg, level) => Log(msg, level, t), stage => Advance(t, stage),
-                progress => deploymentUploads[t.SessionId] = progress, backupLimit, ct);
+                progress => deploymentUploads[t.SessionId] = progress, backupLimit, RefreshPackageSources, ct);
         }
         finally
         {

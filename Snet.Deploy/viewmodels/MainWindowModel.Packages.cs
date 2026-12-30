@@ -150,28 +150,6 @@ internal sealed partial class MainWindowModel
             await CommitPackagesAsync(packages.Where(p => p.Id != row.Package.Id).ToList());
     }));
 
-    /// <summary>只在包目录变更时后台读取版本，切换服务器不重复打开项目或 ZIP。</summary>
-    /// <param name="rows">当前包目录的列表快照。</param>
-    /// <returns>版本提示读取任务。</returns>
-    async Task ReadVersionsAsync(IReadOnlyList<PackageChoice> rows)
-    {
-        foreach (var row in rows.Where(row => row.Package.Settings.ReleaseVersion == ""))
-        {
-            if (closing || !ReferenceEquals(rows, PackageRows))
-                return;
-            try
-            {
-                var version = await Task.Run(() => SourceInfo.VersionHint(row.Package.Settings), lifetime.Token);
-                if (closing || !ReferenceEquals(rows, PackageRows))
-                    return;
-                if (version != "")
-                    row.Version = version;
-            }
-            catch (OperationCanceledException) { return; }
-            catch (Exception) { /* 不可读的来源保持自动，预检时提供具体原因。 */ }
-        }
-    }
-
     /// <summary>选择服务器后同步所有勾选标记。</summary>
     void SyncPackages()
     {
@@ -182,8 +160,7 @@ internal sealed partial class MainWindowModel
         if (!PackageRows.Select(row => row.Package).SequenceEqual(packages, ReferenceEqualityComparer.Instance))
         {
             PackageRows = packages.Select(p => new PackageChoice(p, linked.Contains(p.Id))).ToArray();
-            if (!preview)
-                _ = ReadVersionsAsync(PackageRows);
+            RefreshPackageSources();
         }
         else
             foreach (var row in PackageRows)

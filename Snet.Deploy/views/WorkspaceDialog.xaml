@@ -279,7 +279,7 @@
                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
                                             </DockPanel>
                                             <DockPanel>
-                                                <md:PackIcon Kind="ClipboardCheckOutline" VerticalAlignment="Top" Margin="0,0,8,0"/>
+                                                <md:PackIcon x:Name="ReviewIcon" Kind="ClipboardCheckOutline" VerticalAlignment="Top" Margin="0,0,8,0"/>
                                                 <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Report}" TextWrapping="Wrap"/>
                                             </DockPanel>
                                         </StackPanel>
@@ -290,6 +290,13 @@
                                             IsEnabled="{Binding Allowed}"
                                             IsChecked="{Binding Selected,Mode=TwoWay}"/>
                                     </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding MissingSource}" Value="True">
+                                            <Setter TargetName="ReviewIcon" Property="Kind" Value="AlertCircleOutline"/>
+                                            <Setter TargetName="ReviewIcon" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                            <Setter TargetName="ReviewIcon" Property="ToolTip" Value="{Binding Report}"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ui:ListView.ItemTemplate>
                         </ui:ListView>
@@ -384,7 +391,7 @@
                             <DockPanel>
                                 <md:PackIcon Kind="InformationOutline" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                    Text="{local:Text '冲突项禁止导入。离线记录可手动勾选，导入后须编辑确认。', 'Conflicting entries are blocked. Select offline entries manually and review them after import.'}"/>
+                                    Text="{local:Text '冲突项禁止导入。离线或指纹待核对的服务器请手动勾选，导入后须编辑确认。', 'Conflicts are blocked. Select offline or unverified servers manually and review them after import.'}"/>
                             </DockPanel>
                         </DataTemplate>
                     </ContentPresenter.Resources>

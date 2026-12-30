@@ -296,14 +296,21 @@ public sealed record Target
     /// <summary>
     /// 校验本地路径和文件类型，ZIP 来源还检查入口及目标框架。
     /// </summary>
-    public void CheckSource()
+    public void CheckSource() => CheckSource(CancellationToken.None);
+
+    /// <summary>检查发布来源并复用压缩包运行时清单的读取结果。</summary>
+    /// <param name="token">取消本次来源检查。</param>
+    /// <returns>ZIP 依赖 ASP.NET Core 时返回真，项目文件由调用方单独解析。</returns>
+    internal bool CheckSource(CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         Validate();
         if (!SourceInfo.IsLocalPath(Source) || !File.Exists(Source))
             throw new FileNotFoundException(Translate("项目或 ZIP 不存在，请重新选择本机路径", "Project or ZIP missing. Select a local file."));
         if (IsZip)
-            Package.Check(Source, Entry, Net);
-        else if (!Source.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+            return Package.Check(Source, Entry, Net, token);
+        if (!Source.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException(Translate("请选择 .csproj 或 .zip", "Choose a .csproj or .zip"));
+        return false;
     }
 }

@@ -228,6 +228,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         SyncPackages();
         foreach (var row in PackageRows)
             row.RefreshVersionLabel();
+        RefreshPackageSources();
         Terminal?.Relocalize();
         Files?.Relocalize();
         OnPropertyChanged(string.Empty);
@@ -456,6 +457,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         if (closing)
             return;
         closing = true;
+        UiCancellation.Request(sourceWatch);
         foreach (var watch in heartbeats.Values.ToArray())
             StopHeartbeat(watch.Server);
         UiCancellation.Request(monitoring);

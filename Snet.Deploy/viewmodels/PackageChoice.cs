@@ -15,6 +15,29 @@ internal sealed class PackageChoice : BindNotify
     /// <summary>共享包的只读快照。</summary>
     public PackageProfile Package { get; }
 
+    /// <summary>本机来源最近一次检查的异常原因，空值表示没有发现问题。该状态不参与配置保存。</summary>
+    public string SourceProblem
+    {
+        get => GetProperty(() => SourceProblem) ?? "";
+        set
+        {
+            if (SourceProblem == value)
+                return;
+            SetProperty(() => SourceProblem, value);
+            OnPropertyChanged(nameof(HasSourceProblem));
+            OnPropertyChanged(nameof(SourceProblemTip));
+        }
+    }
+
+    /// <summary>是否需要显示重新定位本机文件的警告入口。</summary>
+    public bool HasSourceProblem => SourceProblem.Length > 0;
+
+    /// <summary>完整展示原因及原始路径，让用户明确正在修改哪个共享部署包。</summary>
+    public string SourceProblemTip => HasSourceProblem
+        ? SourceProblem + Environment.NewLine + Package.Settings.Source + Environment.NewLine +
+          Translate("点击重新定位项目或 ZIP，保留配置和服务器关联。", "Click to locate the project or ZIP. Settings and server links are kept.")
+        : "";
+
     /// <summary>当前服务器上该包的浏览器地址，未关联或未配置时为空。</summary>
     public Uri? VisitAddress { get; private set; }
 
@@ -34,15 +57,16 @@ internal sealed class PackageChoice : BindNotify
     /// <summary>后台识别成功时展示实际版本，其余情况按当前语言实时取得手动值或默认标签。</summary>
     public string Version
     {
-        get => GetProperty(() => Version) ?? Package.Version;
+        get => GetProperty(() => Version) is { Length: > 0 } version ? version : Package.Version;
         set => SetProperty(() => Version, value);
     }
 
     /// <summary>切换语言时只刷新自动标签，不覆盖后台已识别的版本。</summary>
     internal void RefreshVersionLabel()
     {
-        if (Package.Settings.ReleaseVersion.Length == 0 && GetProperty(() => Version) == null)
+        if (Package.Settings.ReleaseVersion.Length == 0 && string.IsNullOrEmpty(GetProperty(() => Version)))
             OnPropertyChanged(nameof(Version));
+        OnPropertyChanged(nameof(SourceProblemTip));
     }
 
     /// <summary>是否为当前服务器上实际接受版本查询及服务指令的包。</summary>

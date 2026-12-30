@@ -26,6 +26,20 @@ internal sealed class DesktopDialogs : IDesktopDialogs
     /// <summary>延迟获取窗口，避免与主窗口模型循环依赖。</summary>
     static Window Owner => Application.Current.MainWindow;
 
+    /// <summary>仅允许选择一个现有项目或 ZIP，不从导入文件推断浏览目录。</summary>
+    /// <param name="name">当前修改的部署包名称。</param>
+    /// <returns>新来源的本机路径，取消时为空。</returns>
+    public string? ChoosePackageSource(string name)
+    {
+        var picker = new OpenFileDialog
+        {
+            Title = Translate("重新定位部署包", "Locate package") + " · " + name,
+            Filter = Translate("项目或 ZIP", "Project or ZIP") + "|*.csproj;*.zip",
+            CheckFileExists = true
+        };
+        return picker.ShowDialog(Owner) == true ? picker.FileName : null;
+    }
+
     /// <summary>使用 Snet 主窗口的消息框队列，只有明确确认才继续操作。</summary>
     /// <param name="title">对话框标题。</param>
     /// <param name="message">供用户核对的正文。</param>

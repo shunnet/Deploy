@@ -34,7 +34,9 @@ internal static class TrayPreviewChecks
             root.PlacementTarget = window;
             root.Placement = PlacementMode.Center;
             root.IsOpen = true;
-            await Task.Delay(500);
+            await MenuPreviewChecks.WaitAsync("Tray root", () => root.IsOpen && root.IsVisible &&
+                root.Items.OfType<Ui.MenuItem>().All(entry => entry.IsLoaded && entry.IsVisible && entry.ActualHeight >= 30),
+                () => $"open={root.IsOpen}, count={root.Items.Count}");
             var entries = root.Items.OfType<Ui.MenuItem>().ToArray();
             if (!root.IsOpen || entries.Length != 11 || entries.Any(entry => entry.Icon == null || entry.ActualHeight < 30))
                 throw new InvalidOperationException("Tray root menu");
@@ -42,9 +44,7 @@ internal static class TrayPreviewChecks
                 PreviewChecks.Descendants(root).OfType<TextBlockEx>().Any(text => text.Text == TrayMenu.Summary(model.GetTrayStatus())))
                 throw new InvalidOperationException("Tray statistics belong only in the tooltip");
             PreviewChecks.Capture((FrameworkElement)VisualTreeHelper.GetChild(root, 0), "tray.png");
-            entries[9].IsSubmenuOpen = true;
-            await Task.Delay(400);
-            var options = entries[9].Items.OfType<Ui.MenuItem>().ToArray();
+            var options = await ExpandAsync(entries[9]);
             if (options.Length != 11 || !options[0].IsVisible || !entries[9].IsSubmenuOpen)
                 throw new InvalidOperationException($"Tray settings count={options.Length} menu={root.IsOpen} expanded={entries[9].IsSubmenuOpen} visible={options.FirstOrDefault()?.IsVisible}");
             PreviewChecks.Capture((FrameworkElement)((Popup)entries[9].Template.FindName("Popup", entries[9])).Child, "tray-settings.png");
@@ -54,7 +54,7 @@ internal static class TrayPreviewChecks
                 model.TraySettings.StartHidden == settings.StartHidden || model.TraySettings.CloseToTray == settings.CloseToTray)
                 throw new InvalidOperationException("Tray settings command");
             await model.UpdateTraySettingsAsync(settings);
-            entries[9].IsSubmenuOpen = false;
+            await CollapseAsync(entries[9]);
             var projects = await ExpandAsync(entries[2]);
             var groups = await ExpandAsync(projects[0]);
             var hosts = await ExpandAsync(groups[0]);
@@ -65,17 +65,32 @@ internal static class TrayPreviewChecks
             var services = await ExpandAsync(packages[0]);
             if (services.Length != 11 || services.Any(item => item.Command == null))
                 throw new InvalidOperationException("Tray service commands");
-            entries[2].IsSubmenuOpen = false;
+            menu.Build();
+            if (!root.IsOpen || !entries.SequenceEqual(root.Items.OfType<Ui.MenuItem>()) ||
+                !packages[0].IsSubmenuOpen || !services[0].IsVisible)
+                throw new InvalidOperationException("Repeated tray request replaced an open submenu");
+            await CollapseAsync(entries[2]);
             var deployments = await ExpandAsync(entries[4]);
             menu.Update();
             if (deployments.Length != model.GetTrayStatus().Deploying || deployments.Any(item => !item.IsEnabled))
                 throw new InvalidOperationException("Tray deployments");
-            entries[4].IsSubmenuOpen = false;
+            await CheckTaskChangeAsync(menu, model, entries[4]);
+            await CollapseAsync(entries[4]);
+            var refreshed = await ExpandAsync(entries[4]);
+            if (refreshed.Length != deployments.Length || ReferenceEquals(deployments[0], refreshed[0]) || !refreshed[0].IsEnabled)
+                throw new InvalidOperationException("Reopened task menu did not refresh its snapshot");
+            await CollapseAsync(entries[4]);
             var catalog = await ExpandAsync(entries[3]);
             if (catalog.Length != model.PackageRows.Count)
                 throw new InvalidOperationException("Tray packages");
-            root.IsOpen = false;
-            await Task.Delay(100);
+            try
+            {
+                if (!window.CaptureMouse())
+                    throw new InvalidOperationException("Could not transfer tray menu capture");
+            }
+            finally { window.ReleaseMouseCapture(); }
+            await MenuPreviewChecks.WaitAsync("Tray dismiss", () => !root.IsOpen && !root.IsVisible && root.Items.Count == 0,
+                () => $"open={root.IsOpen}, count={root.Items.Count}");
             var target = model.TrayServers.Last(t => original.Project != t.Project);
             model.Project = model.Projects.First(scope => scope.Key == original.Project);
             model.Query = original.Host;
@@ -97,21 +112,59 @@ internal static class TrayPreviewChecks
         }
     }
 
+    /// <summary>在任务详情已展开时模拟部署结束，验证刷新不移动当前行，也不保留过期操作。</summary>
+    /// <param name="menu">真实托盘菜单。</param>
+    /// <param name="model">离线演示工作台。</param>
+    /// <param name="branch">展开中的部署任务分支。</param>
+    /// <returns>验证旧任务失效且同名新任务未受影响的任务。</returns>
+    static async Task CheckTaskChangeAsync(TrayMenu menu, MainWindowModel model, Ui.MenuItem branch)
+    {
+        // 演示任务没有真实的取消源。构造同一台服务器的上一批任务，模拟刷新前尚可操作的快照。
+        await using var previous = new UiCancellation();
+        var snapshot = model.GetTrayTasks().Single(task => task.IsDeployment);
+        var item = menu.TaskItem(snapshot with { Operation = previous, CanCancel = true, Percent = 50, Size = "4 / 8 MiB" });
+        branch.Items.Add(item);
+        await MenuPreviewChecks.WaitAsync("Tray previous task", () => item.IsLoaded && item.IsVisible && item.ActualHeight > 0,
+            () => $"open={branch.IsSubmenuOpen}, visible={item.IsVisible}");
+        var actions = await ExpandAsync(item);
+        if (actions.Length != 2 || !actions[1].IsEnabled || actions[1].Command == null)
+            throw new InvalidOperationException("Expected an enabled stop action before task replacement");
+        bool hadFocus = menu.Root.IsKeyboardFocusWithin;
+        if (hadFocus && !actions[1].Focus())
+            throw new InvalidOperationException("Could not focus the stop action");
+        double height = item.ActualHeight;
+        string label = System.Windows.Automation.AutomationProperties.GetName(item);
+        menu.Update();
+        await MenuPreviewChecks.WaitAsync("Tray completed task", () => menu.Root.IsOpen && item.IsSubmenuOpen &&
+            item.ActualHeight == height && actions[0].IsVisible && actions[0].IsEnabled && !actions[1].IsEnabled &&
+            (!hadFocus || actions[0].IsKeyboardFocusWithin) && label != System.Windows.Automation.AutomationProperties.GetName(item),
+            () => $"root={menu.Root.IsOpen}, open={item.IsSubmenuOpen}, height={height}/{item.ActualHeight}, stop={actions[1].IsEnabled}");
+    }
+
+    /// <summary>切换到另一个分支前，等待原分支关闭并释放子弹层焦点。</summary>
+    /// <param name="item">需要收起的顶层菜单项。</param>
+    /// <returns>上一个菜单的内容已不可见的任务。</returns>
+    static async Task CollapseAsync(Ui.MenuItem item)
+    {
+        item.IsSubmenuOpen = false;
+        await MenuPreviewChecks.WaitAsync("Tray collapse " + System.Windows.Automation.AutomationProperties.GetName(item),
+            () => !item.IsSubmenuOpen && item.Items.OfType<Ui.MenuItem>().All(child => !child.IsVisible),
+            () => $"open={item.IsSubmenuOpen}, visible={item.Items.OfType<Ui.MenuItem>().Count(child => child.IsVisible)}");
+    }
+
     /// <summary>逐层打开真实子菜单，校验子项未因异步布局或填充期间清空集合而折叠。</summary>
     /// <param name="item">父菜单项。</param>
     /// <returns>已经挂到可视树的子项。</returns>
     static async Task<Ui.MenuItem[]> ExpandAsync(Ui.MenuItem item)
     {
+        if (System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.ContextMenu or Ui.MenuItem)
+            item.Focus();
         item.IsSubmenuOpen = true;
-        var elapsed = System.Diagnostics.Stopwatch.StartNew();
-        while (elapsed.Elapsed < TimeSpan.FromSeconds(3))
-        {
-            await Task.Delay(50);
-            var children = item.Items.OfType<Ui.MenuItem>().ToArray();
-            if (item.IsSubmenuOpen && children.Length > 0 && children.All(child => child.IsLoaded && child.IsVisible && child.ActualHeight >= 30))
-                return children;
-        }
-        throw new InvalidOperationException($"Tray submenu {System.Windows.Automation.AutomationProperties.GetName(item)} " +
-            $"open={item.IsSubmenuOpen}, items={item.Items.Count}, visible={item.Items.OfType<Ui.MenuItem>().Count(child => child.IsVisible)}");
+        await MenuPreviewChecks.WaitAsync("Tray submenu " + System.Windows.Automation.AutomationProperties.GetName(item),
+            () => item.IsSubmenuOpen && item.Items.OfType<Ui.MenuItem>().Any() &&
+                item.Items.OfType<Ui.MenuItem>().All(child => child.IsLoaded && child.IsVisible && child.ActualHeight >= 30),
+            () => $"open={item.IsSubmenuOpen}, loaded={item.IsLoaded}, hover={item.IsMouseOver}, " +
+                $"items={item.Items.Count}, visible={item.Items.OfType<Ui.MenuItem>().Count(child => child.IsVisible)}");
+        return item.Items.OfType<Ui.MenuItem>().ToArray();
     }
 }

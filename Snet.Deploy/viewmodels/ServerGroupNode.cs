@@ -136,7 +136,8 @@ internal sealed class ServerGroupNode : BindNotify
     /// <summary>按节点能力构建菜单。未分组为虚拟节点，不提供移动、删除和新增子组。</summary>
     void OpenMenu()
     {
-        if (IsRenaming || !owner.IsActiveGroupNode(this))
+        // 同一次展开只构建一次，重复右键或菜单键不能替换正在接收输入的按钮。
+        if (MenuOpen || IsRenaming || !owner.IsActiveGroupNode(this))
             return;
         var actions = new List<MenuAction>(6);
         if (CanCreate)

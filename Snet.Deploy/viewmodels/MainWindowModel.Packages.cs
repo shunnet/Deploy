@@ -75,7 +75,7 @@ internal sealed partial class MainWindowModel
     /// <summary>先选中菜单所在行，打开更多操作时保持当前服务器和服务不变。</summary>
     public IRelayCommand<PackageChoice> PackageMenuCommand => packageMenuCommand ??= new RelayCommand<PackageChoice>(row =>
     {
-        if (row != null && SelectPackageRow(row))
+        if (row is { MenuOpen: false } && SelectPackageRow(row))
             row.MenuOpen = true;
     });
 

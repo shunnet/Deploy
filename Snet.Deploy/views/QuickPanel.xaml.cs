@@ -149,7 +149,7 @@ public partial class QuickPanel : UserControl
     /// <param name="e">点击事件。</param>
     private void OpenLibraryMenu(object sender, RoutedEventArgs e)
     {
-        CloseMenus();
+        ItemMenu.IsOpen = false;
         LibraryMenu.IsOpen = true;
     }
 
@@ -168,7 +168,7 @@ public partial class QuickPanel : UserControl
     private void ShowMenu(QuickItem? row)
     {
         if (row?.Command == null || DataContext is not QuickPanelViewModel panel) return;
-        CloseMenus();
+        LibraryMenu.IsOpen = false;
         Items.SelectedItem = row;
         panel.Selected = row.Command;
         ItemMenu.IsOpen = true;

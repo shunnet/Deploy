@@ -171,6 +171,7 @@ public partial class FilesPanel : UserControl
     {
         if (LocalList.SelectedItem is not TransferRowViewModel row)
             return;
+        EntryMenu.IsOpen = false;
         QueueMenu.DataContext = Browser;
         QueueActions.DataContext = row;
         QueueMenu.PlacementTarget = anchor ?? LocalList;
@@ -341,6 +342,7 @@ public partial class FilesPanel : UserControl
     {
         if (Browser == null)
             return;
+        QueueMenu.IsOpen = false;
         Browser.MenuEntry = entry;
         EntryMenu.DataContext = Browser;
         EntryMenu.PlacementTarget = anchor ?? RemoteList;

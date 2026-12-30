@@ -10,7 +10,7 @@ internal sealed partial class TrayMenu
 {
     readonly MainWindow window;
     readonly MainWindowModel model;
-    readonly List<Action<IReadOnlyList<TrayTaskInfo>>> taskUpdates = [];
+    readonly HashSet<Action<IReadOnlyList<TrayTaskInfo>>> taskUpdates = [];
 
     /// <summary>承载 WPF-UI 菜单项的 Snet 托盘上下文菜单。</summary>
     internal ContextMenu Root { get; }
@@ -24,8 +24,10 @@ internal sealed partial class TrayMenu
         this.model = model;
         Root = new ContextMenu { FontSize = 13, MinWidth = 268, MaxHeight = SystemParameters.WorkArea.Height - 16 };
         Root.SetResourceReference(FrameworkElement.StyleProperty, "UiContextMenu");
-        Root.Closed += (_, _) =>
+        Root.Closed += (_, e) =>
         {
+            if (!ReferenceEquals(e.OriginalSource, Root) || Root.IsOpen)
+                return;
             taskUpdates.Clear();
             Root.Items.Clear();
         };
@@ -41,6 +43,9 @@ internal sealed partial class TrayMenu
     /// <summary>在打开菜单时重建顶层，避免隐藏时持有过期服务器对象。</summary>
     internal void Build()
     {
+        // 重复收到托盘右键消息时，保留当前菜单、鼠标捕获和键盘焦点。
+        if (Root.IsOpen)
+            return;
         taskUpdates.Clear();
         Root.Items.Clear();
         var top = Item(Symbol.Desktop20, model.Version, window.RestoreFromTray);
@@ -72,10 +77,11 @@ internal sealed partial class TrayMenu
     /// <summary>更新展开中的进度，不重建悬停项或抢占键盘焦点。</summary>
     internal void Update()
     {
-        if (taskUpdates.Count == 0)
+        if (!Root.IsOpen || taskUpdates.Count == 0)
             return;
         var tasks = model.GetTrayTasks();
-        foreach (var update in taskUpdates)
+        // 任务失效时切换焦点可能使子项卸载，按本次可见行的快照刷新。
+        foreach (var update in taskUpdates.ToArray())
             update(tasks);
     }
 
@@ -122,10 +128,17 @@ internal sealed partial class TrayMenu
         var branch = Item(icon, label);
         branch.IsEnabled = enabled;
         branch.Items.Add(new Separator());
+        bool populated = false;
+        branch.SubmenuClosed += (_, e) =>
+        {
+            if (ReferenceEquals(e.OriginalSource, branch) && !branch.IsSubmenuOpen)
+                populated = false;
+        };
         branch.SubmenuOpened += (_, e) =>
         {
-            if (!ReferenceEquals(e.OriginalSource, branch))
+            if (!ReferenceEquals(e.OriginalSource, branch) || !branch.IsSubmenuOpen || populated)
                 return;
+            populated = true;
             // WPF 在子项瞬间变空时会主动关闭 Popup。先加入新项再移除旧项。
             int previous = branch.Items.Count;
             try { populate(branch.Items); }

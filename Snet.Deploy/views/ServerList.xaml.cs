@@ -90,10 +90,11 @@ public partial class ServerList : UserControl
     /// <param name="args">弹层可见性变化。</param>
     void OnGroupMenuVisible(object sender, DependencyPropertyChangedEventArgs args)
     {
-        if (args.NewValue is true && sender is FrameworkElement menu)
+        if (args.NewValue is true && sender is FrameworkElement { DataContext: ServerGroupNode node } menu)
             Dispatcher.InvokeAsync(() =>
             {
-                if (menu.IsVisible)
+                // 行可能在等待输入优先级期间被回收，已关闭的弹层不能抢走下一个菜单的焦点。
+                if (node.MenuOpen && ReferenceEquals(menu.DataContext, node) && menu.IsVisible && !menu.IsKeyboardFocusWithin)
                     menu.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             }, System.Windows.Threading.DispatcherPriority.Input);
     }

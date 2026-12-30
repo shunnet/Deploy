@@ -70,6 +70,8 @@ internal sealed class ServerRowViewModel : BindNotify
     /// <summary>按当前状态构建的可用服务操作。</summary>
     public System.Collections.ObjectModel.ObservableCollection<MenuAction> Actions { get; } = [];
 
+    /// <summary>本次打开时是否提供远程操作。连接恢复后下次展开才补入新命令，避免移动当前点击目标。</summary>
+    private bool menuIncludesRemoteActions;
 
     /// <summary>与浮层的关闭状态双向同步。</summary>
     public bool MenuOpen
@@ -131,16 +133,18 @@ internal sealed class ServerRowViewModel : BindNotify
             Online = Server.SshVerified;
             Parent.AdjustOnline(Online ? 1 : -1);
         }
-        if (MenuOpen && Server.State == "离线")
+        // 其他主机发布结束或保存配置会刷新整表，仅在本菜单中的远程操作失效时收起。
+        if (MenuOpen && menuIncludesRemoteActions && Server.State == "离线")
             MenuOpen = false;
         OnPropertyChanged(string.Empty);
     }
 
-    /// <summary>操作前关闭菜单，防止嵌套弹窗抢占焦点。</summary>
+    /// <summary>只在首次展开时生成命令，执行前收起菜单以免与后续对话框争夺焦点。</summary>
     void OpenMenu()
     {
-        if (!owner.SelectActionRow(this))
+        if (MenuOpen || !owner.SelectActionRow(this))
             return;
+        menuIncludesRemoteActions = Server.State != "离线";
         Actions.Clear();
         owner.AddOperations(Server, (glyph, title, action) => Actions.Add(new MenuAction(glyph, title, new AsyncRelayCommand(async () =>
         {

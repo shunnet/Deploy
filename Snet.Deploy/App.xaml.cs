@@ -16,6 +16,7 @@ namespace Snet.Deploy;
 public partial class App : Application
 {
     DesktopInstance? instance;
+    Mutex? smokeSession;
     bool servicesReady;
     int activationPending;
 
@@ -28,6 +29,12 @@ public partial class App : Application
     {
         base.OnStartup(e);
         bool smoke = e.Args.Contains("--smoke");
+        if (smoke && !await TryEnterSmokeAsync())
+        {
+            File.WriteAllText("smoke-error.txt", "Another WPF smoke check is still using this desktop.");
+            Shutdown(1);
+            return;
+        }
         var options = new StartupOptions(smoke || e.Args.Contains("--preview"), smoke, e.Args);
         if (!options.Preview)
         {
@@ -60,6 +67,34 @@ public partial class App : Application
         instance?.Listen(QueueActivation);
     }
 
+    /// <summary>同一 Windows 会话的中英文、不同位数自检共用输入桌面，串行显示以免相互夺取捕获。</summary>
+    /// <returns>是否在限时内由当前界面线程获得自检窗口使用权。</returns>
+    async Task<bool> TryEnterSmokeAsync()
+    {
+        var gate = new Mutex(false, @"Local\Snet.Deploy.WpfSmoke");
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (timer.Elapsed < TimeSpan.FromSeconds(90))
+        {
+            try
+            {
+                if (gate.WaitOne(0))
+                {
+                    smokeSession = gate;
+                    return true;
+                }
+            }
+            catch (AbandonedMutexException)
+            {
+                // 前一个自检异常终止，当前线程已经接管互斥量。
+                smokeSession = gate;
+                return true;
+            }
+            await Task.Delay(200);
+        }
+        gate.Dispose();
+        return false;
+    }
+
     /// <summary>将短时间重复启动合并成一次界面请求，优先让首次布局和隐藏策略执行完成。</summary>
     void QueueActivation()
     {
@@ -89,6 +124,8 @@ public partial class App : Application
         instance?.Dispose();
         if (servicesReady)
             InjectionWpf.ClearService();
+        smokeSession?.ReleaseMutex();
+        smokeSession?.Dispose();
         base.OnExit(e);
     }
 }

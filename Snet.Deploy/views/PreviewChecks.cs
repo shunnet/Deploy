@@ -521,18 +521,17 @@ internal static class PreviewChecks
     {
         var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(view.ExportButton);
         ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
-        await Task.Delay(250);
         var menu = view.ExportMenu;
+        var popup = await MenuPreviewChecks.FlyoutAsync(menu);
         if (!menu.IsOpen || menu.Content is not FrameworkElement { IsVisible: true } body)
             throw new InvalidOperationException("Export menu did not open");
         var actions = Descendants(body).OfType<Ui.Button>().ToArray();
         if (actions.Length != 2 || actions.Any(action => action.Command != model.ExportCommand || !action.IsVisible) ||
             !actions.Select(action => action.CommandParameter).SequenceEqual(["backup", "manifest"]))
             throw new InvalidOperationException("Missing encrypted backup or portable JSON action");
-        var popup = (System.Windows.Controls.Primitives.Popup)menu.Template.FindName("PART_Popup", menu);
         Capture((FrameworkElement)popup.Child, "export-menu.png");
         model.ExportMenuOpen = false;
-        await Task.Delay(180);
+        await MenuPreviewChecks.FlyoutAsync(menu, false);
         if (menu.IsOpen)
             throw new InvalidOperationException("Export menu stayed open");
     }
@@ -962,8 +961,8 @@ internal static class PreviewChecks
         more.Focus();
         var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(more);
         ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
-        await Task.Delay(250);
         var flyout = Descendants(row).OfType<Ui.Flyout>().Single();
+        var popup = await MenuPreviewChecks.FlyoutAsync(flyout);
         if (!flyout.IsOpen || flyout.Content is not FrameworkElement { IsVisible: true } menu ||
             list.SelectedItem != package || !ReferenceEquals(model.Current, server) || model.ActiveChoice != active ||
             model.PackageRows.Count(item => item.MenuOpen) != 1)
@@ -974,7 +973,10 @@ internal static class PreviewChecks
             actions.Any(button => button.IsVisible != (button.Command != model.VisitPackageCommand || package.Selected)))
             throw new InvalidOperationException("Incorrect package menu commands, assignments or parameters");
         CheckSelectionColors(menu);
-        var popup = (System.Windows.Controls.Primitives.Popup)flyout.Template.FindName("PART_Popup", flyout);
+        more.Command.Execute(more.CommandParameter);
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        if (!popup.IsOpen || !package.MenuOpen || !menu.IsVisible)
+            throw new InvalidOperationException("Repeated package menu request closed the popup");
         Capture((FrameworkElement)popup.Child, package.Selected ? "package-menu.png" : "package-menu-unassigned.png");
         return actions.Single(button => button.Command == command && button.IsVisible && button.IsEnabled);
     }
@@ -1414,7 +1416,7 @@ internal static class PreviewChecks
 
         view.LocalList.SelectedItem = item;
         view.ShowQueueMenu(view.LocalList);
-        await Task.Delay(120);
+        await MenuPreviewChecks.PopupAsync(view.QueueMenu);
         if (!view.ResumeItem.IsVisible || !view.ResumeItem.IsEnabled || view.SendNow.IsVisible || view.PauseItem.IsVisible)
             throw new InvalidOperationException("Paused queue menu must offer resume instead of a fresh upload");
         Capture((FrameworkElement)view.QueueMenu.Child, "queue-paused-menu.png");
@@ -1573,7 +1575,7 @@ internal static class PreviewChecks
         if (!small)
         {
             view.ShowMenu(view.RemoteList, files.Entries[0]);
-            await Task.Delay(130);
+            await MenuPreviewChecks.PopupAsync(view.EntryMenu);
             var popup = (FrameworkElement)view.EntryMenu.Child;
             if (!popup.IsVisible || !Descendants(popup).OfType<Ui.Button>().Any(button =>
                 Equals(button.CommandParameter, "rename") && button.IsEnabled && button.Command == files.MenuCommand))
@@ -1584,13 +1586,15 @@ internal static class PreviewChecks
             if (extract.IsVisible || install.IsVisible)
                 throw new InvalidOperationException("Extraction and installation must be hidden for folders");
             view.EntryMenu.IsOpen = false;
+            await MenuPreviewChecks.PopupAsync(view.EntryMenu, false);
             var archive = files.Entries.Single(entry => entry.IsArchive);
             view.ShowMenu(view.RemoteList, archive);
-            await Task.Delay(130);
+            await MenuPreviewChecks.PopupAsync(view.EntryMenu);
             if (!extract.IsVisible || !extract.IsEnabled || extract.Command != files.MenuCommand || install.IsVisible)
                 throw new InvalidOperationException("Missing extraction command");
             Capture(popup, "files-extract-menu.png");
             view.EntryMenu.IsOpen = false;
+            await MenuPreviewChecks.PopupAsync(view.EntryMenu, false);
             var capture = CaptureDialogAsync(window, "files-extract-dialog.png");
             var name = new FileDialogs().PromptName(files.CurrentPath, archive.Name, true);
             await capture;
@@ -1600,9 +1604,10 @@ internal static class PreviewChecks
                 throw new InvalidOperationException("Context menu changed upload path");
             view.LocalList.SelectedIndex = 1;
             view.ShowQueueMenu(view.LocalList);
-            await Task.Delay(120);
+            await MenuPreviewChecks.PopupAsync(view.QueueMenu);
             Capture((FrameworkElement)view.QueueMenu.Child, "queue-menu.png");
             view.QueueMenu.IsOpen = false;
+            await MenuPreviewChecks.PopupAsync(view.QueueMenu, false);
             var second = files.Queue[1];
             await files.QueueActionAsync(second, "top");
             if (files.Queue[0] != second)
@@ -1761,8 +1766,7 @@ internal static class PreviewChecks
         if (model.Files != files || model.Terminal != null)
             throw new InvalidOperationException("Stale installer item opened a shell");
         view.ShowMenu(view.RemoteList, entry);
-        // 等待弹窗加载、命令重新求值及绑定布局完成，避免用固定延迟猜测渲染速度。
-        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+        await MenuPreviewChecks.PopupAsync(view.EntryMenu);
         var popup = (FrameworkElement)view.EntryMenu.Child;
         popup.UpdateLayout();
         var install = Descendants(popup).OfType<Ui.Button>().Single(button => Equals(button.CommandParameter, "install"));
@@ -2259,7 +2263,22 @@ internal static class PreviewChecks
                 !Descendants(window).OfType<Ui.Button>().Any(button => button.IsVisible && button.Command == model.ConnectDetailsCommand))
                 throw new InvalidOperationException("Connection loss left stale UI on tab " + tab);
             if (tab == "6")
+            {
                 Capture(window, "connection-lost.png");
+                var flyout = Descendants(window).OfType<Ui.Flyout>().Single(item => item.DataContext == row);
+                await MenuPreviewChecks.FlyoutAsync(flyout, false);
+                row.MenuCommand.Execute(null);
+                await MenuPreviewChecks.FlyoutAsync(flyout);
+                var actions = row.Actions.ToArray();
+                foreach (var visibleRow in model.Rows)
+                    visibleRow.Update();
+                row.MenuCommand.Execute(null);
+                await MenuPreviewChecks.FlyoutAsync(flyout);
+                if (!row.MenuOpen || !actions.SequenceEqual(row.Actions, ReferenceEqualityComparer.Instance))
+                    throw new InvalidOperationException("Refreshing other servers replaced offline menu actions");
+                row.MenuOpen = false;
+                await MenuPreviewChecks.FlyoutAsync(flyout, false);
+            }
         }
     }
 
@@ -2494,13 +2513,12 @@ internal static class PreviewChecks
             model.TabCommand.Execute("1");
             servers.SelectedIndex = 1;
             await CheckRowActionAsync(servers, model, model.Rows[0], model.Rows[0].MenuCommand);
-            await Task.Delay(250);
-            var popup = Descendants(servers).OfType<Ui.Flyout>().Single(item => item.IsOpen);
+            var popup = Descendants(servers).OfType<Ui.Flyout>().Single(item => item.DataContext == model.Rows[0]);
+            var host = await MenuPreviewChecks.FlyoutAsync(popup);
             if (!popup.IsOpen || popup.Content is not FrameworkElement { IsVisible: true } ||
                 !Descendants((FrameworkElement)popup.Content).OfType<TextBlockEx>().Any(label => label.Text.Contains(model.Current!.Unit)))
                 throw new InvalidOperationException("Menu");
             CheckSelectionColors((FrameworkElement)popup.Content);
-            var host = (System.Windows.Controls.Primitives.Popup)popup.Template.FindName("PART_Popup", popup);
             var shell = (FrameworkElement)host.Child;
             var menu = (FrameworkElement)popup.Content;
             var inset = menu.TranslatePoint(new Point(), shell);

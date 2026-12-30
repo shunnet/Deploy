@@ -350,10 +350,14 @@ internal static class EditorChecks
         Require(project.Text == "Test" && path.Text == "Line/Camera" && path.Items.Cast<string>().SequenceEqual(["Line", "Line/Camera", "Spare"]),
             "Restore project and nested group");
         project.IsDropDownOpen = true;
-        await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+        await MenuPreviewChecks.WaitAsync("Project dropdown", () => project.IsDropDownOpen &&
+            project.ItemContainerGenerator.ContainerFromIndex(0) is FrameworkElement { IsVisible: true, ActualHeight: > 0 },
+            () => $"open={project.IsDropDownOpen}, items={project.Items.Count}");
         project.SelectedItem = "Plant";
         project.IsDropDownOpen = false;
-        await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+        await MenuPreviewChecks.WaitAsync("Project dropdown close", () => !project.IsDropDownOpen &&
+            project.ItemContainerGenerator.ContainerFromIndex(0) is not FrameworkElement { IsVisible: true },
+            () => $"open={project.IsDropDownOpen}");
         Require(settings.Project == "Plant" && path.Text == "" && path.Items.Cast<string>().SequenceEqual(["Zone", "Zone/Station"]),
             "Project selection did not update available groups");
         path.SelectedItem = "Zone";

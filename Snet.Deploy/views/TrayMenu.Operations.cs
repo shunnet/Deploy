@@ -100,7 +100,7 @@ internal sealed partial class TrayMenu
         list.Add(start);
         if (server.LastDeployment == DeploymentOutcome.Running &&
             model.GetTrayTasks().FirstOrDefault(t => ReferenceEquals(t.Server, server) && t.IsDeployment) is { CanCancel: true } task)
-            list.Add(Action(Symbol.Stop20, Translate("停止部署", "Stop deployment"), () => model.ControlTrayTaskAsync(task, "cancel")));
+            list.Add(Action(Symbol.Stop20, Translate("停止部署", "Stop deployment"), () => ControlTaskAsync(task, "cancel")));
         list.Add(Branch(Symbol.Settings20, Translate("服务管理与日志", "Services and logs"), services =>
             Page(services, packages, package => Branch(Symbol.Box20, package.Name, commands =>
                 model.AddTrayServices(server, package, (key, label, execute) => commands.Add(Action(ServiceIcon(key), label, execute))))),
@@ -169,46 +169,81 @@ internal sealed partial class TrayMenu
                 () => { Locate(current, 6); return Task.CompletedTask; }));
     }
 
+    /// <summary>按原始服务器、操作和队列行定位任务，操作权限变化时旧菜单立即失效。</summary>
+    /// <param name="task">展开菜单时捕获的任务。</param>
+    /// <param name="tasks">最新的任务快照。</param>
+    /// <returns>可继续使用原操作的任务，失效时为空。</returns>
+    static TrayTaskInfo? CurrentTask(TrayTaskInfo task, IReadOnlyList<TrayTaskInfo> tasks) =>
+        tasks.FirstOrDefault(next => ReferenceEquals(next.Server, task.Server) && next.Operation == task.Operation &&
+            next.Row == task.Row && next.IsDeployment == task.IsDeployment && next.CanResume == task.CanResume &&
+            next.CanPause == task.CanPause && next.CanCancel == task.CanCancel);
+
+    /// <summary>点击时再次校验，避免在两次定时刷新之间弹出旧任务的确认框。</summary>
+    /// <param name="task">菜单绑定的操作。</param>
+    /// <param name="action">暂停、继续或停止。</param>
+    /// <returns>仍有效的任务控制请求。</returns>
+    Task ControlTaskAsync(TrayTaskInfo task, string action) =>
+        CurrentTask(task, model.GetTrayTasks()) is { } current ? model.ControlTrayTaskAsync(current, action) : Task.CompletedTask;
+
     /// <summary>构造单个任务的动态进度条和受原任务身份保护的操作。</summary>
     /// <param name="task">创建菜单时的任务。</param>
     /// <returns>任务子菜单。</returns>
-    Ui.MenuItem TaskItem(TrayTaskInfo task)
+    internal Ui.MenuItem TaskItem(TrayTaskInfo task)
     {
+        bool expired = false;
         var item = Branch(task.IsDeployment ? Symbol.CloudArrowUp20 : Symbol.ArrowSwap20, Progress(task), actions =>
         {
             actions.Add(Action(Symbol.Window20, task.IsDeployment ? Translate("查看部署", "View deployment") : Translate("查看传输队列", "View transfer queue"),
                 () => { Locate(task.Server, task.IsDeployment ? 0 : 6); return Task.CompletedTask; }));
+            if (expired)
+                return;
             if (task.CanPause)
-                actions.Add(Action(Symbol.Pause20, Translate("暂停传输", "Pause transfer"), () => model.ControlTrayTaskAsync(task, "pause"), false));
+                actions.Add(Action(Symbol.Pause20, Translate("暂停传输", "Pause transfer"), () => ControlTaskAsync(task, "pause"), false));
             if (task.CanResume)
-                actions.Add(Action(Symbol.Play20, Translate("继续传输", "Resume transfer"), () => model.ControlTrayTaskAsync(task, "resume")));
+                actions.Add(Action(Symbol.Play20, Translate("继续传输", "Resume transfer"), () => ControlTaskAsync(task, "resume")));
             if (task.CanCancel)
-                actions.Add(Action(Symbol.Stop20, Translate("停止任务", "Stop task"), () => model.ControlTrayTaskAsync(task, "cancel")));
+                actions.Add(Action(Symbol.Stop20, Translate("停止任务", "Stop task"), () => ControlTaskAsync(task, "cancel")));
         });
         var title = new TextBlockEx { TextTrimming = TextTrimming.CharacterEllipsis };
-        var detail = new TextBlockEx { FontSize = 12, Opacity = .8, TextWrapping = TextWrapping.Wrap };
+        var detail = new TextBlockEx { FontSize = 12, Opacity = .8, VerticalAlignment = VerticalAlignment.Bottom, TextTrimming = TextTrimming.CharacterEllipsis };
         var fill = new Border { Background = Brushes.DodgerBlue, HorizontalAlignment = HorizontalAlignment.Left };
-        var track = new Border { Height = 3, Margin = new Thickness(0, 5, 0, 3), Child = fill };
+        var track = new Border { Height = 3, VerticalAlignment = VerticalAlignment.Center, Child = fill };
         track.SetResourceReference(Border.BackgroundProperty, "DividerStrokeColorDefaultBrush");
         fill.SetResourceReference(Border.BackgroundProperty, "SystemFillColorSuccessBrush");
-        var header = new StackPanel { Width = 300, Margin = new Thickness(0, 4, 0, 4) };
+        // 进度条及速率按阶段出现，保持行高稳定以免鼠标落到相邻任务。
+        var header = new Grid { Width = 300, Height = 44, Margin = new Thickness(0, 4, 0, 4) };
         header.Children.Add(title);
         header.Children.Add(track);
         header.Children.Add(detail);
         item.Header = header;
         void Render(TrayTaskInfo? current)
         {
-            item.IsEnabled = current != null;
+            if (current == null && item.Items[0] is Ui.MenuItem view)
+            {
+                // 保留安全的查看入口，禁用操作前将其焦点留在同一子菜单。
+                foreach (var action in item.Items.OfType<Ui.MenuItem>().Skip(1))
+                {
+                    if (action.IsKeyboardFocusWithin)
+                        view.Focus();
+                    action.IsEnabled = false;
+                }
+            }
+            expired = current == null;
             title.Text = current == null ? Translate("状态已变更，请重新展开", "Status changed. Reopen this menu.") : Progress(current);
+            System.Windows.Automation.AutomationProperties.SetName(item, title.Text);
+            item.ToolTip = title.Text.Length > 38 ? title.Text : null;
             track.Visibility = current?.Percent == null ? Visibility.Collapsed : Visibility.Visible;
             fill.Width = Math.Clamp(current?.Percent ?? 0, 0, 100) * 3;
             detail.Text = (current?.Size + "   " + current?.Speed).Trim();
             detail.Visibility = detail.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+            title.VerticalAlignment = detail.Text == "" && current?.Percent == null ? VerticalAlignment.Center : VerticalAlignment.Top;
         }
         Render(task);
-        void UpdateTask(IReadOnlyList<TrayTaskInfo> current) => Render(current.FirstOrDefault(next =>
-            ReferenceEquals(next.Server, task.Server) && next.Operation == task.Operation && next.Row == task.Row &&
-            next.IsDeployment == task.IsDeployment && next.CanResume == task.CanResume));
+        void UpdateTask(IReadOnlyList<TrayTaskInfo> current)
+        {
+            if (!expired && item.IsVisible)
+                Render(CurrentTask(task, current));
+        }
         item.Loaded += (_, _) => taskUpdates.Add(UpdateTask);
         item.Unloaded += (_, _) => taskUpdates.Remove(UpdateTask);
         return item;

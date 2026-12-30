@@ -1,5 +1,4 @@
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -134,13 +133,17 @@ internal static class ServerGroupChecks
                 { RoutedEvent = Mouse.PreviewMouseUpEvent });
         else
             more.Command.Execute(more.CommandParameter);
-        await Task.Delay(260);
         var flyout = PreviewChecks.Descendants(row).OfType<Ui.Flyout>().Single();
+        var popup = await MenuPreviewChecks.FlyoutAsync(flyout);
         if (!node.MenuOpen || !flyout.IsOpen || !more.IsVisible || flyout.Content is not FrameworkElement { IsVisible: true } menu)
             throw new InvalidOperationException($"Tree flyout not visible: {kind}, model={node.MenuOpen}, popup={flyout.IsOpen}, more={more.IsVisible}, actions={node.Actions.Count}");
         var actions = PreviewChecks.Descendants(menu).OfType<Ui.Button>().Where(item => item.IsVisible).ToArray();
         var labels = actions.Select(action => (MenuAction)action.DataContext).ToArray();
-        var popup = (Popup)flyout.Template.FindName("PART_Popup", flyout);
+        more.Command.Execute(more.CommandParameter);
+        await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+        if (!node.MenuOpen || !popup.IsOpen || !actions.All(action => action.IsVisible) ||
+            !labels.SequenceEqual(node.Actions, ReferenceEqualityComparer.Instance))
+            throw new InvalidOperationException($"Repeated menu request replaced the open group actions: {kind}");
         PreviewChecks.Capture((FrameworkElement)popup.Child, $"tree-{kind}-menu.png");
         if (actions.Length != (kind == "ungrouped" ? 3 : 6) ||
             labels.Any(item => item.Glyph == "ContentCopy") != (kind == "project") ||
@@ -151,7 +154,7 @@ internal static class ServerGroupChecks
                 string.Join(", ", labels.Select(item => item.Glyph)));
         var rename = labels.Single(item => item.Title == node.RenameTitle);
         await rename.Command.ExecuteAsync(null);
-        await Task.Delay(200);
+        await MenuPreviewChecks.FlyoutAsync(flyout, false);
         var input = PreviewChecks.Descendants(row).OfType<TextBox>().Single(item => item.Name == "RenameInput");
         if (node.MenuOpen || !node.IsRenaming || !input.IsVisible || input.SelectedText != node.Title ||
             window.IsActive && !input.IsKeyboardFocusWithin || pane.GroupPathInput.IsVisible)
@@ -168,11 +171,23 @@ internal static class ServerGroupChecks
         if (kind == "project")
         {
             Press(title, Key.Apps);
-            await Task.Delay(220);
-            if (!node.MenuOpen || !menu.IsVisible)
-                throw new InvalidOperationException("Keyboard menu did not open");
+            await MenuPreviewChecks.FlyoutAsync(flyout);
+            // 模拟另一控件接管输入。应同步收起、释放原行，随后允许用户正常再开。
+            try
+            {
+                if (!window.CaptureMouse())
+                    throw new InvalidOperationException("Could not transfer tree menu capture");
+            }
+            finally { window.ReleaseMouseCapture(); }
+            await MenuPreviewChecks.FlyoutAsync(flyout, false);
+            if (node.MenuOpen)
+                throw new InvalidOperationException("Tree menu retained a stale open state after losing capture");
+            Press(title, Key.Apps);
+            await MenuPreviewChecks.FlyoutAsync(flyout);
+            if (!node.MenuOpen || !menu.IsVisible || window.IsActive && !menu.IsKeyboardFocusWithin)
+                throw new InvalidOperationException("Keyboard menu did not open with focus");
             Press(menu, Key.Escape);
-            await Task.Delay(220);
+            await MenuPreviewChecks.FlyoutAsync(flyout, false);
             if (node.MenuOpen || menu.IsVisible)
                 throw new InvalidOperationException("Keyboard menu did not close");
         }

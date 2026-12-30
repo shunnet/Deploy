@@ -3,6 +3,32 @@ namespace Snet.Deploy;
 /// <summary>预览模式下的真实 WPF 命令库交互，不读写本地库。</summary>
 internal static class QuickPreviewChecks
 {
+    /// <summary>通过工具栏及行尾按钮切换两个菜单，核实不会误选、重复弹出或执行命令。</summary>
+    /// <param name="pane">已展开的快捷命令面板。</param>
+    /// <param name="model">内存命令库。</param>
+    /// <param name="row">首个真实命令行。</param>
+    /// <returns>两种菜单显示、互斥及关闭验证任务。</returns>
+    static async Task CheckMenusAsync(QuickPanel pane, QuickPanelViewModel model, QuickItem row)
+    {
+        var click = System.Windows.Controls.Primitives.ButtonBase.ClickEvent;
+        pane.LibraryButton.RaiseEvent(new RoutedEventArgs(click));
+        await MenuPreviewChecks.PopupAsync(pane.LibraryMenu);
+        var actions = PreviewChecks.Descendants(pane.LibraryMenu.Child).OfType<Ui.Button>();
+        if (!actions.Select(button => button.CommandParameter).SequenceEqual(["import", "export", "restore"]))
+            throw new InvalidOperationException("Unexpected quick command library actions");
+        var more = PreviewChecks.Descendants(pane.Items).OfType<Ui.Button>()
+            .Single(button => ReferenceEquals(button.DataContext, row) && button.IsVisible);
+        more.RaiseEvent(new RoutedEventArgs(click));
+        await MenuPreviewChecks.PopupAsync(pane.ItemMenu);
+        more.RaiseEvent(new RoutedEventArgs(click));
+        await MenuPreviewChecks.PopupAsync(pane.ItemMenu);
+        if (pane.LibraryMenu.IsOpen || !ReferenceEquals(model.Selected, row.Command) || !ReferenceEquals(pane.Items.SelectedItem, row) ||
+            !PreviewChecks.Descendants(pane.ItemMenu.Child).OfType<Ui.Button>().Any(button => Equals(button.CommandParameter, "edit") && button.IsVisible))
+            throw new InvalidOperationException("Quick command menu lost its target or actions");
+        pane.ItemMenu.IsOpen = false;
+        await MenuPreviewChecks.PopupAsync(pane.ItemMenu, false);
+    }
+
     /// <summary>检查侧栏、分组、筛选、模板与编辑器，并恢复原始终端布局。</summary>
     /// <param name="window">离线工作台。</param>
     /// <param name="panel">实际命令台面板。</param>
@@ -30,7 +56,7 @@ internal static class QuickPreviewChecks
         CheckSpacing(panel);
         PreviewChecks.Capture(window, small ? "quick-commands-small.png" : "quick-commands.png");
         var first = quick.Rows.First(row => row.Command != null);
-        quick.Selected = first.Command;
+        await CheckMenusAsync(panel.QuickPane, quick, first);
         await quick.ActionCommand.ExecuteAsync("favorite");
         await quick.ActionCommand.ExecuteAsync("favorites");
         if (quick.Rows.Count(row => row.Command?.Favorite == true) != 1)

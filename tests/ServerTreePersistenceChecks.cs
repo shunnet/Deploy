@@ -104,6 +104,50 @@ internal static class ServerTreePersistenceChecks
                 throw new InvalidOperationException("Tree preferences failed to save.");
     }
 
+    /// <summary>模拟其他任务结束时刷新整表，检查在线和离线菜单只在远程操作失效时关闭。</summary>
+    /// <param name="model">仅含本地测试数据的工作台，检查过程中不执行任何服务命令。</param>
+    static void CheckServerMenu(MainWindowModel model)
+    {
+        var row = model.SelectedRow ?? throw new InvalidOperationException("Missing selected server");
+        string original = row.Server.State;
+        try
+        {
+            row.Server.State = "已连接";
+            row.MenuCommand.Execute(null);
+            foreach (var item in model.Rows)
+                item.Update();
+            Require(row.MenuOpen && row.Actions.Any(action => action.Glyph == "play"),
+                "Refreshing all rows keeps an online server menu open");
+
+            row.Server.State = "离线";
+            row.Update();
+            Require(!row.MenuOpen, "Disconnect closes a menu with stale remote actions");
+            row.MenuCommand.Execute(null);
+            var local = row.Actions.ToArray();
+            foreach (var item in model.Rows)
+                item.Update();
+            row.Update();
+            Require(row.MenuOpen && local.Any(action => action.Glyph == "pencil") && local.All(action => action.Glyph != "play") &&
+                row.Actions.SequenceEqual(local, ReferenceEqualityComparer.Instance),
+                "Repeated refresh keeps the offline menu and its local actions intact");
+
+            row.Server.State = "已连接";
+            row.Update();
+            Require(row.MenuOpen && row.Actions.SequenceEqual(local, ReferenceEqualityComparer.Instance),
+                "Reconnect keeps local commands in place until the next open");
+            row.MenuOpen = false;
+            row.MenuCommand.Execute(null);
+            Require(row.MenuOpen && row.Actions.Any(action => action.Glyph == "play"),
+                "Reopening after reconnect restores remote actions");
+        }
+        finally
+        {
+            row.MenuOpen = false;
+            row.Server.State = original;
+            row.Update();
+        }
+    }
+
     /// <summary>创建不含凭据、未建立连接的隔离数据。先落盘后加载，保证不会探测旧版工作区。</summary>
     /// <returns>所有编辑、重载及写入冲突检查完成的任务。</returns>
     static async Task CheckAsync()
@@ -126,6 +170,7 @@ internal static class ServerTreePersistenceChecks
             await model.WorkspaceReady;
             model.ToggleGroupsCommand.Execute(null);
             model.Project = model.Projects.Single(scope => scope.Key == "Plant");
+            CheckServerMenu(model);
             model.Query = "Selected";
             Require(model.TreeMode && model.Rows.Count == 1 && model.Current?.Name == "Selected", "Search hides a second ungrouped device");
             model.ActivatePackageCommand.Execute(model.PackageRows.Single(choice => choice.Package.Id == worker.Id));

@@ -11,6 +11,7 @@ internal sealed partial class MainWindowModel
     Task<bool> savingServerView = Task.FromResult(true);
     bool pendingServerView;
     bool replacingServerRows;
+    bool replacingProjects;
     ServerGroupNode? editingGroup;
     bool creatingGroup;
     IRelayCommand? toggleGroupsCommand;
@@ -186,8 +187,9 @@ internal sealed partial class MainWindowModel
     /// <param name="node">待切换的节点。</param>
     internal void ToggleGroup(ServerGroupNode node)
     {
-        if (nodes.GetValueOrDefault(node.Location) != node)
+        if (!IsActiveGroupNode(node))
             return;
+        EndGroupEdit();
         node.Toggle();
         if (string.IsNullOrWhiteSpace(Query))
         {
@@ -200,11 +202,21 @@ internal sealed partial class MainWindowModel
         PublishServerEntries();
     }
 
-    /// <summary>是否正在编辑组路径。</summary>
-    public bool GroupEditing => editingGroup != null;
+    /// <summary>只有创建与移动使用页脚路径编辑器。</summary>
+    public bool GroupEditing => editingGroup is { IsRenaming: false };
+
+    /// <summary>是否正在标题处输入名称。</summary>
+    public bool EditingName => editingGroup is { IsRenaming: true };
+
+    /// <summary>就地编辑时提示完整范围或校验失败原因。</summary>
+    public string GroupFeedback
+    {
+        get => GetProperty(() => GroupFeedback) ?? "";
+        private set => SetProperty(() => GroupFeedback, value);
+    }
 
     /// <summary>新增或移动时显示完整项目路径提示。</summary>
-    public string GroupPrompt => creatingGroup ? Translate("新建分组", "New group") : Translate("重命名或移动", "Rename or move");
+    public string GroupPrompt => creatingGroup ? Translate("新建分组", "New group") : Translate("移动分组", "Move group");
 
     /// <summary>项目内新的目标路径。</summary>
     public string GroupInput
@@ -214,22 +226,78 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>取消组路径编辑，保留原分组和选择。</summary>
-    public IRelayCommand CancelGroupCommand => cancelGroupCommand ??= new RelayCommand(EndGroupEdit);
+    public IRelayCommand CancelGroupCommand => cancelGroupCommand ??= new RelayCommand(() =>
+    {
+        if (!saving)
+            EndGroupEdit();
+    });
 
-    /// <summary>校验输入并提交新增或整组移动。</summary>
+    /// <summary>校验输入并提交新建、改名或移动，出错时保留当前输入。</summary>
     public IAsyncRelayCommand ApplyGroupCommand => applyGroupCommand ??= new AsyncRelayCommand(() => RunGuardedAsync(async () =>
     {
-        if (editingGroup is { } node)
-            await ChangeGroupAsync(node, ServerGroups.Normalize(GroupInput), creatingGroup);
+        if (editingGroup is not { } node || !IsActiveGroupNode(node) || !Writable())
+            return;
+        try
+        {
+            var destination = node.IsRenaming ? RenameDestination(node) : ServerGroups.Normalize(GroupInput);
+            if (!creatingGroup && destination == (node.Parent == null ? node.Location.Project : node.Location.Path))
+            {
+                EndGroupEdit();
+                return;
+            }
+            var change = ServerTreeChange.Plan(items, groupDirectory, collapsedGroups, node.Location, destination, creatingGroup);
+            await PersistGroupsAsync(change, creatingGroup);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            if (editingGroup == node)
+                GroupFeedback = error.Message;
+            throw;
+        }
     }));
+
+    /// <summary>仅修改最后一层名称，避免重命名误移动整棵子树。</summary>
+    /// <param name="node">正在编辑的节点。</param>
+    /// <returns>新项目名或原父路径下的分组路径。</returns>
+    static string RenameDestination(ServerGroupNode node)
+    {
+        string name = node.RenameInput.Trim();
+        if (name.Length == 0 || name.Contains('/') || name.Contains('\\') || node.RenameInput.Any(char.IsControl))
+            throw new InvalidDataException(Translate("请输入名称，不能包含路径分隔符或控制字符。", "Enter a name without path separators or control characters."));
+        return node.Parent is { CanEdit: true } parent ? parent.Location.Path + "/" + name : name;
+    }
+
+    /// <summary>原位改名，影响数量包含搜索时隐藏的设备。</summary>
+    /// <param name="node">项目、普通分组或虚拟未分组。</param>
+    internal void BeginGroupRename(ServerGroupNode node)
+    {
+        if (!IsActiveGroupNode(node) || node.IsRenaming)
+            return;
+        EndGroupEdit();
+        editingGroup = node;
+        creatingGroup = false;
+        int count = items.Count(server => InMaintenanceGroup(server, node.Location));
+        GroupFeedback = Translate($"涉及 {count} 台服务器（含隐藏项） · Enter 保存，Esc 取消",
+            $"{count} servers incl. hidden · Enter to save, Esc to cancel");
+        node.RenameInput = node.Title;
+        node.IsRenaming = true;
+        OnPropertyChanged(nameof(EditingName));
+    }
+
+    /// <summary>复制有效项目名，不改变当前服务器或项目范围。</summary>
+    /// <param name="node">发起操作的项目。</param>
+    /// <returns>剪贴板写入完成的任务。</returns>
+    internal Task CopyProjectAsync(ServerGroupNode node) => RunGuardedAsync(() =>
+        IsActiveGroupNode(node) && node.Parent == null ? dialogs.CopyAsync(node.Location.Project) : Task.CompletedTask);
 
     /// <summary>在原页脚位置进入路径编辑状态，不增加新的窗口或工具栏。</summary>
     /// <param name="node">已有组或新组的父节点。</param>
     /// <param name="create">新增时预填父路径，否则显示当前完整路径。</param>
     internal void BeginGroupEdit(ServerGroupNode node, bool create)
     {
-        if (saving || nodes.GetValueOrDefault(node.Location) != node || !(create ? node.CanCreate : node.CanEdit))
+        if (!IsActiveGroupNode(node) || !(create ? node.CanCreate : node.CanEdit))
             return;
+        EndGroupEdit();
         editingGroup = node;
         creatingGroup = create;
         GroupInput = node.Location.Path + (create && node.CanEdit ? "/" : "");
@@ -242,65 +310,39 @@ internal sealed partial class MainWindowModel
     {
         if (editingGroup == null)
             return;
+        var previous = editingGroup;
         editingGroup = null;
+        previous.IsRenaming = false;
+        GroupFeedback = "";
+        OnPropertyChanged(nameof(EditingName));
         OnPropertyChanged(nameof(GroupEditing));
     }
 
-    /// <summary>确认后移除本组及下级分类，全部设备归到上级，设备与关联包不删除。</summary>
-    /// <param name="node">待移除的组。</param>
+    /// <summary>确认设备数量和最终归属后移除分类，保留全部服务器及其部署包。</summary>
+    /// <param name="node">待移除的项目或分组。</param>
     /// <returns>取消或保存完成任务。</returns>
     internal Task RemoveGroupAsync(ServerGroupNode node) => RunGuardedAsync(async () =>
     {
-        if (!node.CanEdit || !Writable() || nodes.GetValueOrDefault(node.Location) != node)
+        if (!IsActiveGroupNode(node) || node.Location.Path == "/" || !Writable())
             return;
-        int count = items.Count(server => server.Project == node.Location.Project && ServerGroups.Contains(server.GroupPath, node.Location.Path));
-        if (await dialogs.ConfirmAsync(Translate("删除分组", "Delete group"), node.Location.Project + " / " + node.Location.Path +
-            Translate($"\n删除分组及子组，保留全部 {count} 台服务器并移到上级。", $"\nDelete this group and its children. Keep all {count} servers in the parent.")))
-            await ChangeGroupAsync(node, null, false);
+        var change = ServerTreeChange.Plan(items, groupDirectory, collapsedGroups, node.Location, null, false);
+        int count = change.Changes.Count;
+        string message;
+        if (node.Parent == null)
+        {
+            string next = change.Changes.Values.First().Project;
+            message = Translate($"删除项目「{node.Title}」？全部 {count} 台服务器及子分组将移到「{next}」，保留部署包关联。",
+                $"Delete project “{node.Title}”? All {count} servers and their groups will move to “{next}” with package assignments intact.");
+        }
+        else
+        {
+            message = node.Location.Project + " / " + node.Location.Path +
+                Translate($"\n删除分组及子组，保留全部 {count} 台服务器并移到上级。", $"\nDelete this group and its children. Keep all {count} servers in the parent.");
+        }
+        string title = node.Parent == null ? Translate("删除项目", "Delete project") : Translate("删除分组", "Delete group");
+        if (await dialogs.ConfirmAsync(title, message) && IsActiveGroupNode(node))
+            await PersistGroupsAsync(change);
     });
-
-    /// <summary>跨级移动时同时处理折叠、过滤隐藏的服务器和空组，拒绝循环或覆盖同名组。</summary>
-    /// <param name="node">源组或新组父节点。</param>
-    /// <param name="destination">完整目标路径，空引用表示删除。</param>
-    /// <param name="create">是否仅创建新组。</param>
-    /// <returns>完成持久化与展示刷新后的任务。</returns>
-    async Task ChangeGroupAsync(ServerGroupNode node, string? destination, bool create)
-    {
-        if (nodes.GetValueOrDefault(node.Location) != node || !(create ? node.CanCreate : node.CanEdit) || !Writable())
-            return;
-        var source = node.Location;
-        if (destination != null)
-        {
-            if (!create && destination == source.Path)
-            {
-                EndGroupEdit();
-                return;
-            }
-            if (destination == "" || !create && ServerGroups.Contains(destination, source.Path))
-                throw new InvalidDataException(Translate("请输入有效的分组路径，不能移到自身下级。", "Enter a valid group path outside the source subtree."));
-            if (groupDirectory.Any(group => group.Project == source.Project && ServerGroups.Contains(group.Path, destination)) ||
-                items.Any(item => item.Project == source.Project && ServerGroups.Contains(item.GroupPath, destination)))
-                throw new InvalidDataException(Translate("同一项目内已存在此分组。", "This group already exists in the project."));
-        }
-        var directory = groupDirectory.ToHashSet();
-        var changes = new Dictionary<Target, string>(ReferenceEqualityComparer.Instance);
-        if (!create)
-        {
-            foreach (var previous in groupDirectory.Where(key => key.Project == source.Project && ServerGroups.Contains(key.Path, source.Path)))
-            {
-                directory.Remove(previous);
-                if (destination != null)
-                    directory.Add(previous with { Path = ServerGroups.Rebase(previous.Path, source.Path, destination) });
-            }
-            foreach (var server in items.Where(item => item.Project == source.Project && ServerGroups.Contains(item.GroupPath, source.Path)))
-                changes.Add(server, ServerGroups.Rebase(server.GroupPath, source.Path, destination));
-            if (node.Parent is { CanEdit: true } parent)
-                directory.Add(parent.Location);
-        }
-        if (destination != null)
-            directory.Add(source with { Path = destination });
-        await PersistGroupsAsync(changes, directory, source.Project, destination);
-    }
 
     /// <summary>只允许移动同一工作台与同一项目的服务器，不暗中变更批量部署范围。</summary>
     /// <param name="row">拖动的设备行。</param>
@@ -322,32 +364,62 @@ internal sealed partial class MainWindowModel
         var directory = groupDirectory.ToHashSet();
         if (row.Parent is { CanEdit: true } parent)
             directory.Add(parent.Location);
-        var changes = new Dictionary<Target, string>(ReferenceEqualityComparer.Instance)
+        var changes = new Dictionary<Target, ServerGroupPath>(ReferenceEqualityComparer.Instance)
         {
-            [row.Server] = node.CanEdit ? node.Location.Path : ""
+            [row.Server] = node.Location with { Path = node.CanEdit ? node.Location.Path : "" }
         };
-        await PersistGroupsAsync(changes, directory, row.Server.Project, node.Location.Path);
+        string path = node.CanEdit ? node.Location.Path : "/";
+        var collapsed = collapsedGroups.Where(key => key.Project != row.Server.Project ||
+            key.Path != "" && !ServerGroups.Contains(path, key.Path));
+        await PersistGroupsAsync(new(changes, ServerGroups.ValidateDirectory(directory), [.. collapsed]));
     });
 
-    /// <summary>先写入独立快照，成功后只替换分组值，保留活动连接、浏览器与部署包状态。</summary>
-    /// <param name="changes">以服务器对象身份定位的路径变更。</param>
-    /// <param name="directory">更新后的显式目录。</param>
-    /// <param name="scope">本次操作所属的项目。</param>
-    /// <param name="destination">操作完成后要展开的目标路径。</param>
+    /// <summary>保存完整快照，成功后仅更新原实例的归属，保留 SSH 会话、当前服务和服务器选择。</summary>
+    /// <param name="change">设备、空组和折叠状态的变更计划。</param>
+    /// <param name="revealEmptyGroup">新建空组后清除旧查询，让新组立即显示。</param>
     /// <returns>保存并刷新后的任务。</returns>
-    async Task PersistGroupsAsync(Dictionary<Target, string> changes, HashSet<ServerGroupPath> directory, string scope, string? destination)
+    async Task PersistGroupsAsync(ServerTreeChange change, bool revealEmptyGroup = false)
     {
-        if (closing || batch != null || changes.Keys.Any(IsBusy))
+        if (closing || batch != null || change.Changes.Keys.Any(IsBusy))
             throw new InvalidOperationException(Translate("服务器忙，请等待任务完成。", "Servers are busy. Wait for these tasks to finish."));
-        var nextDirectory = ServerGroups.ValidateDirectory(directory);
-        var snapshot = items.Select(server => changes.TryGetValue(server, out var path) ? server with { GroupPath = path } : server).ToList();
-        await SaveAsync(snapshot, packages, directory: nextDirectory);
-        foreach (var (server, path) in changes)
-            server.GroupPath = path;
-        groupDirectory = nextDirectory;
-        if (destination != null)
-            collapsedGroups.RemoveWhere(key => key.Project == scope && (key.Path == "" || ServerGroups.Contains(destination, key.Path)));
-        RefreshRows();
+        string previousQuery = Query;
+        var snapshot = items.Select(server => change.Changes.TryGetValue(server, out var path) ?
+            server with { Project = path.Project, GroupPath = path.Path } : server).ToList();
+        await SaveAsync(snapshot, packages, directory: change.Directory);
+        bool renamedProject = false;
+        foreach (var (server, path) in change.Changes)
+        {
+            if (server.Project != path.Project)
+            {
+                renamedProject = true;
+                if (project == server.Project)
+                    project = path.Project;
+                server.Project = path.Project;
+            }
+            server.GroupPath = path.Path;
+        }
+        groupDirectory = change.Directory;
+        collapsedGroups.Clear();
+        collapsedGroups.UnionWith(change.Collapsed);
+        if (renamedProject)
+        {
+            replacingProjects = true;
+            try
+            {
+                Projects = ProjectScope.Create(items);
+                OnPropertyChanged(nameof(Projects));
+                OnPropertyChanged(nameof(Project));
+            }
+            finally { replacingProjects = false; }
+        }
+        // 不覆盖保存期间用户新输入的查询。仅当原搜索会隐藏新组或当前设备时解除过滤。
+        if (Query.Length > 0 && Query == previousQuery && (revealEmptyGroup ||
+            Current != null && change.Changes.ContainsKey(Current) && !ServerGroups.Matches(Current, Query)))
+            Query = "";
+        else
+            RefreshRows();
         QueueServerView();
+        if (renamedProject)
+            QueuePreferences();
     }
 }

@@ -57,7 +57,18 @@ internal sealed class LogEditorTheme
     /// <param name="sender">主题事件来源。</param>
     /// <param name="e">当前皮肤通知。</param>
     /// <returns>在调度线程同步日志颜色的任务。</returns>
-    Task RefreshLogAsync(object? sender, EventSkinResult e) => editor.Dispatcher.InvokeAsync(ApplyLogTheme, System.Windows.Threading.DispatcherPriority.Loaded).Task;
+    Task RefreshLogAsync(object? sender, EventSkinResult e)
+    {
+        var dispatcher = editor.Dispatcher;
+        if (dispatcher.HasShutdownStarted)
+            return Task.CompletedTask;
+        if (!dispatcher.CheckAccess())
+            return dispatcher.InvokeAsync(ApplyLogTheme, System.Windows.Threading.DispatcherPriority.Loaded).Task;
+
+        // Snet 逐个等待换肤回调且不捕获同步上下文。界面线程上直接完成，避免后续编辑器在线程池更新控件。
+        ApplyLogTheme();
+        return Task.CompletedTask;
+    }
 
     /// <summary>从 Snet 当前主题读取语义色，仅初始化及切换主题时重新构建高亮词表。</summary>
     void ApplyLogTheme()

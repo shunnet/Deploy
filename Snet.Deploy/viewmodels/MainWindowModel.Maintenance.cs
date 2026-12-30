@@ -4,9 +4,10 @@ namespace Snet.Deploy;
 internal sealed partial class MainWindowModel
 {
     IAsyncRelayCommand? maintenanceCommand;
+    bool openingMaintenance;
 
     /// <summary>只传递项目范围，实际执行必须由用户勾选目标。</summary>
-    public IAsyncRelayCommand MaintenanceCommand => maintenanceCommand ??= new AsyncRelayCommand(() => RunGuardedAsync(OpenMaintenanceAsync));
+    public IAsyncRelayCommand MaintenanceCommand => maintenanceCommand ??= new AsyncRelayCommand(() => RunGuardedAsync(() => OpenMaintenanceAsync(null)));
 
     /// <summary>命令库损坏时只停用批量快捷命令，其他运维任务仍可用，原始文件保持不变。</summary>
     /// <returns>可用于建立执行清单的命令快照。</returns>
@@ -26,22 +27,41 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>读取命令库快照并复用工作台预约，禁止在预览模式读取真实配置。</summary>
+    /// <param name="node">从树打开时限定本次设备范围，空值表示工具栏的当前项目范围。</param>
     /// <returns>运维窗口关闭后完成。</returns>
-    async Task OpenMaintenanceAsync()
+    async Task OpenMaintenanceAsync(ServerGroupNode? node)
     {
-        if (closing || !preview && !Writable())
+        if (openingMaintenance || closing || loading || saving || !preview && !Writable() ||
+            node != null && !IsActiveGroupNode(node))
             return;
-        var commands = await MaintenanceCommandsAsync();
-        if (closing)
+        openingMaintenance = true;
+        IReadOnlyList<QuickCommand> commands;
+        try { commands = await MaintenanceCommandsAsync(); }
+        finally { openingMaintenance = false; }
+        if (closing || loading || saving || readOnly || node != null && !IsActiveGroupNode(node))
             return;
+        var hosts = node == null ? Visible().ToArray() : items.Where(host => InMaintenanceGroup(host, node.Location)).ToArray();
+        if (node != null && hosts.Length == 0)
+        {
+            Log(Translate("当前项目或分组暂无服务器。", "This project or group has no servers."), "Warn");
+            return;
+        }
         // 打开窗口时记录对象位置。规划与预约均按引用核对，避免多台设备反复扫描整个列表。
         var positions = new Dictionary<Target, int>(items.Count, ReferenceEqualityComparer.Instance);
         for (int index = 0; index < items.Count; index++)
             positions.Add(items[index], index);
-        var engine = new MaintenanceEngine(Visible().ToArray(), packages.ToArray(), commands, preview,
+        var engine = new MaintenanceEngine(hosts, packages.ToArray(), commands, preview,
             host => saving || closing || !positions.TryGetValue(host, out var index) || index >= items.Count ||
-                !ReferenceEquals(items[index], host) || IsBusy(host), reservations, lifetime.Token);
+                !ReferenceEquals(items[index], host) || node != null && !InMaintenanceGroup(host, node.Location) ||
+                IsBusy(host), reservations, lifetime.Token);
         var dialog = new MaintenanceWindow(engine) { Owner = Application.Current.MainWindow };
+        if (node != null)
+            dialog.Title += node.Location.Path switch
+            {
+                "" => Translate(" · 整个项目", " · Entire project"),
+                "/" => Translate(" · 仅未分组", " · Ungrouped only"),
+                _ => " · " + node.Location.Path + Translate("（含下级）", " (including subgroups)")
+            };
         try { dialog.ShowDialog(); }
         finally
         {

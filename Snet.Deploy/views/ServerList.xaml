@@ -115,36 +115,87 @@
                 </ui:ListView.ItemContainerStyle>
                 <ui:ListView.Resources>
                     <DataTemplate DataType="{x:Type local:ServerGroupNode}">
-                        <DockPanel Margin="{Binding Indent}">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="4,0,5,0">
-                                <ui:Button Style="{StaticResource PanelTool}" Command="{Binding CreateCommand}"
-                                           ToolTip="{local:Text '新建子组', 'New subgroup'}"
-                                           Visibility="{Binding CanCreate,Converter={StaticResource Visible}}">
-                                    <md:PackIcon Kind="FolderPlusOutline"/>
+                        <Grid x:Name="GroupRow" Background="Transparent" PreviewKeyDown="OnGroupKey"
+                              PreviewMouseUp="OnGroupMenu" Unloaded="OnGroupUnloaded">
+                            <DockPanel x:Name="GroupTitle" Margin="{Binding Indent}">
+                                <Grid DockPanel.Dock="Right" Width="30" Margin="4,0,4,0">
+                                    <ui:Flyout x:Name="GroupFlyout" IsOpen="{Binding MenuOpen,Mode=TwoWay}" Padding="0"
+                                               Background="{DynamicResource WindowBackgroundBrush}"
+                                               BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                        <DockPanel MinWidth="212" MaxWidth="300" IsVisibleChanged="OnGroupMenuVisible" PreviewKeyDown="OnMenuKey">
+                                            <Border DockPanel.Dock="Top" Style="{StaticResource Section}" Background="Transparent">
+                                                <DockPanel>
+                                                    <md:PackIcon Kind="{Binding Icon}" Margin="0,0,10,0"/>
+                                                    <snet:TextBlockEx Text="{Binding Title}" FontWeight="SemiBold"
+                                                                      TextTrimming="CharacterEllipsis" ToolTip="{Binding Tip}"/>
+                                                </DockPanel>
+                                            </Border>
+                                            <ItemsControl ItemsSource="{Binding Actions}" Margin="0,3"
+                                                          KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <ui:Button Style="{StaticResource WorkspaceMenuItem}" Command="{Binding Command}"
+                                                                   AutomationProperties.Name="{Binding Title}">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <md:PackIcon x:Name="ActionIcon" Kind="{Binding Glyph}" Margin="0,0,12,0"/>
+                                                                <snet:TextBlockEx x:Name="ActionLabel" Style="{StaticResource PrimaryText}" Text="{Binding Title}"/>
+                                                            </StackPanel>
+                                                        </ui:Button>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding Glyph}" Value="DeleteOutline">
+                                                                <Setter TargetName="ActionIcon" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                                <Setter TargetName="ActionLabel" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </DockPanel>
+                                    </ui:Flyout>
+                                    <ui:Button x:Name="GroupMore" Command="{Binding MenuCommand}" Style="{StaticResource PanelTool}"
+                                               ToolTip="{local:Text '更多操作','More actions'}" Visibility="Hidden">
+                                        <md:PackIcon Kind="DotsHorizontal"/>
+                                    </ui:Button>
+                                </Grid>
+                                <ui:Button x:Name="ExpandGroup" Style="{StaticResource FlatAction}" HorizontalAlignment="Stretch"
+                                           HorizontalContentAlignment="Stretch" Padding="6,0" Command="{Binding ToggleCommand}"
+                                           ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Title}" Focusable="True" TabIndex="0" Click="OnGroupToggle">
+                                    <DockPanel>
+                                        <md:PackIcon Kind="{Binding Chevron}" Margin="0,0,6,0"/>
+                                        <md:PackIcon Kind="{Binding Icon}" Style="{StaticResource FieldIcon}"/>
+                                        <snet:TextBlockEx DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="{Binding CountText}" Margin="8,0,0,0"/>
+                                        <snet:TextBlockEx Text="{Binding Title}" FontWeight="SemiBold" Style="{StaticResource PrimaryText}"
+                                                          VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
                                 </ui:Button>
-                                <ui:Button Style="{StaticResource PanelTool}" Command="{Binding EditCommand}"
-                                           ToolTip="{local:Text '重命名或移动分组', 'Rename or move group'}"
-                                           Visibility="{Binding CanEdit,Converter={StaticResource Visible}}">
-                                    <md:PackIcon Kind="PencilOutline"/>
+                            </DockPanel>
+                            <DockPanel Margin="{Binding Indent}" Visibility="{Binding IsRenaming,Converter={StaticResource Visible}}">
+                                <md:PackIcon Kind="{Binding Chevron}" Margin="6,0,6,0"/>
+                                <md:PackIcon Kind="{Binding Icon}" Style="{StaticResource FieldIcon}"/>
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PanelTool}" Command="{Binding ApplyCommand}"
+                                           Margin="0,0,4,0" ToolTip="{local:Text '保存','Save'}">
+                                    <md:PackIcon Kind="Check"/>
                                 </ui:Button>
-                                <ui:Button Style="{StaticResource PanelTool}" Command="{Binding DeleteCommand}"
-                                           ToolTip="{local:Text '删除分组，保留服务器', 'Delete group, keep servers'}"
-                                           Visibility="{Binding CanEdit,Converter={StaticResource Visible}}">
-                                    <md:PackIcon Kind="DeleteOutline"/>
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PanelTool}" Command="{Binding CancelCommand}"
+                                           ToolTip="{local:Text '取消','Cancel'}">
+                                    <md:PackIcon Kind="Close"/>
                                 </ui:Button>
-                            </StackPanel>
-                            <ui:Button x:Name="ExpandGroup" Style="{StaticResource FlatAction}" HorizontalAlignment="Stretch"
-                                       HorizontalContentAlignment="Stretch" Padding="6,0" Command="{Binding ToggleCommand}"
-                                       ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Title}">
-                                <DockPanel>
-                                    <md:PackIcon Kind="{Binding Chevron}" Margin="0,0,6,0"/>
-                                    <md:PackIcon Kind="{Binding Icon}" Style="{StaticResource FieldIcon}"/>
-                                    <snet:TextBlockEx DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="{Binding CountText}" Margin="8,0,0,0"/>
-                                    <snet:TextBlockEx Text="{Binding Title}" FontWeight="SemiBold" Style="{StaticResource PrimaryText}"
-                                                      VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                </DockPanel>
-                            </ui:Button>
-                        </DockPanel>
+                                <snet:TextBoxEx x:Name="RenameInput" Height="28" Margin="0,0,4,0" Style="{StaticResource ToolInput}"
+                                                AutomationProperties.Name="{Binding RenameTitle}" IsVisibleChanged="OnRenameVisible"
+                                                Text="{Binding RenameInput,UpdateSourceTrigger=PropertyChanged}"/>
+                            </DockPanel>
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <Trigger SourceName="GroupRow" Property="IsMouseOver" Value="True">
+                                <Setter TargetName="GroupMore" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding MenuOpen}" Value="True">
+                                <Setter TargetName="GroupMore" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsRenaming}" Value="True">
+                                <Setter TargetName="GroupTitle" Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                     <DataTemplate DataType="{x:Type local:ServerRowViewModel}">
                         <Grid>
@@ -384,6 +435,9 @@
                             <DataTrigger Binding="{Binding GroupEditing}" Value="True">
                                 <Setter Property="Visibility" Value="Collapsed"/>
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding EditingName}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Grid.Style>
@@ -411,6 +465,10 @@
                     <md:PackIcon Kind="ChevronRight"/>
                 </ui:Button>
             </Grid>
+            <DockPanel Grid.Row="1" Margin="12,0" Visibility="{Binding EditingName,Converter={StaticResource Visible}}">
+                <md:PackIcon Kind="PencilOutline" Style="{StaticResource FieldIcon}"/>
+                <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding GroupFeedback}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GroupFeedback}"/>
+            </DockPanel>
             <DockPanel Grid.Row="1" Margin="12,0,4,0" Visibility="{Binding GroupEditing,Converter={StaticResource Visible}}">
                 <md:PackIcon Kind="FileTree" Style="{StaticResource FieldIcon}"/>
                 <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding GroupPrompt}" Margin="0,0,8,0"/>

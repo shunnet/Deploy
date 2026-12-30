@@ -41,7 +41,8 @@ internal sealed partial class MainWindowModel
     /// <summary>编辑副本，写入配置成功后才替换原始记录。</summary>
     /// <param name="original">原始服务器，新增时为空。</param>
     /// <param name="copy">是否复制为另一台服务器。</param>
-    void EditServer(Target? original, bool copy = false)
+    /// <param name="location">从树节点新增时预填的项目和分组。</param>
+    void EditServer(Target? original, bool copy = false, ServerGroupPath? location = null)
     {
         if (readOnly || saving || batch != null || original != null && IsBusy(original))
             return;
@@ -77,11 +78,15 @@ internal sealed partial class MainWindowModel
             Current = target;
             if (project != "")
                 project = target.Project;
+            if (location != null)
+                RevealGroupServer(target);
             SetProperty(() => Query, "");
             page = Filter().TakeWhile(x => !ReferenceEquals(x, target)).Count() / 20;
             Refresh();
         }, () => EditPackage(null), enableConnectionTest: !preview,
             locations: items.Select(server => new ServerGroupPath(server.Project, server.GroupPath)).Concat(groupDirectory));
+        if (location != null)
+            PrefillServerGroup(editor.Connection, location);
         dialogs.Edit(editor);
     }
 

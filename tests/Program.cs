@@ -28,10 +28,15 @@ internal static class Program
         throw new Exception(label);
     }
     /// <summary>执行回归并清理本次创建的临时资源。</summary>
-    /// <param name="args">可选参数为本机隔离 SSH 测试服务端口。</param>
+    /// <param name="args">可选参数为本机隔离 SSH 测试服务端口，或临时产物目录专用的 --tree-check。</param>
     /// <returns>包含发布、压缩和传输检查的异步任务。</returns>
     static async Task Main(string[] args)
     {
+        if (args is ["--tree-check"])
+        {
+            ServerTreePersistenceChecks.Run();
+            return;
+        }
         var root = Directory.CreateTempSubdirectory("snet-check-");
         try
         {
@@ -83,6 +88,8 @@ internal static class Program
             };
             await WorkspaceChecks.RunAsync(root.FullName, server);
             await GroupChecks.RunAsync(root.FullName, server);
+            GroupActionChecks.Run(server);
+            ServerTreeChangeChecks.Run(Require);
             await WorkbenchPreferenceChecks.RunAsync(root.FullName);
             await WorkspaceBackupChecks.RunAsync(root.FullName);
             var first = PackageProfile.From(server, "Demo");

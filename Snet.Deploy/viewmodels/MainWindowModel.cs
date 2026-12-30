@@ -43,7 +43,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         set
         {
             // 初次替换下拉选项时忽略控件回传的默认首行，保留读取到的项目范围。
-            if (loading || value == null || value.Key == project || !Projects.Contains(value))
+            if (loading || replacingProjects || value == null || value.Key == project || !Projects.Contains(value))
                 return;
             project = value.Key;
             page = 0;

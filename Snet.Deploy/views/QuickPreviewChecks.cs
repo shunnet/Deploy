@@ -1,3 +1,6 @@
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+
 namespace Snet.Deploy;
 
 /// <summary>预览模式下的真实 WPF 命令库交互，不读写本地库。</summary>
@@ -14,7 +17,8 @@ internal static class QuickPreviewChecks
         pane.LibraryButton.RaiseEvent(new RoutedEventArgs(click));
         await MenuPreviewChecks.PopupAsync(pane.LibraryMenu);
         var actions = PreviewChecks.Descendants(pane.LibraryMenu.Child).OfType<Ui.Button>();
-        if (!actions.Select(button => button.CommandParameter).SequenceEqual(["import", "export", "restore"]))
+        if (pane.LibraryMenu.Placement != PlacementMode.Bottom || pane.LibraryMenu.PlacementTarget != pane.LibraryButton ||
+            !actions.Select(button => button.CommandParameter).SequenceEqual(["import", "export", "restore"]))
             throw new InvalidOperationException("Unexpected quick command library actions");
         var more = PreviewChecks.Descendants(pane.Items).OfType<Ui.Button>()
             .Single(button => ReferenceEquals(button.DataContext, row) && button.IsVisible);
@@ -22,11 +26,31 @@ internal static class QuickPreviewChecks
         await MenuPreviewChecks.PopupAsync(pane.ItemMenu);
         more.RaiseEvent(new RoutedEventArgs(click));
         await MenuPreviewChecks.PopupAsync(pane.ItemMenu);
-        if (pane.LibraryMenu.IsOpen || !ReferenceEquals(model.Selected, row.Command) || !ReferenceEquals(pane.Items.SelectedItem, row) ||
+        if (pane.LibraryMenu.IsOpen || pane.ItemMenu.PlacementTarget != more || pane.ItemMenu.Placement != PlacementMode.Bottom ||
+            !ReferenceEquals(model.Selected, row.Command) || !ReferenceEquals(pane.Items.SelectedItem, row) ||
             !PreviewChecks.Descendants(pane.ItemMenu.Child).OfType<Ui.Button>().Any(button => Equals(button.CommandParameter, "edit") && button.IsVisible))
             throw new InvalidOperationException("Quick command menu lost its target or actions");
-        pane.ItemMenu.IsOpen = false;
+        Press(pane.ItemMenu.Child, Key.Escape);
         await MenuPreviewChecks.PopupAsync(pane.ItemMenu, false);
+        Press(pane.Items, Key.Apps);
+        await MenuPreviewChecks.PopupAsync(pane.ItemMenu);
+        if (pane.ItemMenu.Placement != PlacementMode.Bottom ||
+            pane.ItemMenu.PlacementTarget != pane.Items.ItemContainerGenerator.ContainerFromItem(row))
+            throw new InvalidOperationException("Keyboard shortcut menu did not follow the selected command row");
+        Press(pane.ItemMenu.Child, Key.Escape);
+        await MenuPreviewChecks.PopupAsync(pane.ItemMenu, false);
+    }
+
+    /// <summary>从发起菜单的列表或弹层派发键盘事件并确认没有穿透。</summary>
+    /// <param name="element">当前按键来源。</param>
+    /// <param name="key">菜单键或退出键。</param>
+    static void Press(UIElement element, Key key)
+    {
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(element), Environment.TickCount, key)
+            { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        element.RaiseEvent(args);
+        if (!args.Handled)
+            throw new InvalidOperationException($"Unhandled command menu key: {key}");
     }
 
     /// <summary>检查侧栏、分组、筛选、模板与编辑器，并恢复原始终端布局。</summary>

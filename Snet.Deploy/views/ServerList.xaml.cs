@@ -65,7 +65,8 @@ public partial class ServerList : UserControl
     /// <param name="node">准备恢复焦点的节点。</param>
     void FocusGroup(ServerGroupNode node) => Dispatcher.InvokeAsync(() =>
     {
-        if (!node.IsRenaming && !node.MenuOpen && Servers.ItemContainerGenerator.ContainerFromItem(node) is ListViewItem { IsVisible: true } row)
+        if (!node.IsRenaming && !node.MenuOpen && Servers.ItemContainerGenerator.ContainerFromItem(node) is ListViewItem row &&
+            MenuFocus.CanRestore(row))
             row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }, System.Windows.Threading.DispatcherPriority.Input);
 
@@ -79,7 +80,8 @@ public partial class ServerList : UserControl
             {
                 if (input is { IsVisible: true, DataContext: ServerGroupNode { IsRenaming: true } })
                 {
-                    input.Focus();
+                    if (MenuFocus.CanRestore(input))
+                        input.Focus();
                     input.SelectAll();
                 }
             }, System.Windows.Threading.DispatcherPriority.Input);
@@ -94,7 +96,8 @@ public partial class ServerList : UserControl
             Dispatcher.InvokeAsync(() =>
             {
                 // 行可能在等待输入优先级期间被回收，已关闭的弹层不能抢走下一个菜单的焦点。
-                if (node.MenuOpen && ReferenceEquals(menu.DataContext, node) && menu.IsVisible && !menu.IsKeyboardFocusWithin)
+                if (node.MenuOpen && ReferenceEquals(menu.DataContext, node) && !menu.IsKeyboardFocusWithin &&
+                    MenuFocus.CanRestore(menu, this))
                     menu.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             }, System.Windows.Threading.DispatcherPriority.Input);
     }
@@ -129,7 +132,7 @@ public partial class ServerList : UserControl
         if (args.NewValue is true)
             Dispatcher.InvokeAsync(() =>
             {
-                if (!GroupPathInput.IsVisible)
+                if (!MenuFocus.CanRestore(GroupPathInput))
                     return;
                 GroupPathInput.Focus();
                 GroupPathInput.CaretIndex = GroupPathInput.Text.Length;

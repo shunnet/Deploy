@@ -1390,9 +1390,31 @@ internal static class PreviewChecks
         if (!pause.IsVisible || resume.IsVisible || item.CanSend)
             throw new InvalidOperationException("Unexpected running transfer actions");
 
+        if (!small)
+        {
+            view.LocalList.SelectedItem = item;
+            var key = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(row), Environment.TickCount, Key.Apps)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            row.RaiseEvent(key);
+            await MenuPreviewChecks.PopupAsync(view.QueueMenu);
+            if (!key.Handled || view.QueueMenu.PlacementTarget != row || !view.PauseItem.IsVisible)
+                throw new InvalidOperationException("Queue context key did not target the running transfer row");
+        }
         item.MarkPaused(destination, null);
         files.Relocalize();
         view.UpdateLayout();
+        if (!small)
+        {
+            await MenuPreviewChecks.PopupAsync(view.QueueMenu);
+            if (!view.PauseItem.IsVisible || view.PauseItem.IsEnabled || view.ResumeItem.IsVisible || view.SendNow.IsVisible)
+                throw new InvalidOperationException("Transfer transition replaced a command under the pointer");
+            var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(view.QueueMenu.Child), Environment.TickCount, Key.Escape)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            view.QueueMenu.Child.RaiseEvent(escape);
+            await MenuPreviewChecks.PopupAsync(view.QueueMenu, false);
+            if (!escape.Handled || view.LocalList.SelectedItem != item)
+                throw new InvalidOperationException("Escape reached the queue behind its menu");
+        }
         var ring = Descendants(row).OfType<Ui.ProgressRing>().Single(control => control.IsVisible);
         if (!Equals(ring.ToolTip, "67%") || ring.ActualHeight != row.ActualHeight ||
             Descendants(row).OfType<TextBlockEx>().Any(text => text.IsVisible && text.Text == item.Status) ||
@@ -1593,6 +1615,15 @@ internal static class PreviewChecks
             if (!extract.IsVisible || !extract.IsEnabled || extract.Command != files.MenuCommand || install.IsVisible)
                 throw new InvalidOperationException("Missing extraction command");
             Capture(popup, "files-extract-menu.png");
+            var originalAddress = files.Address;
+            try
+            {
+                files.Address = "uncommitted";
+                await MenuPreviewChecks.PopupAsync(view.EntryMenu);
+                if (!view.DownloadItem.IsVisible || view.DownloadItem.IsEnabled || extract.IsEnabled)
+                    throw new InvalidOperationException("Unavailable file actions must remain in place but disabled");
+            }
+            finally { files.Address = originalAddress; }
             view.EntryMenu.IsOpen = false;
             await MenuPreviewChecks.PopupAsync(view.EntryMenu, false);
             var capture = CaptureDialogAsync(window, "files-extract-dialog.png");
@@ -2136,6 +2167,8 @@ internal static class PreviewChecks
         if (model.Network != null || !view.TerminalPane.IsVisible || view.NetworkPane.IsVisible ||
             model.Terminal is not { Connected: true } shell || view.TerminalPane.SendButton.Command != shell.SendCommand)
             throw new InvalidOperationException("Terminal binding");
+        if (!small)
+            await MenuFocusChecks.RunAsync(view.TerminalPane);
         CheckServerToolEdges(view);
         foreach (var command in new[] { "pwd", "echo Snet.Deploy" })
         {

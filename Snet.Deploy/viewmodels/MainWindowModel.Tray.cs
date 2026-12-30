@@ -32,6 +32,10 @@ internal sealed partial class MainWindowModel
     /// <param name="message">用户可读的错误描述。</param>
     internal void TrayWarning(string message) => Log(Translate("系统托盘", "System tray") + " · " + message, "Warn");
 
+    /// <summary>仅为请求菜单诊断的进程写入有界运行日志，复用已有的过滤和导出功能。</summary>
+    /// <param name="message">不含用户输入的菜单状态和相对耗时。</param>
+    internal void TrayTrace(string message) => Log(Translate("托盘诊断", "Tray diagnostics") + " · " + message);
+
     /// <summary>确认退出会取消仍在运行的任务。</summary>
     /// <returns>仅用户明确同意时返回真。</returns>
     internal Task<bool> ConfirmExitAsync() => dialogs.ConfirmAsync(Translate("退出 Snet.Deploy", "Exit Snet.Deploy"), TrayBusy ?

@@ -145,7 +145,11 @@ public partial class TerminalPanel : UserControl
             SudoInput.Password = "";
             // 提示在打字过程中超时，后续字符不能自动落入普通命令行。
             if (expired)
-                Dispatcher.InvokeAsync(() => { if (TerminalInput.IsVisible) TerminalOutput.Focus(); }, DispatcherPriority.Input);
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (TerminalInput.IsVisible && MenuFocus.CanRestore(TerminalOutput))
+                        TerminalOutput.Focus();
+                }, DispatcherPriority.Input);
         }
         if (e.NewValue is true)
             Dispatcher.InvokeAsync(MoveCaretToEnd, DispatcherPriority.Input);
@@ -174,11 +178,12 @@ public partial class TerminalPanel : UserControl
     {
         if (InputNotice.IsVisible)
         {
-            InputNotice.Focus();
+            if (MenuFocus.CanRestore(InputNotice))
+                InputNotice.Focus();
             return;
         }
         TextBox input = SudoInput.IsVisible ? SudoInput : TerminalInput;
-        if (input.IsVisible && input.IsEnabled && input.Focus())
+        if (MenuFocus.CanRestore(input) && input.Focus())
             input.CaretIndex = input == TerminalInput && DataContext is TerminalViewModel { Installer: not null }
                 ? 0 : input.Text.Length;
     }

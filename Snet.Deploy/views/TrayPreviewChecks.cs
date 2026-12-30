@@ -63,6 +63,9 @@ internal static class TrayPreviewChecks
                 throw new InvalidOperationException("Tray server actions");
             var packages = await ExpandAsync(actions[^2]);
             var services = await ExpandAsync(packages[0]);
+            if (packages[0].Template.FindName("SubmenuBorder", packages[0]) is not FrameworkElement border ||
+                Math.Max(border.Margin.Top, border.Margin.Bottom) >= packages[0].ActualHeight / 2)
+                throw new InvalidOperationException("Tray popup shadow intercepts the parent row");
             if (services.Length != 11 || services.Any(item => item.Command == null))
                 throw new InvalidOperationException("Tray service commands");
             menu.Build();
@@ -83,6 +86,21 @@ internal static class TrayPreviewChecks
             var catalog = await ExpandAsync(entries[3]);
             if (catalog.Length != model.PackageRows.Count)
                 throw new InvalidOperationException("Tray packages");
+            var commands = await ExpandAsync(catalog[0]);
+            var taskCenter = entries[4].PointToScreen(new Point(entries[4].ActualWidth / 2, entries[4].ActualHeight / 2));
+            foreach (var row in catalog.Concat(commands))
+            {
+                var local = row.PointFromScreen(taskCenter);
+                if (new Rect(row.RenderSize).Contains(local))
+                    throw new InvalidOperationException("Package menu obscured the deployments branch");
+            }
+            await CollapseAsync(entries[3]);
+            var reopened = await ExpandAsync(entries[4]);
+            menu.Build();
+            menu.Update();
+            await MenuPreviewChecks.WaitAsync("Tray switch after packages",
+                () => root.IsOpen && entries[4].IsSubmenuOpen && reopened.All(child => child.IsVisible),
+                () => $"root={root.IsOpen}, open={entries[4].IsSubmenuOpen}");
             try
             {
                 if (!window.CaptureMouse())

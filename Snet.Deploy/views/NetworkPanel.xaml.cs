@@ -14,7 +14,7 @@ public partial class NetworkPanel : UserControl
             if (e.NewValue is true)
                 Dispatcher.InvokeAsync(() =>
                 {
-                    if (!AddressForm.IsVisible)
+                    if (!AddressForm.IsVisible || !MenuFocus.CanRestore(StaticIp))
                         return;
                     StaticIp.Focus();
                     StaticIp.SelectAll();

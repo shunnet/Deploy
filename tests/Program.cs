@@ -45,6 +45,7 @@ internal static class Program
             PackageSourceChecks.Run(root.FullName, Require, Reject);
             PackageVisitChecks.Run(Require);
             await TrayPreferenceChecks.RunAsync(root.FullName, Require);
+            TrayPlacementChecks.Run(Require);
             await TrayTaskChecks.RunAsync(Require);
             await PackageOverrideChecks.RunAsync(root.FullName, Require, Reject);
             await QuickCommandChecks.RunAsync();

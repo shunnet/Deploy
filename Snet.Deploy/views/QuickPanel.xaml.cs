@@ -9,6 +9,7 @@ namespace Snet.Deploy;
 /// <summary>负责快捷命令的焦点、拖动、弹出菜单和窗口边界，不直接操作 SSH。</summary>
 public partial class QuickPanel : UserControl
 {
+    private readonly PanelMenu menus;
     private QuickItem? pressed;
     private Point origin;
     private bool doubleClick;
@@ -22,6 +23,7 @@ public partial class QuickPanel : UserControl
     public QuickPanel()
     {
         InitializeComponent();
+        menus = new PanelMenu(this, LibraryMenu, ItemMenu);
         DataContextChanged += (_, args) =>
         {
             if (args.OldValue is QuickPanelViewModel old && old.ChooseJson?.Target == this)
@@ -39,7 +41,6 @@ public partial class QuickPanel : UserControl
         {
             if (IsVisible) return;
             lastClick = null;
-            CloseMenus();
             if (DataContext is QuickPanelViewModel panel) panel.CancelRead();
         };
     }
@@ -57,7 +58,7 @@ public partial class QuickPanel : UserControl
     /// <summary>等待可见性更新后聚焦搜索框。</summary>
     internal void FocusSearch() => Dispatcher.InvokeAsync(() =>
     {
-        if (IsVisible && QuickSearch.Focus()) QuickSearch.SelectAll();
+        if (MenuFocus.CanRestore(QuickSearch) && QuickSearch.Focus()) QuickSearch.SelectAll();
     }, DispatcherPriority.Input);
 
     /// <summary>定位命令行，排除独立的更多按钮。</summary>
@@ -102,8 +103,8 @@ public partial class QuickPanel : UserControl
     /// <param name="e">键盘操作。</param>
     private async void HandleItemKey(object sender, KeyEventArgs e)
     {
-        if (Items.SelectedItem is not QuickItem item || e.IsRepeat) return;
-        if (e.Key == Key.Enter)
+        if (menus.IsOpen || Items.SelectedItem is not QuickItem item || e.IsRepeat) return;
+        if (e.Key == Key.Enter && e.OriginalSource is not Ui.Button)
         {
             e.Handled = true;
             if (DataContext is QuickPanelViewModel panel && await panel.UseAsync(item, false) && IsVisible)
@@ -112,7 +113,7 @@ public partial class QuickPanel : UserControl
         else if (e.Key == Key.Apps || e.Key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift)
         {
             e.Handled = true;
-            ShowMenu(item);
+            ShowMenu(item, PanelMenu.Selection(Items));
         }
     }
 
@@ -147,38 +148,43 @@ public partial class QuickPanel : UserControl
     /// <summary>显示目录级菜单。</summary>
     /// <param name="sender">更多按钮。</param>
     /// <param name="e">点击事件。</param>
-    private void OpenLibraryMenu(object sender, RoutedEventArgs e)
-    {
-        ItemMenu.IsOpen = false;
-        LibraryMenu.IsOpen = true;
-    }
+    private void OpenLibraryMenu(object sender, RoutedEventArgs e) => menus.Show(LibraryMenu, LibraryButton);
 
     /// <summary>通过行尾按钮打开条目菜单。</summary>
     /// <param name="sender">条目级按钮。</param>
     /// <param name="e">点击事件。</param>
-    private void OpenItemMenu(object sender, RoutedEventArgs e) => ShowMenu(((FrameworkElement)sender).DataContext as QuickItem);
+    private void OpenItemMenu(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: QuickItem row } button)
+            ShowMenu(row, button);
+    }
 
     /// <summary>右键菜单不触发预填或执行。</summary>
     /// <param name="sender">命令列表。</param>
     /// <param name="e">右键事件。</param>
-    private void ShowItemMenu(object sender, MouseButtonEventArgs e) => ShowMenu(FindRow(e.OriginalSource));
+    private void ShowItemMenu(object sender, MouseButtonEventArgs e)
+    {
+        if (ItemsControl.ContainerFromElement(Items, (DependencyObject)e.OriginalSource) is ListViewItem { DataContext: QuickItem { Command: not null } row } item)
+        {
+            e.Handled = true;
+            ShowMenu(row, item, true);
+        }
+    }
 
     /// <summary>对当前行锁定操作对象。</summary>
     /// <param name="row">待操作的命令行。</param>
-    private void ShowMenu(QuickItem? row)
+    /// <param name="anchor">命令按钮或选中行。</param>
+    /// <param name="atPointer">仅鼠标右键跟随指针。</param>
+    private void ShowMenu(QuickItem row, FrameworkElement anchor, bool atPointer = false)
     {
-        if (row?.Command == null || DataContext is not QuickPanelViewModel panel) return;
-        LibraryMenu.IsOpen = false;
+        if (ItemMenu.IsOpen || row.Command == null || DataContext is not QuickPanelViewModel panel) return;
         Items.SelectedItem = row;
         panel.Selected = row.Command;
-        ItemMenu.IsOpen = true;
+        menus.Show(ItemMenu, anchor, atPointer);
     }
 
     /// <summary>点击菜单项后立即释放鼠标捕获。</summary>
     /// <param name="sender">菜单项。</param>
     /// <param name="e">当前事件。</param>
-    private void CloseMenu(object sender, RoutedEventArgs e) => CloseMenus();
-
-    /// <summary>隐藏视图前关闭两个弹出菜单。</summary>
-    private void CloseMenus() => ItemMenu.IsOpen = LibraryMenu.IsOpen = false;
+    private void CloseMenu(object sender, RoutedEventArgs e) => menus.Close();
 }

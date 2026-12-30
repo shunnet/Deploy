@@ -24,6 +24,7 @@ internal sealed partial class TrayMenu
         this.model = model;
         Root = new ContextMenu { FontSize = 13, MinWidth = 268, MaxHeight = SystemParameters.WorkArea.Height - 16 };
         Root.SetResourceReference(FrameworkElement.StyleProperty, "UiContextMenu");
+        ObserveMenu();
         Root.Closed += (_, e) =>
         {
             if (!ReferenceEquals(e.OriginalSource, Root) || Root.IsOpen)
@@ -111,8 +112,7 @@ internal sealed partial class TrayMenu
                 chevron.Margin = new Thickness(0);
             if (control.Template?.FindName("Header", control) is ContentPresenter presenter)
                 presenter.VerticalAlignment = VerticalAlignment.Center;
-            if (control.Template?.FindName("Popup", control) is System.Windows.Controls.Primitives.Popup popup)
-                popup.HorizontalOffset = 5;
+            TrayPlacement.Attach(control);
         };
         return item;
     }

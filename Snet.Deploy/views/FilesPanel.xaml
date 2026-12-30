@@ -726,7 +726,7 @@
                             <snet:TextBlockEx Text="{local:Text '以管理员身份安装…','Install with sudo…'}"/>
                         </StackPanel>
                     </ui:Button>
-                    <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="download" Visibility="{Binding CanDownload,Converter={StaticResource Visible}}">
+                    <ui:Button x:Name="DownloadItem" Style="{StaticResource FileMenuItem}" CommandParameter="download" IsEnabled="{Binding CanDownload}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="DownloadOutline" Margin="2,0,10,0"/>
                             <snet:TextBlockEx Text="{local:Text '下载文件','Download file'}"/>
@@ -790,22 +790,25 @@
             <Border CornerRadius="6" Padding="4" Background="{DynamicResource WindowBackgroundBrush}" BorderThickness="1"
                     BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                 <StackPanel x:Name="QueueActions" Width="200">
-                    <ui:Button x:Name="PauseItem" Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="pause"
-                               Visibility="{Binding CanPause,Converter={StaticResource Visible}}"
-                               IsEnabled="{Binding DataContext.CanPause,RelativeSource={RelativeSource AncestorType=Border}}">
-                        <StackPanel Orientation="Horizontal">
-                            <md:PackIcon Kind="PauseCircleOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '暂停传输','Pause transfer'}"/>
-                        </StackPanel>
-                    </ui:Button>
-                    <ui:Button x:Name="ResumeItem" Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="resume"
-                               Visibility="{Binding Paused,Converter={StaticResource Visible}}"
-                               IsEnabled="{Binding DataContext.CanResume,RelativeSource={RelativeSource AncestorType=Border}}" ToolTip="{Binding ResumeHint}">
-                        <StackPanel Orientation="Horizontal">
-                            <md:PackIcon Kind="PlayCircleOutline" Margin="2,0,10,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
-                            <snet:TextBlockEx Text="{local:Text '继续传输','Resume transfer'}"/>
-                        </StackPanel>
-                    </ui:Button>
+                    <!-- 外层约束服务器会话，内层校验打开菜单时锁定的任务。 -->
+                    <Grid IsEnabled="{Binding DataContext.CanPause,RelativeSource={RelativeSource AncestorType=Border}}">
+                        <ui:Button x:Name="PauseItem" Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="pause"
+                                   IsEnabled="{Binding CanPause}">
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="PauseCircleOutline" Margin="2,0,10,0"/>
+                                <snet:TextBlockEx Text="{local:Text '暂停传输','Pause transfer'}"/>
+                            </StackPanel>
+                        </ui:Button>
+                    </Grid>
+                    <Grid IsEnabled="{Binding DataContext.CanResume,RelativeSource={RelativeSource AncestorType=Border}}">
+                        <ui:Button x:Name="ResumeItem" Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="resume"
+                                   IsEnabled="{Binding Paused}" ToolTip="{Binding ResumeHint}">
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="PlayCircleOutline" Margin="2,0,10,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                <snet:TextBlockEx Text="{local:Text '继续传输','Resume transfer'}"/>
+                            </StackPanel>
+                        </ui:Button>
+                    </Grid>
                     <ui:Button Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="reveal">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="FolderOpenOutline" Margin="2,0,10,0"/>
@@ -825,14 +828,15 @@
                             <snet:TextBlockEx Text="{local:Text '移到队首','Move to top'}"/>
                         </StackPanel>
                     </ui:Button>
-                    <ui:Button x:Name="SendNow" Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="send"
-                               Visibility="{Binding CanSend,Converter={StaticResource Visible}}"
-                               IsEnabled="{Binding DataContext.Ready,RelativeSource={RelativeSource AncestorType=Border}}">
-                        <StackPanel Orientation="Horizontal">
-                            <md:PackIcon Kind="CloudUploadOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '立即上传','Upload now'}"/>
-                        </StackPanel>
-                    </ui:Button>
+                    <Grid IsEnabled="{Binding DataContext.Ready,RelativeSource={RelativeSource AncestorType=Border}}">
+                        <ui:Button x:Name="SendNow" Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="send"
+                                   IsEnabled="{Binding CanSend}">
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="CloudUploadOutline" Margin="2,0,10,0"/>
+                                <snet:TextBlockEx Text="{local:Text '立即上传','Upload now'}"/>
+                            </StackPanel>
+                        </ui:Button>
+                    </Grid>
                     <ui:Button Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="remove"
                                IsEnabled="{Binding DataContext.Editable,RelativeSource={RelativeSource AncestorType=Border}}">
                         <StackPanel Orientation="Horizontal">

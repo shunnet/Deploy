@@ -1,16 +1,18 @@
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Controls.Primitives;
 
 namespace Snet.Deploy;
 
 /// <summary>文件视图只处理布局、拖放、快捷键与菜单定位，实际文件操作在视图模型内执行。</summary>
 public partial class FilesPanel : UserControl
 {
+    readonly PanelMenu menus;
+
     /// <summary>加载主题资源和视图。</summary>
     public FilesPanel()
     {
         InitializeComponent();
+        menus = new PanelMenu(this, EntryMenu, QueueMenu);
         PreviewKeyDown += PanelKey;
         foreach (var area in new UIElement[] { DirectoryBar, DirectoryPane })
         {
@@ -91,8 +93,6 @@ public partial class FilesPanel : UserControl
     /// <param name="e">旧会话与新会话。</param>
     void ChangeSession(object sender, DependencyPropertyChangedEventArgs e)
     {
-        EntryMenu.IsOpen = false;
-        QueueMenu.IsOpen = false;
         EntryMenu.DataContext = QueueMenu.DataContext = null;
         QueueActions.DataContext = null;
         if (e.NewValue is FileBrowserViewModel model)
@@ -167,16 +167,17 @@ public partial class FilesPanel : UserControl
 
     /// <summary>固定右键命中的队列项，同时使各菜单项随所在服务器的传输状态更新。</summary>
     /// <param name="anchor">键盘打开时的定位控件，鼠标右键传空。</param>
-    internal void ShowQueueMenu(UIElement? anchor)
+    internal void ShowQueueMenu(FrameworkElement? anchor)
     {
-        if (LocalList.SelectedItem is not TransferRowViewModel row)
+        if (QueueMenu.IsOpen || LocalList.SelectedItem is not TransferRowViewModel row)
             return;
-        EntryMenu.IsOpen = false;
         QueueMenu.DataContext = Browser;
         QueueActions.DataContext = row;
-        QueueMenu.PlacementTarget = anchor ?? LocalList;
-        QueueMenu.Placement = anchor == null ? PlacementMode.MousePoint : PlacementMode.Bottom;
-        QueueMenu.IsOpen = true;
+        // 展开期间任务可能结束。保留菜单项原位，仅让失效操作变灰，避免鼠标下的命令突然变成另一项。
+        PauseItem.Visibility = row.CanPause ? Visibility.Visible : Visibility.Collapsed;
+        ResumeItem.Visibility = row.Paused ? Visibility.Visible : Visibility.Collapsed;
+        SendNow.Visibility = row.CanSend ? Visibility.Visible : Visibility.Collapsed;
+        menus.Show(QueueMenu, anchor ?? PanelMenu.Selection(LocalList), anchor == null);
     }
 
     /// <summary>处理队列删除键和键盘菜单键，仅移除本地任务。</summary>
@@ -184,6 +185,8 @@ public partial class FilesPanel : UserControl
     /// <param name="e">按键信息。</param>
     async void QueueKey(object sender, KeyEventArgs e)
     {
+        if (menus.IsOpen)
+            return;
         if (e.Key == Key.Enter && Keyboard.FocusedElement is not Ui.Button && Browser is { } browser &&
             LocalList.SelectedItem is TransferRowViewModel selected)
         {
@@ -191,11 +194,16 @@ public partial class FilesPanel : UserControl
             await browser.LocateUploadAsync(selected);
             return;
         }
-        if (e.Key == Key.Apps)
-            ShowQueueMenu(LocalList);
+        if (e.Key == Key.Apps || e.Key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+                ShowQueueMenu(PanelMenu.Selection(LocalList));
+            return;
+        }
         if (e.Key == Key.Delete && LocalList.SelectedItem is TransferRowViewModel row)
             Browser?.RemoveCommand.Execute(row);
-        e.Handled = e.Key is Key.Apps or Key.Delete;
+        e.Handled = e.Key == Key.Delete;
     }
 
     /// <summary>行按钮与右键菜单都传递实际点击的队列项，独立于当前选中行。</summary>
@@ -272,6 +280,8 @@ public partial class FilesPanel : UserControl
     /// <param name="e">按键信息。</param>
     void PanelKey(object sender, KeyEventArgs e)
     {
+        if (menus.IsOpen)
+            return;
         if (e.Key == Key.F5)
             Browser?.BrowseCommand.Execute("refresh");
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
@@ -288,7 +298,7 @@ public partial class FilesPanel : UserControl
     /// <param name="e">按键信息。</param>
     void RowKey(object sender, KeyEventArgs e)
     {
-        if (Keyboard.FocusedElement is Ui.Button)
+        if (menus.IsOpen || Keyboard.FocusedElement is Ui.Button)
             return;
         switch (e.Key)
         {
@@ -296,7 +306,11 @@ public partial class FilesPanel : UserControl
             case Key.Delete: Browser?.ActionCommand.Execute("delete"); break;
             case Key.Back: Browser?.BrowseCommand.Execute("up"); break;
             case Key.Enter: Browser?.BrowseCommand.Execute("open"); break;
-            case Key.Apps: ShowMenu(RemoteList, Browser?.Selected); break;
+            case Key.Apps:
+            case Key.F10 when Keyboard.Modifiers == ModifierKeys.Shift:
+                if (!e.IsRepeat)
+                    ShowMenu(PanelMenu.Selection(RemoteList), Browser?.Selected);
+                break;
             case Key.Escape: RemoteList.SelectedItem = null; break;
             default: return;
         }
@@ -338,16 +352,14 @@ public partial class FilesPanel : UserControl
     /// <summary>弹窗与列表共享同一数据上下文，保证命令目标正确。</summary>
     /// <param name="anchor">按钮锚点，右键时跟随指针。</param>
     /// <param name="entry">触发右键的条目，空白处为空。</param>
-    internal void ShowMenu(UIElement? anchor, RemoteEntry? entry)
+    internal void ShowMenu(FrameworkElement? anchor, RemoteEntry? entry)
     {
-        if (Browser == null)
+        if (EntryMenu.IsOpen || Browser == null)
             return;
-        QueueMenu.IsOpen = false;
         Browser.MenuEntry = entry;
         EntryMenu.DataContext = Browser;
-        EntryMenu.PlacementTarget = anchor ?? RemoteList;
-        EntryMenu.Placement = anchor == null ? PlacementMode.MousePoint : PlacementMode.Bottom;
-        EntryMenu.IsOpen = true;
+        DownloadItem.Visibility = entry is { IsDirectory: false, IsLink: false } ? Visibility.Visible : Visibility.Collapsed;
+        menus.Show(EntryMenu, anchor ?? RemoteList, anchor == null);
     }
 
     /// <summary>执行菜单命令时先关闭菜单。</summary>

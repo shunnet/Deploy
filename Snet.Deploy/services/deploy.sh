@@ -153,6 +153,8 @@ if [ "$action" = manage ]; then
 fi
 [[ "$id" =~ ^[0-9a-f]{32}$ ]] || die "Invalid release ID"
 if [ "$action" = deploy ]; then
+    backupLimit=${backupLimit-0}
+    [[ "$backupLimit" =~ ^(0|[1-9][0-9]?|100)$ ]] || die "备份保留数量无效 / Invalid backup retention"
     [[ -z "${version:-}" || "$version" =~ ^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$ ]] || die "Invalid release version"
     [ ! -L backups ] && { [ ! -e backups ] || [ -d backups ]; } || die "Invalid backup directory"
     (set -C; printf '%s\n%s %s\n' "$service" "$scope" "$user" > ".owner-$id")
@@ -164,6 +166,7 @@ same=0
 old=$(readlink current || true)
 previous=$(readlink previous || true)
 work=$(mktemp -d)
+archived=""
 wasEnabled=0; wasActive=0; phase=prepare; stage=""; candidate=""; replace=0
 
 # A query failure must never be interpreted as "the old service was stopped".
@@ -293,6 +296,143 @@ if sys.argv[2] != 'unpublished':
 shutil.rmtree(root)
 PY
 }
+# Only a completed exchange or archive can donate a backup. Index by insertion
+# order, never by release mtimes (which are copied from the old installation).
+# The directory and service locks remain held until this maintenance finishes.
+maintain_backups() {
+    local source=$1 limit=$2
+    if [ ! -d "$stage" ]; then
+        source=""
+        [ "$limit" != 0 ] || return 0
+    fi
+    python3 -I - "$base" "$service" "$scope" "$user" "$id" "$source" "$limit" <<'PY'
+import json, os, re, shutil, stat, sys, tempfile
+
+base, service, scope, user, key, source, limit = sys.argv[1:]
+limit = int(limit)
+index = '.snet-backups.json'
+owner = [base, service, scope, user]
+
+def identity(name, device):
+    """Only identify real directories on the backup filesystem."""
+    try:
+        info = os.lstat(name)
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISDIR(info.st_mode) or info.st_dev != device:
+        return None
+    return [info.st_ino, info.st_ctime_ns]
+
+def load_index():
+    if not os.path.lexists(index):
+        return {}
+    fd = os.open(index, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as stream:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 16 * 1024 * 1024:
+            raise ValueError('Invalid backup index')
+        saved = json.load(stream)
+    if saved['owner'] != owner or saved['version'] != 1:
+        raise ValueError('Backup index owner or format mismatch')
+    result = {}
+    for name, ino, changed in saved['entries']:
+        if not re.fullmatch('[0-9a-f]{32}', name) or name in result or type(ino) != int or type(changed) != int:
+            raise ValueError('Invalid backup record')
+        result[name] = [ino, changed]
+    return result
+
+def save_index(records):
+    entries = [[name, *stamp] for name, stamp in records.items()]
+    fd, tmp = tempfile.mkstemp(prefix='.snet-index-', dir='.')
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            json.dump(dict(owner=owner, version=1, entries=entries), stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, index)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+def mounted_directories():
+    """Also exclude bind mounts, which can have the same device number."""
+    protected = set()
+    with open('/proc/self/mountinfo', 'rb') as entries:
+        for line in entries:
+            raw = re.sub(rb'\\([0-7]{3})', lambda m: bytes([int(m[1], 8)]), line.split()[4])
+            mount = os.fsdecode(raw)
+            if mount == base + '/releases' or mount.startswith(base + '/releases/'):
+                raise ValueError('Mounted release tree')
+            path = os.path.relpath(mount)
+            if path == '.':
+                raise ValueError('Mounted backup root')
+            protected.add(path.split('/')[0])
+    return protected
+
+def maintain():
+    if os.getcwd() != base or not shutil.rmtree.avoids_symlink_attacks:
+        raise ValueError('Cannot verify deployment root')
+    if not stat.S_ISDIR(os.lstat('releases').st_mode):
+        raise ValueError('Invalid release root')
+    protected = set()
+    for link in ('current', 'previous'):
+        if link == 'previous' and not os.path.lexists(link):
+            continue
+        target = os.readlink(link)
+        if not re.fullmatch(r'releases/[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}', target):
+            raise ValueError('Invalid release link')
+        info = os.lstat(target)
+        if not stat.S_ISDIR(info.st_mode):
+            raise ValueError('Invalid release directory')
+        protected.add((info.st_dev, info.st_ino))
+    directory = os.open('backups', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fchdir(directory)
+        device = os.fstat(directory).st_dev
+    finally:
+        os.close(directory)
+    records = load_index()
+    if source:
+        stamp = identity(key, device)
+        if not stamp or source != f'{device}:{stamp[0]}' or key in records:
+            raise ValueError('Backup directory changed')
+        records[key] = stamp
+    elif os.path.lexists(key):
+        raise ValueError('Unexpected backup folder')
+    if not records:
+        return
+    removed = 0
+    skipped = 0
+    # Persist the new entry before attempting deletion. A partial pass can
+    # leave missing entries, which the next successful pass will reconcile.
+    if source:
+        save_index(records)
+    if limit and len(records) > limit:
+        mounted = mounted_directories()
+        # Never enumerate unknown directories or use them to satisfy the quota.
+        for name, stamp in list(records.items()):
+            if name in mounted or (device, stamp[0]) in protected or identity(name, device) != stamp:
+                del records[name]
+                skipped += 1
+        for name in list(records)[:-limit]:
+            if identity(name, device) != records[name]:
+                raise ValueError('Backup changed during cleanup')
+            shutil.rmtree(name)
+            del records[name]
+            removed += 1
+    if removed or skipped:
+        save_index(records)
+    if limit:
+        print(f'备份自动清理 / Backup retention: removed {removed}, kept {len(records)}, limit {limit}')
+    if skipped:
+        print(f'备份变化或已移除，跳过 / Backup cleanup skipped: {skipped}')
+
+try:
+    maintain()
+except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
+    sys.exit(str(error))
+PY
+}
 finish() {
     status=$?
     trap - EXIT
@@ -309,6 +449,11 @@ finish() {
     if [ "$phase" != committed ] && [ -n "$stage" ]; then
         if [ "$phase" != switching ]; then phase=unpublished; fi
         cleanup_release "$stage" "$phase" || echo "检查残留目录 / Check failed release: $stage" >&2
+        # A fully recovered candidate may contain data written during startup.
+        # Register it only. Never prune on a failed or interrupted deployment.
+        if [ "$phase" = switching ] && [ -d "$stage" ]; then
+            maintain_backups "$candidate" 0 || echo "备份登记失败 / Backup cleanup skipped" >&2
+        fi
     fi
     rm -f -- "$work/old" "$work/new" "$work/previous" "$work/history"
     rmdir "$work"
@@ -467,6 +612,7 @@ with (root / '.snet-files.json').open('x') as f:
     f.write('}')
 PY
     candidate=$(stat -c '%d:%i' -- "$stage")
+    if [ "$replace" = 1 ]; then archived=$(stat -c '%d:%i' -- "$dest"); fi
     phase=publishing
     move_release "$stage" "$dest" "$replace"
 else
@@ -586,10 +732,15 @@ if [ "$action" = deploy ]; then
         cleanup_release "$retired" retired || echo "旧包清理失败 / Retired release cleanup failed"
         if [ -d "$retired" ] && [[ "$retired" != "$stage" && ! "$retired" =~ ^releases/[0-9a-f]{32}$ ]] &&
             [ "$retired" != "$(readlink previous || true)" ]; then
-            move_release "$retired" "$stage" 0 || echo "旧版归档失败 / Could not archive: $retired"
+            if ! archived=$(stat -c '%d:%i' -- "$retired") || ! move_release "$retired" "$stage" 0; then
+                archived=""
+                echo "旧版归档失败 / Could not archive: $retired"
+            fi
         fi
         if [ -d "$stage" ]; then echo "保留旧版现场副本 / Backup retained: $stage"; fi
     fi
+    # The unit and both rollback links are committed. Cleanup is best effort.
+    maintain_backups "$archived" "$backupLimit" || echo "备份清理已跳过，请检查备份目录 / Backup cleanup skipped"
 fi
 if [ "$action" = deploy ] && [ -n "${listen:-}" ]; then echo "ASPNETCORE_URLS=$listen"; fi
 echo "systemd 进程运行中 / Service process is running: $dest"

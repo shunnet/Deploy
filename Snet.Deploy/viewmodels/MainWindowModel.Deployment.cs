@@ -23,6 +23,7 @@ internal sealed partial class MainWindowModel
         // 批量部署及重试均使用启动时的同一份策略，运行期间的调整只影响下次任务。
         int parallelLimit = ParallelLimit;
         bool stopAfterFailure = StopAfterFailure;
+        int backupLimit = BackupRetentionLimit;
         var catalog = packages.ToDictionary(profile => profile.Id);
         if (!await dialogs.ConfirmAsync(Translate("确认批量部署", "Confirm batch deployment"), Translate($"将部署 {targets.Length} 台。搜索框仅定位，不改变项目范围。\n", $"Deploy to {targets.Length} targets? Search only locates servers and does not restrict the project scope.\n") + string.Join("\n", targets.Select(t => t.Name + " · " + t.Host + " / " + string.Join(", ", PackageCatalog.ResolveIndexed(t, catalog).Select(p => p.Settings.Unit))))))
             return;
@@ -37,7 +38,7 @@ internal sealed partial class MainWindowModel
             {
                 if (c.IsCancellationRequested)
                     break;
-                var results = await Task.WhenAll(group.Select(t => DeployReservedAsync(t, cache)));
+                var results = await Task.WhenAll(group.Select(t => DeployReservedAsync(t, cache, backupLimit)));
                 if (stopAfterFailure && results.Contains(false))
                 {
                     Log(Translate("批次未全部完成，停止后续批次", "Batch incomplete. Subsequent batches stopped."), "Warn");
@@ -61,7 +62,7 @@ internal sealed partial class MainWindowModel
     {
         if (!Writable() || !Reserve([t], lifetime.Token))
             return;
-        try { await DeployReservedAsync(t, null); }
+        try { await DeployReservedAsync(t, null, BackupRetentionLimit); }
         finally { Release([t]); }
     });
 
@@ -98,8 +99,9 @@ internal sealed partial class MainWindowModel
     /// <summary>让只读操作先退出并释放连接，取消队列项时不创建新连接。</summary>
     /// <param name="target">待发布的服务器。</param>
     /// <param name="cache">共享构建缓存，单机发布时为空。</param>
+    /// <param name="backupLimit">启动本次部署时的每个服务备份保留数，零表示关闭清理。</param>
     /// <returns>所有包完成部署时返回真。</returns>
-    async Task<bool> DeployReservedAsync(Target target, BuildCache? cache)
+    async Task<bool> DeployReservedAsync(Target target, BuildCache? cache, int backupLimit)
     {
         var token = reservations.Token(target);
         if (token.IsCancellationRequested)
@@ -110,7 +112,7 @@ internal sealed partial class MainWindowModel
             UiCancellation.Request(running);
             await completed;
         }
-        return !token.IsCancellationRequested && await DeployAsync(target, cache, token);
+        return !token.IsCancellationRequested && await DeployAsync(target, cache, backupLimit, token);
     }
 
     /// <summary>
@@ -118,9 +120,10 @@ internal sealed partial class MainWindowModel
     /// </summary>
     /// <param name="t">当前操作的服务器。</param>
     /// <param name="cache">批次共享构建缓存，独立部署时为空。</param>
+    /// <param name="backupLimit">同一批次各服务共用的备份保留数，零表示关闭清理。</param>
     /// <param name="parent">上层批次的取消令牌。</param>
     /// <returns>操作完成后返回是否成功。</returns>
-    Task<bool> DeployAsync(Target t, BuildCache? cache, CancellationToken parent) => RunOperationAsync(t, "部署中", async ct =>
+    Task<bool> DeployAsync(Target t, BuildCache? cache, int backupLimit, CancellationToken parent) => RunOperationAsync(t, "部署中", async ct =>
     {
         if (t.Pin == "")
             throw new Exception(Translate("请先测试连接并确认指纹", "Test SSH and trust the fingerprint first"));
@@ -130,7 +133,7 @@ internal sealed partial class MainWindowModel
         {
             return await PackageRollout.RunTrackedAsync(t, selected, (target, remote, web, token) => EnsureRuntimeAsync(target, remote, token, web),
                 target => (cache ?? single!).GetPackageAsync(target), (msg, level) => Log(msg, level, t), stage => Advance(t, stage),
-                progress => deploymentUploads[t.SessionId] = progress, ct);
+                progress => deploymentUploads[t.SessionId] = progress, backupLimit, ct);
         }
         finally
         {

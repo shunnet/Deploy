@@ -73,9 +73,10 @@ internal sealed class DesktopDialogs : IDesktopDialogs
     /// <returns>仅在用户点击应用时返回真。</returns>
     public bool EditRollout(RolloutEditorViewModel editor)
     {
-        var dialog = new WorkspaceDialog(Owner, Translate("发布策略设置", "Rollout settings"), 560, 330, editor);
+        var dialog = new WorkspaceDialog(Owner, Translate("发布策略设置", "Rollout settings"), 580, 468, editor);
         dialog.Accept.ToolTip = Translate("应用", "Apply");
-        return dialog.ShowDialog() == true;
+        dialog.Accept.SetBinding(UIElement.IsEnabledProperty, new Binding(nameof(editor.CanApply)));
+        return dialog.ShowDialog() == true && editor.CanApply;
     }
 
     /// <summary>等待自检完成后才允许确认。</summary>

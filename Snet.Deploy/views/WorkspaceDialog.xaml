@@ -129,7 +129,10 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                                 <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <Grid.Resources>
                                 <Style x:Key="RolloutSection" TargetType="Border" BasedOn="{StaticResource PanelBar}">
@@ -189,16 +192,65 @@
                                         <snet:TextBlockEx Style="{StaticResource PrimaryText}"
                                             TextWrapping="Wrap" Text="{local:Text '失败时停止后续批次', 'Stop subsequent batches on failure'}"/>
                                     </DockPanel>
-                                    <ui:ToggleSwitch
+                                    <ui:ToggleSwitch x:Name="StopOnFailure"
                                         Grid.Column="1"
                                         AutomationProperties.Name="{local:Text '失败时停止后续批次', 'Stop subsequent batches on failure'}"
                                         IsChecked="{Binding StopAfterFailure,Mode=TwoWay}"/>
                                 </Grid>
                             </Border>
-                            <DockPanel Grid.Row="3" MinHeight="42" Margin="12,4">
-                                <md:PackIcon Kind="InformationOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                            <Border Grid.Row="3" Style="{StaticResource RolloutSection}">
+                                <DockPanel MinHeight="42">
+                                    <md:PackIcon Kind="InformationOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                                    <snet:TextBlockEx Style="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                        Text="{local:Text '预计批数按当前项目范围计算，搜索和翻页不影响部署范围。', 'The estimate covers the selected project. Search and pagination do not limit deployment.'}"/>
+                                </DockPanel>
+                            </Border>
+                            <Border x:Name="BackupBar" Grid.Row="4" Style="{StaticResource RolloutSection}" MinHeight="44">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <DockPanel>
+                                        <md:PackIcon Kind="History" Width="17" Height="17" Margin="0,0,8,0"/>
+                                        <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '备份自动清理', 'Automatic backup cleanup'}"/>
+                                    </DockPanel>
+                                    <ui:ToggleSwitch x:Name="CleanBackups" Grid.Column="1"
+                                        AutomationProperties.Name="{local:Text '备份自动清理', 'Automatic backup cleanup'}"
+                                        IsChecked="{Binding AutoCleanBackups,Mode=TwoWay}"/>
+                                </Grid>
+                            </Border>
+                            <Border Grid.Row="5" Style="{StaticResource RolloutSection}">
+                                <Grid MinHeight="42">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="48"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <DockPanel>
+                                        <md:PackIcon Kind="FolderOpenOutline" Width="17" Height="17" Margin="0,0,8,0"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" TextWrapping="Wrap"
+                                            Text="{local:Text '每个服务保留的备份数（1–100）', 'Backups per service (1–100)'}"/>
+                                    </DockPanel>
+                                    <ui:Button Grid.Column="1" Style="{StaticResource ActionButton}" Command="{Binding FewerBackupsCommand}"
+                                        ToolTip="{local:Text '减少备份保留数量', 'Keep fewer backups'}">
+                                        <md:PackIcon Kind="Minus"/>
+                                    </ui:Button>
+                                    <snet:TextBoxEx x:Name="RetentionInput" Grid.Column="2" Style="{StaticResource ToolInput}"
+                                        VerticalAlignment="Center" TextAlignment="Center" Padding="3,0" FontWeight="SemiBold"
+                                        AutomationProperties.Name="{local:Text '每个服务保留的备份数', 'Backups per service'}"
+                                        IsEnabled="{Binding AutoCleanBackups}" Text="{Binding BackupRetentionText,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"/>
+                                    <ui:Button Grid.Column="3" Style="{StaticResource ActionButton}" Command="{Binding MoreBackupsCommand}"
+                                        Margin="2,0,0,0" ToolTip="{local:Text '增加备份保留数量', 'Keep more backups'}">
+                                        <md:PackIcon Kind="Plus"/>
+                                    </ui:Button>
+                                </Grid>
+                            </Border>
+                            <DockPanel Grid.Row="6" MinHeight="44" Margin="12,4">
+                                <md:PackIcon Kind="ShieldCheckOutline" Width="17" Height="17" Margin="0,0,8,0"/>
                                 <snet:TextBlockEx Style="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap"
-                                    Text="{local:Text '预计批数按当前项目范围计算，搜索和翻页不影响部署范围。', 'The estimate covers the selected project. Search and pagination do not limit deployment.'}"/>
+                                    Text="{local:Text '部署成功后只清理已登记的旧备份，保留当前版本和上一版本。', 'After deployment succeeds, remove only older registered backups. Keep the current and previous releases.'}"/>
                             </DockPanel>
                         </Grid>
                     </ui:DynamicScrollViewer>
@@ -313,8 +365,19 @@
                         <DataTemplate DataType="{x:Type local:RolloutEditorViewModel}">
                             <DockPanel>
                                 <md:PackIcon Kind="Tune" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                    Text="{local:Text '本次会话所有项目共用，从下次批量部署起生效。', 'Shared by all projects in this session. Applies to the next batch deployment.'}"/>
+                                <snet:TextBlockEx TextWrapping="Wrap">
+                                    <snet:TextBlockEx.Style>
+                                        <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
+                                            <Setter Property="Text" Value="{local:Text '本次会话所有项目共用，备份策略适用于单台和批量部署。', 'Shared across projects this session. Cleanup applies to single and batch deployments.'}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CanApply}" Value="False">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                    <Setter Property="Text" Value="{local:Text '请输入 1 至 100 之间的整数作为备份保留数量。', 'Enter a whole number from 1 to 100 for backup retention.'}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </snet:TextBlockEx.Style>
+                                </snet:TextBlockEx>
                             </DockPanel>
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type local:ImportViewModel}">

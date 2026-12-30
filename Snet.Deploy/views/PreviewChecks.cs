@@ -506,7 +506,7 @@ internal static class PreviewChecks
     /// <summary>从工具栏打开共享策略，确认或取消后必须保留服务器选择和当前页。</summary>
     /// <param name="window">离线演示窗口。</param>
     /// <param name="model">提供策略值和当前选择的工作台模型。</param>
-    /// <param name="apply">是否应用修改后的并发数和失败开关。</param>
+    /// <param name="apply">是否应用修改后的批次和备份策略。</param>
     /// <returns>弹窗交互和布局检查任务。</returns>
     static async Task CheckRolloutAsync(MainWindow window, MainWindowModel model, bool apply)
     {
@@ -514,31 +514,39 @@ internal static class PreviewChecks
         int tab = model.Tab;
         int limit = model.ParallelLimit;
         bool stop = model.StopAfterFailure;
-        var check = InspectRolloutAsync(window, model.Summary.Total, limit, stop, apply);
+        bool cleanup = model.AutoCleanBackups;
+        int retention = model.BackupRetentionCount;
+        var check = InspectRolloutAsync(window, model, apply);
         model.RolloutCommand.Execute(null);
         await check;
         if (model.Current != before || model.Tab != tab || model.ParallelLimit != (apply ? limit + 1 : limit) ||
-            model.StopAfterFailure != (apply ? !stop : stop))
+            model.StopAfterFailure != (apply ? !stop : stop) || model.AutoCleanBackups != (apply || cleanup) ||
+            model.BackupRetentionCount != (apply ? 4 : retention) || model.BackupRetentionLimit != (apply ? 4 : cleanup ? retention : 0))
             throw new InvalidOperationException("Rollout dialog changed selection or failed to apply/cancel");
     }
 
     /// <summary>验证策略副本、上下限、动态批数、缩小窗口及确认操作。</summary>
     /// <param name="owner">弹窗所属的演示窗口。</param>
-    /// <param name="count">项目内不受列表筛选影响的服务器数。</param>
-    /// <param name="limit">打开对话框时的并发数。</param>
-    /// <param name="stop">打开对话框时的失败策略。</param>
+    /// <param name="model">提供当前批次和备份策略的工作台模型。</param>
     /// <param name="apply">是否确认本次修改。</param>
     /// <returns>弹窗检查任务。</returns>
-    static async Task InspectRolloutAsync(MainWindow owner, int count, int limit, bool stop, bool apply)
+    static async Task InspectRolloutAsync(MainWindow owner, MainWindowModel model, bool apply)
     {
+        int count = model.Summary.Total;
+        int limit = model.ParallelLimit;
+        bool stop = model.StopAfterFailure;
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
         var dialog = owner.OwnedWindows.OfType<WorkspaceDialog>().Single();
 
-        // 在常规和最小窗口中检查标题线是否贴边，四行内容是否共用同一左右留白。
+        // 常规和最小窗口都应使用贴边分隔线，所有行共用同一左右留白。
         void CheckRolloutEdges()
         {
             var title = Descendants(dialog.Body).OfType<System.Windows.Controls.Border>().Single(item => item.Name == "RolloutBar");
             var grid = (System.Windows.Controls.Grid)title.Parent;
+            var backup = grid.Children.OfType<System.Windows.Controls.Border>().Single(item => item.Name == "BackupBar");
+            if (!backup.IsVisible || backup.BorderThickness != title.BorderThickness || backup.BorderBrush == null ||
+                Math.Abs(backup.ActualWidth - grid.ActualWidth) > 1 || Math.Abs(backup.ActualHeight - title.ActualHeight) > 1)
+                throw new InvalidOperationException($"Rollout headers differ: {title.RenderSize}, {backup.RenderSize}");
             if (!title.IsVisible || title.ActualHeight < 44 || title.BorderBrush == null ||
                 title.BorderThickness != new Thickness(0, 0, 0, 1) || Math.Abs(title.ActualWidth - grid.ActualWidth) > 1)
                 throw new InvalidOperationException($"Rollout title {title.RenderSize}, content {grid.RenderSize}");
@@ -558,11 +566,15 @@ internal static class PreviewChecks
             CheckDialogEdges(dialog);
             CheckRolloutEdges();
             var editor = (RolloutEditorViewModel)dialog.DataContext;
-            var toggle = Descendants(dialog.Body).OfType<Ui.ToggleSwitch>().Single();
+            var toggle = Descendants(dialog.Body).OfType<Ui.ToggleSwitch>().Single(item => item.Name == "StopOnFailure");
+            var cleanup = Descendants(dialog.Body).OfType<Ui.ToggleSwitch>().Single(item => item.Name == "CleanBackups");
+            var input = Descendants(dialog.Body).OfType<TextBoxEx>().Single(item => item.Name == "RetentionInput");
             var stepper = Descendants(dialog.Body).OfType<Ui.Button>().ToArray();
             var less = stepper.Single(item => item.Command == editor.LessCommand);
             var more = stepper.Single(item => item.Command == editor.MoreCommand);
-            foreach (var action in new FrameworkElement[] { less, more, toggle })
+            var fewer = stepper.Single(item => item.Command == editor.FewerBackupsCommand);
+            var extra = stepper.Single(item => item.Command == editor.MoreBackupsCommand);
+            foreach (var action in new FrameworkElement[] { less, more, toggle, cleanup, fewer, input, extra })
             {
                 var label = Descendants((FrameworkElement)action.Parent).OfType<TextBlockEx>().First();
                 double center = label.TranslatePoint(new Point(0, label.ActualHeight / 2), action).Y;
@@ -571,6 +583,10 @@ internal static class PreviewChecks
             }
             if (editor.ParallelLimit != limit || toggle.IsChecked != stop || editor.BatchCount != (count + limit - 1) / limit)
                 throw new InvalidOperationException("Rollout initial values");
+            if (cleanup.IsChecked != model.AutoCleanBackups || input.IsEnabled != model.AutoCleanBackups ||
+                editor.BackupRetentionCount != model.BackupRetentionCount || input.Text != editor.BackupRetentionText ||
+                !dialog.Accept.IsEnabled || (!model.AutoCleanBackups && (fewer.IsEnabled || extra.IsEnabled)))
+                throw new InvalidOperationException("Backup initial values");
             if (!apply)
             {
                 Capture(dialog, "policy.png");
@@ -599,6 +615,37 @@ internal static class PreviewChecks
             toggle.SetCurrentValue(Ui.ToggleSwitch.IsCheckedProperty, !stop);
             if (editor.StopAfterFailure == stop || editor.BatchCount != (count + limit) / (limit + 1))
                 throw new InvalidOperationException("Rollout bindings");
+            cleanup.SetCurrentValue(Ui.ToggleSwitch.IsCheckedProperty, true);
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+            if (!input.IsEnabled || !editor.AutoCleanBackups || !fewer.IsEnabled || !extra.IsEnabled)
+                throw new InvalidOperationException("Backup retention controls disabled");
+            foreach (string invalid in new[] { "", "0", "-1", "101", "1.5", "x" })
+            {
+                input.SetCurrentValue(TextBoxEx.TextProperty, invalid);
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+                if (editor.CanApply || dialog.Accept.IsEnabled || fewer.IsEnabled || extra.IsEnabled)
+                    throw new InvalidOperationException($"Invalid backup retention accepted: {invalid}");
+            }
+            cleanup.SetCurrentValue(Ui.ToggleSwitch.IsCheckedProperty, false);
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+            if (input.IsEnabled || fewer.IsEnabled || extra.IsEnabled || !dialog.Accept.IsEnabled ||
+                input.Text != model.BackupRetentionCount.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                throw new InvalidOperationException("Disabling cleanup should restore the previous valid count");
+            cleanup.SetCurrentValue(Ui.ToggleSwitch.IsCheckedProperty, true);
+            input.SetCurrentValue(TextBoxEx.TextProperty, "2");
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+            fewer.Command.Execute(null);
+            if (editor.BackupRetentionCount != 1 || fewer.IsEnabled || !extra.IsEnabled)
+                throw new InvalidOperationException("Backup minimum");
+            input.SetCurrentValue(TextBoxEx.TextProperty, "99");
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+            extra.Command.Execute(null);
+            if (editor.BackupRetentionCount != 100 || !fewer.IsEnabled || extra.IsEnabled)
+                throw new InvalidOperationException("Backup maximum");
+            input.SetCurrentValue(TextBoxEx.TextProperty, "4");
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+            if (editor.BackupRetentionCount != 4 || !dialog.Accept.IsEnabled || !fewer.IsEnabled || !extra.IsEnabled)
+                throw new InvalidOperationException("Backup retention input");
             if (apply)
                 dialog.Accept.Command.Execute(null);
         }
@@ -2142,6 +2189,8 @@ internal static class PreviewChecks
                 Math.Abs(workspace.ProjectScopeIcon.TranslatePoint(new Point(0, workspace.ProjectScopeIcon.ActualHeight / 2), workspace.ProjectPicker).Y
                     - workspace.ProjectPicker.ActualHeight / 2) > 1)
                 throw new InvalidOperationException("Project icon");
+            if (model.AutoCleanBackups || model.BackupRetentionCount != 3 || model.BackupRetentionLimit != 0)
+                throw new InvalidOperationException("Backup cleanup defaults");
             await CheckRolloutAsync(window, model, false);
             var addPackageDialog = CaptureDialogAsync(window, "add-package.png");
             model.AddPackageCommand.Execute(null);

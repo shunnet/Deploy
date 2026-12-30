@@ -15,7 +15,7 @@ public static class PackageRollout
     public static Task<string> RunAsync(Target server, IReadOnlyList<PackageProfile> profiles,
         Func<Target, Remote, bool, CancellationToken, Task> ensureRuntime, Func<Target, Task<string>> build,
         Action<string, string> log, Action<int> advance, CancellationToken token) =>
-        RunTrackedAsync(server, profiles, ensureRuntime, build, log, advance, null, token);
+        RunTrackedAsync(server, profiles, ensureRuntime, build, log, advance, null, 0, token);
 
     /// <summary>按顺序发布并将每个包的远端上传应答与本次部署关联。</summary>
     /// <param name="server">目标服务器。</param>
@@ -25,11 +25,12 @@ public static class PackageRollout
     /// <param name="log">写入分阶段日志。</param>
     /// <param name="advance">通知当前部署阶段。</param>
     /// <param name="trackUpload">每个包开始上传时接收独立的进度记录。</param>
+    /// <param name="backupLimit">各部署目录在验证成功后保留的备份数，零表示关闭清理。</param>
     /// <param name="token">本次部署的取消令牌。</param>
     /// <returns>全部包部署完成的摘要。</returns>
     internal static async Task<string> RunTrackedAsync(Target server, IReadOnlyList<PackageProfile> profiles,
         Func<Target, Remote, bool, CancellationToken, Task> ensureRuntime, Func<Target, Task<string>> build,
-        Action<string, string> log, Action<int> advance, Action<UploadProgress>? trackUpload, CancellationToken token)
+        Action<string, string> log, Action<int> advance, Action<UploadProgress>? trackUpload, int backupLimit, CancellationToken token)
     {
         if (server.Pin == "")
             throw new InvalidOperationException(Translate("请先测试连接并确认指纹", "Test connection and verify host key first"));
@@ -68,7 +69,7 @@ public static class PackageRollout
             try
             {
                 advance(3);
-                await using var remote = new Remote(target) { TrackUpload = trackUpload };
+                await using var remote = new Remote(target) { TrackUpload = trackUpload, BackupRetentionLimit = backupLimit };
                 bool uploaded = false;
                 var result = await remote.UploadAsync(file, message => log(context.Format(message), uploaded ? "Deploy" : "SFTP"),
                     token, () => { uploaded = true; advance(4); });

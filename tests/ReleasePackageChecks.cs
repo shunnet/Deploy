@@ -10,7 +10,14 @@ internal static class ReleasePackageChecks
     /// <param name="reject">非法输入断言。</param>
     internal static void Run(string root, Action<bool, string> check, Action<Action, string> reject)
     {
-        const string prefix = "description='测试应用'\n";
+        var target = new Target
+        {
+            Name = "Test", Project = "Demo", Host = "127.0.0.1", Source = Path.Combine(root, "Demo.csproj"),
+            Entry = "Demo.dll", UnitDescription = "测试应用", DotnetPath = "/usr/bin/dotnet"
+        };
+        CheckBackupRetention(target, check, reject);
+        using var remote = new Remote(target) { BackupRetentionLimit = Remote.MaximumBackupRetention };
+        var prefix = remote.DeploymentVariables("deploy", Guid.NewGuid().ToString("N"), false, "1.0.0") + remote.AdminPrefix();
         var command = Remote.Script("deploy", prefix);
         var data = command.Split("$(echo ", StringSplitOptions.None)[1].Split(" | ", StringSplitOptions.None)[0];
         using var bytes = new MemoryStream(Convert.FromBase64String(data));
@@ -43,5 +50,29 @@ internal static class ReleasePackageChecks
                 reject(() => Package.Check(path, "Demo.dll", 11), "Reject unsafe or conflicting release path " + extra);
             File.Delete(path);
         }
+    }
+
+    /// <summary>本地验证传给脚本的备份上限，确保预检和两种回滚都不会触发清理。</summary>
+    /// <param name="target">仅用于构造命令的测试目标。</param>
+    /// <param name="check">成功场景断言。</param>
+    /// <param name="reject">非法输入断言。</param>
+    static void CheckBackupRetention(Target target, Action<bool, string> check, Action<Action, string> reject)
+    {
+        string id = Guid.NewGuid().ToString("N");
+        using var original = new Remote(target);
+        check(original.DeploymentVariables("deploy", id, false, "").Contains("\nbackupLimit=0\n"),
+            "Existing deployments keep automatic backup cleanup off by default");
+        foreach (int limit in new[] { 1, 3, 100 })
+        {
+            using var configured = new Remote(target) { BackupRetentionLimit = limit };
+            check(configured.DeploymentVariables("deploy", id, false, "1.0.0").Contains($"\nbackupLimit={limit}\n") &&
+                configured.DeploymentVariables("check", id, false, "").Contains("\nbackupLimit=0\n") &&
+                configured.DeploymentVariables("rollback", id, false, "").Contains("\nbackupLimit=0\n") &&
+                configured.DeploymentVariables("rollback", id, true, "").Contains("\nbackupLimit=0\n"),
+                $"Backup limit {limit} is scoped to deployments only");
+        }
+        foreach (int invalid in new[] { -1, 101 })
+            reject(() => { using var session = new Remote(target) { BackupRetentionLimit = invalid }; },
+                $"Reject invalid backup limit {invalid} before SSH");
     }
 }

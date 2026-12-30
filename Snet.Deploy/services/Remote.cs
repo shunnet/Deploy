@@ -17,6 +17,17 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     /// <summary>上传开始时将本包的写入确认记录交给当前服务器的连接监视器。</summary>
     internal Action<UploadProgress>? TrackUpload { get; init; }
 
+    /// <summary>每个部署目录允许配置的最大备份保留数。</summary>
+    internal const int MaximumBackupRetention = 100;
+
+    /// <summary>当前部署会话的备份保留数，零表示关闭清理。该值不进入服务器或部署包配置。</summary>
+    internal int BackupRetentionLimit
+    {
+        get;
+        init => field = value is >= 0 and <= MaximumBackupRetention ? value : throw new InvalidDataException(
+            Translate("备份保留数量超出范围", "Backup retention count is out of range"));
+    }
+
     /// <summary>
     /// 在后台创建本次登录独享的参数。所有 SSH、交互终端和 SFTP 均使用相同的路由判断。
     /// </summary>
@@ -248,17 +259,29 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     /// <returns>远端脚本的执行结果。</returns>
     internal Task<string> ApplyAsync(string action, string id, CancellationToken ct, bool restoreConfiguration, string version = "")
     {
+        var vars = DeploymentVariables(action, id, restoreConfiguration, version);
+        // 大体积现场文件的复制可能超过原来的四分钟，仍响应用户取消和独立的断线检测。
+        return RunAsync(Script("deploy", vars + AdminPrefix()), ct, action == "deploy" ? 3600 : 240, !t.UserService);
+    }
+
+    /// <summary>校验部署参数并生成脚本变量，预检和手动回滚始终关闭备份清理。</summary>
+    /// <param name="action">预检、部署或回滚标识。</param>
+    /// <param name="id">当前操作的无分隔符 GUID。</param>
+    /// <param name="restoreConfiguration">回滚时是否一并还原服务配置。</param>
+    /// <param name="version">本次发布包的版本号。</param>
+    /// <returns>不含凭据的 Bash 变量赋值文本。</returns>
+    internal string DeploymentVariables(string action, string id, bool restoreConfiguration, string version)
+    {
         t.Validate();
         if (restoreConfiguration && action != "rollback" || version != "" && !Target.ValidVersion(version)
             || action is not ("check" or "deploy" or "rollback") || !Guid.TryParseExact(id, "N", out _))
             throw new InvalidDataException();
-        string vars = $"runtime='{t.DotnetPath}'\nargs='{t.Arguments}'\nlisten='{t.ListenUrl}'\nenvironment='{t.EnvironmentLines}'\n" +
+        int backupLimit = action == "deploy" ? BackupRetentionLimit : 0;
+        return $"runtime='{t.DotnetPath}'\nargs='{t.Arguments}'\nlisten='{t.ListenUrl}'\nenvironment='{t.EnvironmentLines}'\n" +
             $"description='{t.UnitDescription}'\nrestartSec={t.RestartSeconds}\nrestart={t.RestartPolicy}\npreserve={(t.PreserveProduction ? 1 : 0)}\nversion='{version}'\n" +
             ServiceVariables() + $"entry='{t.Entry}'\nnet={t.Net}\n" +
             $"machine={(t.Arch == "x64" ? "x86_64" : "aarch64")}\nhealth='{t.HealthUrl}'\nenable={(t.Enable ? "enable" : "disable")}\n" +
-            $"restoreConfiguration={(restoreConfiguration ? 1 : 0)}\naction={action}\nid={id}\narchive='/tmp/snet-{id}.zip'\n";
-        // 大体积现场文件的复制可能超过原来的四分钟，仍响应用户取消和独立的断线检测。
-        return RunAsync(Script("deploy", vars + AdminPrefix()), ct, action == "deploy" ? 3600 : 240, !t.UserService);
+            $"backupLimit={backupLimit}\nrestoreConfiguration={(restoreConfiguration ? 1 : 0)}\naction={action}\nid={id}\narchive='/tmp/snet-{id}.zip'\n";
     }
 
     /// <summary>检测 SSH 非交互环境及 Ubuntu 常见安装目录，优先完整的 Web 运行时。</summary>

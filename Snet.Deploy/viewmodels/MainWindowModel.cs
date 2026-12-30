@@ -86,6 +86,23 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         private set => SetProperty(() => StopAfterFailure, value);
     }
 
+    /// <summary>本次会话是否在部署成功后清理该服务的过期备份，默认关闭。</summary>
+    public bool AutoCleanBackups
+    {
+        get => GetProperty(() => AutoCleanBackups);
+        private set => SetProperty(() => AutoCleanBackups, value);
+    }
+
+    /// <summary>每个服务目录保留的最新备份份数，关闭清理时仍保留本次会话的选择。</summary>
+    public int BackupRetentionCount
+    {
+        get => GetProperty(() => BackupRetentionCount);
+        private set => SetProperty(() => BackupRetentionCount, value);
+    }
+
+    /// <summary>供本次部署捕获的保留上限，零表示禁用自动清理。</summary>
+    internal int BackupRetentionLimit => AutoCleanBackups ? BackupRetentionCount : 0;
+
     /// <summary>当前目标的完整 SSH 地址。</summary>
     public string Endpoint => Current == null ? "" : $"{Current.User}@{Current.Host}:{Current.Port}";
 
@@ -260,11 +277,14 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <summary>编辑本次会话的共享发布策略，取消时保留原值和当前服务器页签。</summary>
     void EditRollout()
     {
-        var editor = new RolloutEditorViewModel(Visible().Count(), ParallelLimit, StopAfterFailure);
+        var editor = new RolloutEditorViewModel(Visible().Count(), ParallelLimit, StopAfterFailure,
+            AutoCleanBackups, BackupRetentionCount);
         if (!dialogs.EditRollout(editor))
             return;
         ParallelLimit = editor.ParallelLimit;
         StopAfterFailure = editor.StopAfterFailure;
+        AutoCleanBackups = editor.AutoCleanBackups;
+        BackupRetentionCount = editor.BackupRetentionCount;
     }
 
     /// <summary>仅更新对应行的状态绑定。</summary>

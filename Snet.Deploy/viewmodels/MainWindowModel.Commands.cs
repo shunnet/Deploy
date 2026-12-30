@@ -84,6 +84,7 @@ internal sealed partial class MainWindowModel
         preview = options.Preview;
         ParallelLimit = 2;
         StopAfterFailure = true;
+        BackupRetentionCount = 3;
         if (preview && !options.Arguments.Contains("--empty"))
         {
             Demo();

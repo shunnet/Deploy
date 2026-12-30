@@ -571,3 +571,150 @@ db.close()
 PY
 )
 echo "OK 256 nested site files, independent 2 MiB model and SQLite integrity after a same-version deployment"
+
+# A successful deployment is the only time the tool may prune registered backups.
+(
+  unset backupLimit
+  export base="$root/retention" service=retention version=2.0 description=running
+  unit="$root/units/retention.service"
+  snapshot="$root/units/.snet-retention.previous"
+  index="$base/backups/.snet-backups.json"
+  backup_path() { printf '%s/backups/%032d' "$base" "$1"; }
+  update_site() {
+    # Each outgoing directory contains a real change, so it must be archived.
+    echo "site-$1" > "$base/current/config/site/.private.ini"
+    package "build-$1"
+    run deploy "$1"
+  }
+
+  package original
+  version=1.0 description=original run deploy 41
+  cp "$unit" "$root/original.unit"
+  mkdir -p "$base/current/config/site"
+  echo baseline > "$base/current/config/site/.private.ini"
+  package running
+  run deploy 42
+  cp "$snapshot" "$root/expected.snapshot"
+  cp "$unit" "$root/running.unit"
+  # The oldest backup has the highest ID and a future mtime. Neither orders backups.
+  touch -d '2035-01-01 UTC' "$base/current"
+  update_site 55
+  backupLimit=0 update_site 53
+  backupLimit=100 update_site 54
+  for n in 55 53 54; do
+    test "$(cat "$(backup_path "$n")/config/site/.private.ini")" = "site-$n"
+  done
+  # A complete lookalike, a link to an active release and a manual folder are not registered.
+  cp -a "$(backup_path 55)" "$(backup_path 43)"
+  ln -s "$base/current" "$(backup_path 44)"
+  mkdir "$base/backups/manual"
+  echo keep > "$base/backups/manual/note"
+  for limit in -1 101 invalid; do
+    backupLimit="$limit" reject 'Invalid backup retention' run deploy 45
+  done
+  test "$(cat "$base/current/Demo.dll")" = build-54
+  backupLimit=2 update_site 52
+  test ! -e "$(backup_path 55)"
+  test ! -e "$(backup_path 53)"
+  test "$(cat "$(backup_path 54)/config/site/.private.ini")" = site-54
+  test "$(cat "$(backup_path 52)/config/site/.private.ini")" = site-52
+  test "$(cat "$(backup_path 43)/config/site/.private.ini")" = site-55
+  test -L "$(backup_path 44)"
+  test "$(cat "$base/backups/manual/note")" = keep
+  cmp "$snapshot" "$root/expected.snapshot"
+  echo "OK disabled and bounded retention, registration order, untouched legacy and unrelated backups"
+
+  # Even a failed candidate that writes data is archived without pruning on recovery.
+  package bad
+  touch "$root/change-on-start"
+  backupLimit=1 reject 'Service failed or restarted' run deploy 56
+  rm "$root/change-on-start"
+  grep -Fq 'Previous state restored' "$root/rejected"
+  test "$(cat "$base/current/Demo.dll")" = build-52
+  test "$(cat "$base/current/config/site/.private.ini")" = site-52
+  test "$(cat "$(backup_path 56)/config/site/.private.ini")" = 'failed deployment'
+  test -d "$(backup_path 54)"
+  test -d "$(backup_path 52)"
+  cmp "$unit" "$root/running.unit"
+  cmp "$snapshot" "$root/expected.snapshot"
+  backupLimit=1 restoreConfiguration=1 run rollback 57
+  test "$(cat "$base/current/Demo.dll")" = original
+  test "$(cat "$base/previous/Demo.dll")" = build-52
+  cmp "$unit" "$root/original.unit"
+  backupLimit=1 restoreConfiguration=1 run rollback 58
+  cmp "$unit" "$root/running.unit"
+  test -d "$(backup_path 54)"
+  test -d "$(backup_path 52)"
+  test -d "$(backup_path 56)"
+  # No local changes this time. A lower limit must still apply to existing backups.
+  package clean
+  backupLimit=1 run deploy 59
+  test ! -e "$(backup_path 59)"
+  test ! -e "$(backup_path 54)"
+  test ! -e "$(backup_path 52)"
+  test -d "$(backup_path 56)"
+  test "$(cat "$base/current/Demo.dll")" = clean
+  test "$(cat "$base/previous/Demo.dll")" = original
+  cmp "$snapshot" "$root/expected.snapshot"
+  echo "OK recovery and manual rollback never prune, and the next clean deployment applies a lower limit"
+
+  # Simulate interrupted recovery. The old release in staging must remain outside retention.
+  sed '/^recover() {/a\    return 1' "$root/run.sh" > "$root/incomplete.sh"
+  package bad
+  backupLimit=1 action=deploy id="$(printf '%032d' 60)" reject 'Recovery incomplete' bash "$root/incomplete.sh"
+  test "$(cat "$(backup_path 60)/Demo.dll")" = clean
+  test -d "$(backup_path 56)"
+  test "$(cat "$base/current/Demo.dll")" = bad
+  rm "$base/current/fail"
+  backupLimit=1 update_site 61
+  backupLimit=1 update_site 62
+  test ! -e "$(backup_path 56)"
+  test ! -e "$(backup_path 61)"
+  test -d "$(backup_path 62)"
+  test "$(cat "$(backup_path 60)/Demo.dll")" = clean
+
+  # A replaced registered directory and a damaged registry must never lead to unsafe deletion.
+  mv "$(backup_path 62)" "$root/saved-62"
+  ln -s "$base/previous" "$(backup_path 62)"
+  backupLimit=1 update_site 63
+  test -L "$(backup_path 62)"
+  test "$(cat "$base/previous/Demo.dll")" = original
+  test -d "$(backup_path 63)"
+
+  # Simulate a release mounted from a backup, without requiring mount privileges.
+  # A skipped pass must leave its newly archived backup registered for the next pass.
+  sed '/^            mount = os.fsdecode(raw)$/a\            mount = base + "/releases/1.0"' "$root/run.sh" > "$root/mounted.sh"
+  echo site-65 > "$base/current/config/site/.private.ini"
+  package build-65
+  backupLimit=1 action=deploy id="$(printf '%032d' 65)" bash "$root/mounted.sh" > "$root/mounted-warning" 2>&1
+  grep -Fq 'Mounted release tree' "$root/mounted-warning"
+  test -d "$(backup_path 63)"
+  test -d "$(backup_path 65)"
+  grep -Fq "$(printf '%032d' 65)" "$index"
+  sed 's/^            shutil.rmtree(name)$/            raise OSError("cleanup interrupted")/' "$root/run.sh" > "$root/cleanup-error.sh"
+  echo site-66 > "$base/current/config/site/.private.ini"
+  package build-66
+  backupLimit=1 action=deploy id="$(printf '%032d' 66)" bash "$root/cleanup-error.sh" > "$root/delete-warning" 2>&1
+  grep -Fq 'cleanup interrupted' "$root/delete-warning"
+  grep -Fq "$(printf '%032d' 66)" "$index"
+  test -d "$(backup_path 63)"
+  test -d "$(backup_path 65)"
+  test -d "$(backup_path 66)"
+  backupLimit=1 update_site 67
+  test ! -e "$(backup_path 63)"
+  test ! -e "$(backup_path 65)"
+  test ! -e "$(backup_path 66)"
+  test -d "$(backup_path 67)"
+  echo "OK mounted releases and interrupted cleanup defer pruning until a safe deployment"
+
+  printf '{broken\n' > "$index"
+  backupLimit=1 update_site 64 > "$root/retention-warning" 2>&1
+  grep -Fq 'Backup cleanup skipped' "$root/retention-warning"
+  test -d "$(backup_path 67)"
+  test -d "$(backup_path 64)"
+  test "$(cat "$base/current/Demo.dll")" = build-64
+  test "$(cat "$base/previous/Demo.dll")" = original
+  cmp "$snapshot" "$root/expected.snapshot"
+  test -e "$root/active"
+  echo "OK incomplete recovery, replaced backup links and invalid registry preserve data and live services"
+)

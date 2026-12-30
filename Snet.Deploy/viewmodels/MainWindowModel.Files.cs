@@ -6,6 +6,7 @@ namespace Snet.Deploy;
 internal sealed partial class MainWindowModel
 {
     readonly ConditionalWeakTable<Target, FileBrowserViewModel> browsers = new();
+    Task openingFiles = Task.CompletedTask;
 
     /// <summary>验证成功后才允许展示当前服务器的文件。</summary>
     public bool FilesVisible => Tab == 6 && HasConnection(Current);
@@ -38,10 +39,11 @@ internal sealed partial class MainWindowModel
                     if (host.State is "传输中" or "管理文件" or "解压中" || !IsolatedReadFailure(host))
                         MarkDisconnected(host);
                 }, owner?.Name, PrepareInstall);
+            browser.TransferCompleted += host => QueueTrayNotice(host, TrayNoticeKind.Transfer);
             browsers.Add(target, browser);
         }
         Files = browser;
-        _ = RunGuardedAsync(Files.ShowAsync);
+        openingFiles = RunGuardedAsync(Files.ShowAsync);
     }
 
     /// <summary>仅从当前目录切入已核验主机的命令台，不向后台或已有会话发送命令。</summary>
@@ -80,6 +82,7 @@ internal sealed partial class MainWindowModel
     {
         Files?.Hide();
         Files = null;
+        openingFiles = Task.CompletedTask;
     }
 
     /// <summary>只暂停断线服务器的工作区，包括切换页签或主机后仍在后台传输的队列。</summary>

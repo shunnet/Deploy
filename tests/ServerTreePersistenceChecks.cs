@@ -120,6 +120,7 @@ internal static class ServerTreePersistenceChecks
                 template with { Name = "Outside", Host = "127.0.0.4", Project = "Other" }],
             [monitor, worker], groups: [new("Plant", "Line/Spare")]);
         var options = new StartupOptions(false, false, []);
+        await TrayPreferenceChecks.CheckWorkspaceAsync(options, Require);
         using (var model = new MainWindowModel(new DesktopDialogs(), options))
         {
             await model.WorkspaceReady;

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -11,6 +12,7 @@ public partial class TerminalPanel : UserControl
     bool scrollPending;
     double readingOffset;
     private Window? host;
+    private readonly TerminalColorizer colorizer;
 
     /// <summary>使工作台的离线提示始终处于命令台可用区域中央。</summary>
     public static readonly DependencyProperty PromptMarginProperty = DependencyProperty.Register(nameof(PromptMargin),
@@ -27,11 +29,23 @@ public partial class TerminalPanel : UserControl
     public TerminalPanel()
     {
         InitializeComponent();
+        colorizer = new TerminalColorizer(TerminalOutput);
         DataObject.AddPastingHandler(TerminalInput, CheckPaste);
         DataObject.AddPastingHandler(SudoInput, CheckPaste);
         SudoInput.IsVisibleChanged += HandleInputState;
         InputNotice.IsVisibleChanged += HandleInputState;
-        DataContextChanged += (_, _) => SudoInput.Password = "";
+        DataContextChanged += (_, e) =>
+        {
+            SudoInput.Password = "";
+            if (e.OldValue is TerminalViewModel previous)
+                PropertyChangedEventManager.RemoveHandler(previous, HandleOutputChanged, nameof(TerminalViewModel.Frame));
+            if (e.NewValue is TerminalViewModel current)
+                PropertyChangedEventManager.AddHandler(current, HandleOutputChanged, nameof(TerminalViewModel.Frame));
+            followOutput = true;
+            readingOffset = 0;
+            colorizer.Display(TerminalFrame.Empty);
+            UpdateOutput();
+        };
         TerminalInput.IsVisibleChanged += HandleInputState;
         TerminalInput.IsEnabledChanged += HandleInputState;
         QuickPane.ReturnToInput = MoveCaretToEnd;
@@ -45,6 +59,7 @@ public partial class TerminalPanel : UserControl
                 panel.Resize(QuickPane.ActualWidth);
         };
         IsVisibleChanged += UpdateQuickPanel;
+        IsVisibleChanged += (_, _) => UpdateOutput();
         Loaded += (_, _) =>
         {
             host = Window.GetWindow(this);
@@ -222,12 +237,21 @@ public partial class TerminalPanel : UserControl
         followOutput = e.ExtentHeight - e.ViewportHeight - readingOffset <= 1;
     }
 
-    /// <summary>合并同一帧内的输出更新。停留在底部时自动跟随，向上翻阅时保留阅读位置。</summary>
-    /// <param name="sender">只读输出框。</param>
-    /// <param name="e">输出文本变化。</param>
-    void HandleOutputChanged(object sender, TextChangedEventArgs e)
+    /// <summary>仅同步当前终端的输出和显示属性。</summary>
+    /// <param name="sender">会话视图模型。</param>
+    /// <param name="e">终端画面变化。</param>
+    private void HandleOutputChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (TerminalOutput.Text.Length == 0)
+        if (ReferenceEquals(DataContext, sender)) UpdateOutput();
+    }
+
+    /// <summary>不可见期间暂停排版，重新显示时读取最新画面。向上翻阅时保留阅读位置。</summary>
+    private void UpdateOutput()
+    {
+        var frame = (DataContext as TerminalViewModel)?.Frame ?? TerminalFrame.Empty;
+        if (!IsVisible && frame.Text.Length > 0) return;
+        colorizer.Display(frame);
+        if (frame.Text.Length == 0)
         {
             followOutput = true;
             readingOffset = 0;
@@ -240,6 +264,7 @@ public partial class TerminalPanel : UserControl
             scrollPending = false;
             if (!IsVisible)
                 return;
+            if (TerminalOutput.SelectionLength > 0) return;
             if (followOutput)
                 TerminalOutput.ScrollToEnd();
             else

@@ -8,6 +8,7 @@ internal static class TerminalChecks
     /// <returns>预览命令与清理验证完成的任务。</returns>
     public static async Task RunAsync()
     {
+        CheckColors();
         var target = new Target { Host = "preview.invalid", Secret = "sample-secret", SudoPassword = "sample-admin" };
         Reject(target with { Approved = true, Pin = "test" });
         Reject(target with { SshVerified = true, Pin = "test" });
@@ -70,6 +71,39 @@ internal static class TerminalChecks
         await terminal.StartAsync();
         Require(!terminal.Connected && !terminal.SendCommand.CanExecute(null) && terminal.Output == "" && lost == 0, "terminal disposal");
         Console.WriteLine("OK terminal trust, bounded stream, ANSI, offline input, history and disposal");
+    }
+
+    /// <summary>逐字符模拟 SSH 分包，覆盖 SGR 的状态、边界、控制字符串过滤和高频环形覆盖。</summary>
+    private static void CheckColors()
+    {
+        var buffer = new TerminalBuffer();
+        const string sample = "\u001b[1;4;31;104m中😀\u001b[22;24;7;39;49m!\u001b[27m " +
+                              "\u009b38;5;214;48;2;0;127;255mA\u001b[mZ\u001b[38:2::4:5:6mB\u001b[0m";
+        for (int i = 0; i < sample.Length; i++) buffer.Append(sample.AsSpan(i, 1));
+        string? plain = buffer.ReadChanges(out int lines, out var spans);
+        Require(plain == "中😀! AZB" && lines == 0 && spans.Length == 4 &&
+                spans[0] == new TerminalSpan(0, 3, new TerminalStyle(2, 13, true, true, false)) &&
+                spans[1] == new TerminalSpan(3, 4, new TerminalStyle(0, 0, false, false, true)) &&
+                spans[2] == new TerminalSpan(5, 6, new TerminalStyle(215, 0x1007FFF, false, false, false)) &&
+                spans[3] == new TerminalSpan(7, 8, new TerminalStyle(0x1040506, 0, false, false, false)), "split SGR attributes");
+        Require(buffer.ReadChanges(out _, out var empty) == null && empty.Length == 0, "idle color snapshot");
+        buffer.Clear();
+        buffer.Append("\u001b]52;c;secret\u001b[34mno\u001b\\\u001bPsecret\u009c\u001b[31m22%\r");
+        buffer.Append("\u001b[32m😀\b40%\u001b[0m\u001b]8;;https://example.invalid\u0007!\u001b]8;;\a");
+        Require(buffer.ReadChanges(out _, out spans) == "40%!" && spans.Length == 1 &&
+                spans[0] == new TerminalSpan(0, 3, new TerminalStyle(3, 0, false, false, false)), "progress and control strings");
+        buffer.Clear();
+        buffer.Append("\u001b[38;5;999m\u001b[" + new string('1', 130) + "m\u001b[?2004h");
+        buffer.Append("\u001b[1;93m[sudo]\u001b[0m password for deploy: ");
+        Require(TerminalViewModel.IsPasswordPrompt(buffer.ReadChanges(out _, out spans)!) &&
+                spans.Length == 1 && spans[0].Style.Foreground == 12, "colored prompt and malformed CSI");
+        buffer.Clear();
+        buffer.Append(string.Concat(Enumerable.Repeat("\u001b[31ma\u001b[32mb", 20000)));
+        Require(buffer.ReadChanges(out _, out spans) is { Length: 32768 } && spans.Length == 2048 &&
+                spans[^1].End == 32768 && spans[^1].Style.Foreground == 3, "bounded SGR storm");
+        buffer.Clear();
+        buffer.Append("plain");
+        Require(buffer.ReadChanges(out _, out spans) == "plain" && spans.Length == 0, "reset stale colors");
     }
 
     /// <summary>模拟普通安装器的分段权限报错，确保管理员重试不自动发送且不跨终端。</summary>

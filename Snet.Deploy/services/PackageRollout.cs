@@ -28,11 +28,12 @@ public static class PackageRollout
     /// <param name="backupLimit">各部署目录在验证成功后保留的备份数，零表示关闭清理。</param>
     /// <param name="sourceUnavailable">仅在本地来源检查失败时请求工作台刷新，不将 SSH 或构建异常标记为文件缺失。</param>
     /// <param name="token">本次部署的取消令牌。</param>
+    /// <param name="trackPackage">通知当前处理的单个包名，避免用工作台选中项推断批次进度。</param>
     /// <returns>全部包部署完成的摘要。</returns>
     internal static async Task<string> RunTrackedAsync(Target server, IReadOnlyList<PackageProfile> profiles,
         Func<Target, Remote, bool, CancellationToken, Task> ensureRuntime, Func<Target, Task<string>> build,
         Action<string, string> log, Action<int> advance, Action<UploadProgress>? trackUpload, int backupLimit,
-        Action? sourceUnavailable, CancellationToken token)
+        Action? sourceUnavailable, CancellationToken token, Action<string>? trackPackage = null)
     {
         token.ThrowIfCancellationRequested();
         PackageCatalog.Materialize([server], profiles);
@@ -47,6 +48,7 @@ public static class PackageRollout
             var key = (target.Source, target.Entry, target.Net);
             if (sources.ContainsKey(key))
                 continue;
+            trackPackage?.Invoke(profile.Name);
             try
             {
                 sources.Add(key, await Task.Run(() => SourceInfo.CheckPrerequisites(target, token), token));
@@ -68,6 +70,7 @@ public static class PackageRollout
             token.ThrowIfCancellationRequested();
             var target = profile.Bind(server);
             var context = new DeploymentLog(server.Name, profile.Name);
+            trackPackage?.Invoke(profile.Name);
             try
             {
                 advance(1);
@@ -95,6 +98,7 @@ public static class PackageRollout
             token.ThrowIfCancellationRequested();
             try
             {
+                trackPackage?.Invoke(selected[done].Name);
                 advance(3);
                 await using var remote = new Remote(target) { TrackUpload = trackUpload, BackupRetentionLimit = backupLimit };
                 bool uploaded = false;

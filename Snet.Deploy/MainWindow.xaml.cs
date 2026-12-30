@@ -12,6 +12,7 @@ namespace Snet.Deploy;
 public partial class MainWindow : WindowBase
 {
     bool waitingForViewSave;
+    bool messageOpen;
 
     /// <summary>由 InjectionWpf 自动绑定的主窗口模型。</summary>
     MainWindowModel Model => (MainWindowModel)DataContext;
@@ -39,6 +40,7 @@ public partial class MainWindow : WindowBase
             Height = Math.Min(Height, area.Height);
         }
         AddHandler(DialogHost.DialogOpenedEvent, new DialogOpenedEventHandler(OnMessageOpened));
+        AddHandler(DialogHost.DialogClosedEvent, new DialogClosedEventHandler((_, _) => messageOpen = false));
         using var stream = typeof(App).Assembly.GetManifestResourceStream("Snet.Deploy.icon.ico")!;
         Icon = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
 
@@ -53,7 +55,12 @@ public partial class MainWindow : WindowBase
             Model.Relocalize();
         });
         Closing += OnWindowClosing;
-        Closed += (_, _) => Model.Dispose();
+        Closed += (_, _) =>
+        {
+            tray?.Dispose();
+            tray = null;
+            Model.Dispose();
+        };
         if (!options.Preview)
             Loaded += RestoreLayout;
     }
@@ -80,6 +87,7 @@ public partial class MainWindow : WindowBase
             WindowState = WindowState.Maximized;
         SizeChanged += RememberLayout;
         StateChanged += RememberLayout;
+        InitializeTray();
     }
 
     /// <summary>最大化时保留还原尺寸，不将最小化状态写入下次启动偏好。</summary>
@@ -88,7 +96,11 @@ public partial class MainWindow : WindowBase
     void RememberLayout(object? sender, EventArgs e)
     {
         if (WindowState == WindowState.Minimized || !IsLoaded)
+        {
+            if (IsLoaded && Model.TraySettings.MinimizeToTray && IsVisible)
+                TryHideToTray();
             return;
+        }
         if (WindowState == WindowState.Maximized)
             Model.RememberLayout(RestoreBounds.Width, RestoreBounds.Height, true);
         else
@@ -100,16 +112,45 @@ public partial class MainWindow : WindowBase
     /// <param name="e">在偏好写入期间取消本次关闭，避免释放会话时中断保存。</param>
     async void OnWindowClosing(object? sender, CancelEventArgs e)
     {
-        if (e.Cancel || Model.CanClose(out var pendingViewSave))
+        if (e.Cancel || sessionEnding || Dispatcher.HasShutdownStarted)
+            return;
+        if (tray != null && (messageOpen || waitingForViewSave || !exitConfirmed && confirmingExit))
+        {
+            e.Cancel = true;
+            return;
+        }
+        if (!exitRequested && Model.TraySettings.CloseToTray && TryHideToTray())
+        {
+            e.Cancel = true;
+            return;
+        }
+        if (!exitConfirmed && tray != null && (Model.TrayBusy || Model.Terminal?.Connected == true))
+        {
+            e.Cancel = true;
+            await ConfirmTrayExitAsync();
+            return;
+        }
+        if (Model.CanClose(out var pendingViewSave))
             return;
         e.Cancel = true;
-        if (pendingViewSave == null || waitingForViewSave)
+        if (pendingViewSave == null && exitConfirmed)
+        {
+            await WaitForTasksAsync();
             return;
+        }
+        if (pendingViewSave == null || waitingForViewSave)
+        {
+            if (pendingViewSave == null)
+                exitConfirmed = exitRequested = false;
+            return;
+        }
         waitingForViewSave = true;
         bool saved = await pendingViewSave;
         waitingForViewSave = false;
         if (saved && IsLoaded && !Dispatcher.HasShutdownStarted)
             Close();
+        else
+            exitConfirmed = exitRequested = false;
     }
 
     /// <summary>切换 32 位客户端主题，在主题资源更新后同步合成层颜色。</summary>
@@ -130,6 +171,9 @@ public partial class MainWindow : WindowBase
     /// <param name="e">弹出内容和会话信息。</param>
     void OnMessageOpened(object sender, DialogOpenedEventArgs e)
     {
+        messageOpen = true;
+        if (Model.InTray)
+            RestoreFromTray();
         if (e.Session.Content is Snet.Windows.Controls.message.OKCancel message)
             _ = Dispatcher.InvokeAsync(() => PrepareMessage(message), System.Windows.Threading.DispatcherPriority.ContextIdle);
     }

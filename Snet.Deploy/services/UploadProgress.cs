@@ -9,6 +9,24 @@ internal sealed class UploadProgress : IProgress<UploadFileProgressReport>
     readonly object gate = new();
     long acknowledged;
     long lastResponse;
+    long total;
+    long started;
+
+    /// <summary>发送线程打开 ZIP 后读取的长度，托盘无需额外查询本地文件。</summary>
+    internal long Total => Interlocked.Read(ref total);
+
+    /// <summary>打开本地 ZIP 后开始计时，在界面可见长度前发布起始时间戳。</summary>
+    /// <param name="length">本次打开的 ZIP 文件大小。</param>
+    internal void Begin(long length)
+    {
+        Interlocked.Exchange(ref started, Stopwatch.GetTimestamp());
+        Interlocked.Exchange(ref total, length);
+    }
+
+    /// <summary>由本包发送起点与确认字节数估算平均速率，不重复读取 SSH 进度。</summary>
+    /// <param name="bytes">与当前显示进度相同的一次确认值。</param>
+    /// <returns>本包传输开始后的平均每秒字节数。</returns>
+    internal double AverageRate(long bytes) => bytes / Math.Max(.001, Stopwatch.GetElapsedTime(Interlocked.Read(ref started)).TotalSeconds);
 
     /// <summary>服务器已确认的累计字节数，乱序回调不会导致进度倒退。</summary>
     internal long Bytes

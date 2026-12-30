@@ -445,6 +445,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         await using var file = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read,
             128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         long length = file.Length;
+        replies.Begin(length);
         var upload = ftp.UploadFileAsync(file, path, replies, token);
         while (!upload.IsCompleted)
         {

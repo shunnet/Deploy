@@ -217,8 +217,13 @@ internal sealed partial class MainWindowModel
             foreach (var past in target.History)
                 MergeDevices(devices, past);
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            int hiddenTicks = 0;
             do
             {
+                // 后台每五个周期采样一次，恢复后下一次两秒刻度立即恢复正常采样。
+                if (InTray && ++hiddenTicks < 5)
+                    continue;
+                hiddenTicks = 0;
                 if (!preview)
                 {
                     Sample sample;

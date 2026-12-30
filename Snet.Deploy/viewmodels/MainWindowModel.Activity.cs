@@ -73,6 +73,8 @@ internal sealed partial class MainWindowModel
     /// <summary>仅在显示端合并有界日志，保留一条消息的多行内容。</summary>
     void RefreshActivity()
     {
+        if (InTray)
+            return;
         Output = string.Join(Environment.NewLine, entries.Where(entry => !filterLog ||
             Current != null && entry.Server == Current.SessionId).Select(entry => entry.Text));
     }

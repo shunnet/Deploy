@@ -214,9 +214,24 @@ Select a server and open [Settings](images/wpf-network-en.png). If disconnected,
 - **Network changes may interrupt SSH.** Verify the server and adapter and keep console access available. The app backs up Netplan files under `/var/lib/snet-deploy-network/`, tests the change, then verifies the address and configuration over a new SSH connection. Failed verification or no confirmation within 120 seconds triggers a recovery attempt. Temporary addresses created outside Netplan may need separate recovery.
 - The local `config/network/` folder stores the last verification record and stays out of server exports. After the next reboot, reconnect and open Settings to compare addresses. The tool does not reboot the server.
 
+## 🖥️ System tray (source build)
+
+By default, the **×** button hides the window in the Windows notification area. Deployments, transfers and active SSH sessions keep running. Click the tray icon to restore the window. To quit, right-click and choose **Exit**. If tasks are running, the app asks for confirmation and waits for cancellation and checkpoint writes.
+
+| Right-click menu | What you can do |
+| --- | --- |
+| Servers and packages | Browse projects and groups, open resources, the terminal or disks, view service status and logs, visit a web app or edit settings. Review the target before confirming a deployment or service change. |
+| Deployments and file transfers | Check the host, package or file, current stage and progress. Speed and time remaining appear when available. Pause, resume or stop eligible transfers. |
+| Batch maintenance and activity log | Return to the main window to review the scope, run tasks or read the log. |
+| Notifications and tray settings | Toggle all notifications or individual events. Configure close and minimize behavior, hidden startup, single-instance mode, status badges and launch at Windows sign-in. |
+
+The badge prioritizes alerts (red), deployments (blue), transfers (yellow), connected servers (green) and idle (gray). Hover for totals across projects. Hidden startup, minimize to tray and launch at sign-in are off by default. Workspace backups include tray preferences. Importing a backup never registers a Windows startup entry. Launching the same copy again normally restores the existing window.
+
 ## ⌨️ SSH terminal
 
 The [terminal](images/wpf-terminal-en.png) opens a separate shell on the verified server.
+
+The source build renders ANSI SGR output from the remote shell. It supports 16 colors, 256 colors, RGB foregrounds and backgrounds, bold, underline and reverse video. Try `ls --color=always`. Copying produces plain text. Unstyled output follows the theme. Excessive style changes fall back to plain text to bound memory use.
 
 | Action | How it works |
 | --- | --- |

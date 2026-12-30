@@ -8,6 +8,9 @@ internal sealed record WorkbenchPreferences
 {
     internal const int MaximumBytes = 1024 * 1024;
 
+    /// <summary>托盘与通知设置，旧配置没有该字段时保留默认值。</summary>
+    public TrayPreferences TraySettings { get; init; } = new();
+
     /// <summary>每个批次允许同时部署的服务器数量。</summary>
     public int ParallelLimit { get; init; } = 2;
 
@@ -57,7 +60,7 @@ internal sealed record WorkbenchPreferences
     internal void Validate()
     {
         if (ParallelLimit is < 1 or > 12 || BackupRetentionCount is < 1 or > Remote.MaximumBackupRetention ||
-            Tab is < 0 or > 6 || Project == null || SelectedServer == null ||
+            Tab is < 0 or > 6 || TraySettings == null || Project == null || SelectedServer == null ||
             !double.IsFinite(WindowWidth) || !double.IsFinite(WindowHeight) || WindowWidth < 0 || WindowHeight < 0 ||
             SelectedServer.Length != 0 && !ValidKey(SelectedServer) ||
             ActivePackages == null || ActivePackages.Any(pair => !ValidKey(pair.Key) || pair.Value == Guid.Empty))

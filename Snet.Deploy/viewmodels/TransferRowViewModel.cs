@@ -87,6 +87,9 @@ internal sealed class TransferRowViewModel(string path, bool folder, long? size 
     /// <summary>当前传输进度百分比。</summary>
     public double Percent => progress is { Total: > 0 } value ? Math.Clamp(value.Completed * 100d / value.Total, 0, 100) : 0;
 
+    /// <summary>与进度环一致的最近一次整行传输快照，尚未收到进度时为空。</summary>
+    internal TransferProgress? Progress => progress;
+
     /// <summary>活动和暂停行均保留实际进度环，预检和结束状态只显示文字。</summary>
     public bool ShowProgress => (CanPause || Paused) && progress != null;
 

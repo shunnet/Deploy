@@ -70,68 +70,76 @@ internal sealed partial class MainWindowModel
     /// <param name="add">接收可用动作的菜单构建器。</param>
     void AddRemoteOperations(Target t, Action<string, string, Func<Task>> add)
     {
-        foreach (var pair in new[]{(Translate("启动服务","Start service"),"start"),(Translate("停止服务","Stop service"),"stop"),(Translate("重启服务","Restart service"),"restart"),(Translate("重载服务配置","Reload service configuration"),"reload"),(Translate("重载 systemd 配置","Reload systemd"),"daemon-reload"),
-            (t.UserService ? Translate("启用登录自启","Enable at login") : Translate("启用开机自启","Enable at boot"),"enable"),(t.UserService ? Translate("禁用登录自启","Disable at login") : Translate("禁用开机自启","Disable at boot"),"disable"),(Translate("查看服务状态","Service status"),"status"),(Translate("实时状态","Watch status"),"watch"),(Translate("实时服务日志","Follow logs"),"follow"),(Translate("最近 50 行日志","Last 50 lines"),"logs")})
-        {
-            var (label, cmd) = pair;
-            var glyph = cmd switch
-            {
-                "start" => "play",
-                "stop" => "square",
-                "restart" => "rotate-cw",
-                "reload" => "file-cog",
-                "daemon-reload" => "refresh-cw",
-                "enable" => "toggle-right",
-                "disable" => "toggle-left",
-                "status" => "info",
-                "watch" => "activity",
-                "follow" => "square-terminal",
-                _ => "logs"
-            };
-            add(glyph, label, () => RunGuardedAsync(() => RunOperationAsync(t, label, async ct =>
-            {
-                t.Validate();
-                await using var r = new Remote(t);
-                await r.OpenShellAsync(ct);
-                StartHeartbeat(t);
-                var control = t.UserService ? "systemctl --user" : "systemctl";
-
-                var journal = t.UserService ? "journalctl --user" : "journalctl";
-                if (cmd is "watch" or "follow")
-                {
-                    watching.Add(t);
-                    UpdateWatching();
-                    UpdateRow(t);
-                    string cursor = "";
-                    while (true)
-                    {
-                        string text = await r.RunAsync(cmd == "watch" ? $"{control} show {t.Unit} -p ActiveState -p SubState -p MainPID" :
-                            $"{journal} --no-pager -u {t.Unit} --show-cursor " + (cursor.Length == 0 ? "-n 50" : $"--after-cursor='{cursor}'"), ct);
-                        if (cmd == "follow")
-                        {
-                            var offset = text.LastIndexOf("-- cursor: ", StringComparison.Ordinal);
-                            if (offset >= 0)
-                            {
-                                var candidate = text[(offset + 11)..].Trim();
-                                if (System.Text.RegularExpressions.Regex.IsMatch(candidate, @"\A[A-Za-z0-9;=_-]+\z"))
-                                    cursor = candidate;
-                                text = text[..offset].Trim();
-                            }
-                        }
-                        if (!string.IsNullOrEmpty(text))
-                            Log(t.Name + " · " + text, "SSH", target: t);
-                        await Task.Delay(2500, ct);
-                    }
-                }
-                return label + " " + (cmd switch
-                {
-                    "logs" => await r.RunAsync($"{journal} --no-pager -u {t.Unit} -n 50", ct),
-                    "status" => await r.RunAsync($"{control} --no-pager status {t.Unit}", ct),
-                    _ => await r.ManageAsync(cmd, ct)
-                });
-            })));
-        }
+        foreach (var (label, cmd, icon) in ServiceActions(t.UserService))
+            add(icon, label, () => RunServiceActionAsync(t, label, cmd));
         add("undo-2", Translate("回滚程序", "Restore program"), () => RollbackAsync(t));
         add("undo-2", Translate("回滚程序和服务配置", "Restore program and unit"), () => RollbackAsync(t, true));
     }
+
+    /// <summary>工作台与托盘共用服务操作目录。执行和确认均按命令标识判断。</summary>
+    /// <param name="userService">是否为用户级服务。</param>
+    /// <returns>本地化名称、命令标识和图标。</returns>
+    static (string Label, string Command, string Icon)[] ServiceActions(bool userService) =>
+    [
+        (Translate("启动服务", "Start service"), "start", "play"),
+        (Translate("停止服务", "Stop service"), "stop", "square"),
+        (Translate("重启服务", "Restart service"), "restart", "rotate-cw"),
+        (Translate("重载服务配置", "Reload service configuration"), "reload", "file-cog"),
+        (Translate("重载 systemd 配置", "Reload systemd"), "daemon-reload", "refresh-cw"),
+        (userService ? Translate("启用登录自启", "Enable at login") : Translate("启用开机自启", "Enable at boot"), "enable", "toggle-right"),
+        (userService ? Translate("禁用登录自启", "Disable at login") : Translate("禁用开机自启", "Disable at boot"), "disable", "toggle-left"),
+        (Translate("查看服务状态", "Service status"), "status", "info"),
+        (Translate("实时状态", "Watch status"), "watch", "activity"),
+        (Translate("实时服务日志", "Follow logs"), "follow", "square-terminal"),
+        (Translate("最近 50 行日志", "Last 50 lines"), "logs", "logs")
+    ];
+
+    /// <summary>通过统一的远程互斥、日志、心跳和取消管理执行指定服务操作。</summary>
+    /// <param name="t">当前绑定的服务目标。</param>
+    /// <param name="label">界面显示的操作名称。</param>
+    /// <param name="cmd">服务操作目录中的命令标识。</param>
+    /// <returns>服务操作完成或持续查看结束的任务。</returns>
+    Task RunServiceActionAsync(Target t, string label, string cmd) =>
+        RunGuardedAsync(() => RunOperationAsync(t, label, async ct =>
+        {
+            t.Validate();
+            await using var r = new Remote(t);
+            await r.OpenShellAsync(ct);
+            StartHeartbeat(t);
+            var control = t.UserService ? "systemctl --user" : "systemctl";
+
+            var journal = t.UserService ? "journalctl --user" : "journalctl";
+            if (cmd is "watch" or "follow")
+            {
+                watching.Add(t);
+                UpdateWatching();
+                UpdateRow(t);
+                string cursor = "";
+                while (true)
+                {
+                    string text = await r.RunAsync(cmd == "watch" ? $"{control} show {t.Unit} -p ActiveState -p SubState -p MainPID" :
+                        $"{journal} --no-pager -u {t.Unit} --show-cursor " + (cursor.Length == 0 ? "-n 50" : $"--after-cursor='{cursor}'"), ct);
+                    if (cmd == "follow")
+                    {
+                        var offset = text.LastIndexOf("-- cursor: ", StringComparison.Ordinal);
+                        if (offset >= 0)
+                        {
+                            var candidate = text[(offset + 11)..].Trim();
+                            if (System.Text.RegularExpressions.Regex.IsMatch(candidate, @"\A[A-Za-z0-9;=_-]+\z"))
+                                cursor = candidate;
+                            text = text[..offset].Trim();
+                        }
+                    }
+                    if (!string.IsNullOrEmpty(text))
+                        Log(t.Name + " · " + text, "SSH", target: t);
+                    await Task.Delay(2500, ct);
+                }
+            }
+            return label + " " + (cmd switch
+            {
+                "logs" => await r.RunAsync($"{journal} --no-pager -u {t.Unit} -n 50", ct),
+                "status" => await r.RunAsync($"{control} --no-pager status {t.Unit}", ct),
+                _ => await r.ManageAsync(cmd, ct)
+            });
+        }));
 }

@@ -4,6 +4,7 @@ namespace Snet.Deploy;
 internal sealed partial class MainWindowModel
 {
     readonly Dictionary<Guid, UploadProgress> deploymentUploads = [];
+    readonly Dictionary<Guid, (string Name, UploadProgress? Upload)> deployingPackages = [];
 
     /// <summary>
     /// 确认当前项目的目标集合后分批执行，遵循失败停止策略。
@@ -136,11 +137,18 @@ internal sealed partial class MainWindowModel
         {
             return await PackageRollout.RunTrackedAsync(t, selected, (target, remote, web, token) => EnsureRuntimeAsync(target, remote, token, web),
                 target => (cache ?? single!).GetPackageAsync(target), (msg, level) => Log(msg, level, t), stage => Advance(t, stage),
-                progress => deploymentUploads[t.SessionId] = progress, backupLimit, RefreshPackageSources, ct);
+                progress =>
+                {
+                    deploymentUploads[t.SessionId] = progress;
+                    deployingPackages[t.SessionId] = (deployingPackages[t.SessionId].Name, progress);
+                }, backupLimit, RefreshPackageSources, ct,
+                // 首个应答前保留上一包心跳宽限，托盘则必须立即清除上一包的进度。
+                name => deployingPackages[t.SessionId] = (name, null));
         }
         finally
         {
             deploymentUploads.Remove(t.SessionId);
+            deployingPackages.Remove(t.SessionId);
         }
     }, "已部署", parent);
 }

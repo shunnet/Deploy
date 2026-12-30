@@ -2142,6 +2142,7 @@ internal static class PreviewChecks
         if (!view.TerminalPane.TerminalOutput.Text.Contains("/home/deploy") || shell.Input.Length > 0)
             throw new InvalidOperationException("Terminal preview output");
         Capture(window, small ? "terminal-small.png" : "terminal.png");
+        await TerminalColorChecks.RunAsync(window, view.TerminalPane, shell, small);
         var output = shell.Output;
         shell.Input = "echo pending";
         model.ActivatePackageCommand.Execute(model.PackageRows[1]);
@@ -2374,6 +2375,7 @@ internal static class PreviewChecks
                 return;
             }
             await ServerGroupChecks.RunAsync(window, model);
+            await TrayPreviewChecks.RunAsync(window, model);
             await MaintenancePreviewChecks.RunAsync(window, model, workspace);
             // 离线节点也保留了演示历史，未连接时禁止呈现旧数据。
             model.SelectedRow = model.Rows[^1];

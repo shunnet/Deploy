@@ -35,7 +35,7 @@ internal sealed class TerminalSession : IDisposable
             try { shell?.Dispose(); }
             finally { client.Dispose(); }
         });
-        shell = await Task.Run(() => client.CreateShellStream("dumb", 120, 40, 0, 0, 8192), token).ConfigureAwait(false);
+        shell = await Task.Run(() => client.CreateShellStream("xterm-256color", 120, 40, 0, 0, 8192), token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
     }
 

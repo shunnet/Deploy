@@ -163,6 +163,7 @@ internal sealed partial class MainWindowModel
             return;
         StopHeartbeat(target);
         ClearConnection(target);
+        QueueTrayNotice(target, TrayNoticeKind.Disconnect);
         installationStages.Remove(target.SessionId);
         CancelSnapshot(target);
         DisconnectFiles(target);
@@ -174,6 +175,7 @@ internal sealed partial class MainWindowModel
             target.LastDeployment = DeploymentOutcome.Failed;
             target.LastDeploymentError = Translate("连接中断，重试前请核实远端部署状态。", "Connection lost. Verify the remote deployment before retrying.");
             Advance(target, target.Stage, true);
+            QueueTrayNotice(target, TrayNoticeKind.DeploymentFailure);
         }
         UpdateRow(target);
         if (ReferenceEquals(Current, target))

@@ -448,9 +448,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         if (active.Count == 0 && batch == null && reservations.Count == 0)
         {
             // 上传互斥已释放时，文件页可能还在回收未使用的断点并写入目录历史。
-            if (!saving && !loading && importCommand?.IsRunning != true &&
-                exportCommand?.IsRunning != true && saveLogCommand?.IsRunning != true &&
-                !browsers.Any(pair => pair.Value.Running || pair.Value.SavingFiles))
+            if (!LocalFilesBusy)
             {
                 var preferences = FlushPreferencesAsync();
                 if (!preferences.IsCompleted)
@@ -478,6 +476,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         if (closing)
             return;
         closing = true;
+        StopTrayNotices();
         preferenceTimer?.Stop();
         UiCancellation.Request(sourceWatch);
         foreach (var watch in heartbeats.Values.ToArray())

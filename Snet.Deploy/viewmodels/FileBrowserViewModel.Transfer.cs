@@ -9,10 +9,14 @@ internal sealed partial class FileBrowserViewModel
     volatile bool pause;
     UiCancellation? pauseSignal;
     UiCancellation? transfer;
+    TransferRowViewModel? activeTransferRow;
     readonly Stopwatch elapsed = new();
     string activeDestination = "";
     bool adding;
     bool removing;
+
+    /// <summary>实际传输整批成功时通知工作台，暂停、跳过、取消及失败均不冒充完成。</summary>
+    internal event Action<Target>? TransferCompleted;
 
     /// <summary>本次会话的文件与目录，以及上次暂停的上传和下载。</summary>
     public ObservableCollection<TransferRowViewModel> Queue { get; } = [];
@@ -290,6 +294,7 @@ internal sealed partial class FileBrowserViewModel
         await using var source = new UiCancellation();
         await using var signal = new UiCancellation();
         pauseSignal = signal;
+        activeTransferRow = rows[0];
         transfer = source;
         activeDestination = destination;
         var batch = CreateBatch(rows, destination);
@@ -321,7 +326,7 @@ internal sealed partial class FileBrowserViewModel
         }
         try
         {
-            await operate(target, "传输中", async token =>
+            bool succeeded = await operate(target, "传输中", async token =>
             {
                 await using var service = new FileTransfer(target);
                 if (rows[0].LocalDestination != null && !Queue.Contains(rows[0]))
@@ -346,6 +351,7 @@ internal sealed partial class FileBrowserViewModel
                         return await SavePausedAsync(rows, batch, index);
                     token.ThrowIfCancellationRequested();
                     var row = rows[index];
+                    activeTransferRow = row;
                     var checkpoint = batch[index];
                     var recovering = checkpoint.Planned;
                     bool verify = checkpoint.Verify || !newBatch;
@@ -368,8 +374,7 @@ internal sealed partial class FileBrowserViewModel
                             Speed = Translate("正在校验…", "Verifying…");
                         else if (rate > 0)
                         {
-                            var seconds = Math.Ceiling((value.Total - value.Completed) / rate);
-                            Speed = SizeText((long)rate) + "/s · " + Translate($"剩余 {seconds:0} 秒", $"{seconds:0}s left");
+                            Speed = TransferSpeed(value.Completed, value.Total, rate);
                             if (elapsed.ElapsedMilliseconds >= nextLog && value.Completed < value.Total)
                             {
                                 nextLog = elapsed.ElapsedMilliseconds + 3000;
@@ -439,6 +444,8 @@ internal sealed partial class FileBrowserViewModel
                     throw new IOException(Translate($"{failed} 项传输失败，可逐项重试。", $"{failed} transfers failed. Retry individual items."));
                 return Translate("传输结束", "Transfer finished") + " · " + destination;
             }, source.Token);
+            if (succeeded && !source.IsCancellationRequested && rows.All(row => row.State == "done"))
+                TransferCompleted?.Invoke(target);
         }
         catch (Exception ex) { Report(ex.Message); }
         finally
@@ -460,6 +467,7 @@ internal sealed partial class FileBrowserViewModel
             pause = false;
             pauseSignal = null;
             transfer = null;
+            activeTransferRow = null;
             elapsed.Reset();
             Speed = "";
             UpdateTransfer();
@@ -480,6 +488,19 @@ internal sealed partial class FileBrowserViewModel
                     Message = detail;
             }
         }
+    }
+
+    /// <summary>文件队列与部署包使用相同的字节单位和剩余时间格式，无有效应答时不猜测速率。</summary>
+    /// <param name="completed">已传输的字节量。</param>
+    /// <param name="total">待发送文件或目录的总字节量。</param>
+    /// <param name="rate">本次传输的平均每秒字节数。</param>
+    /// <returns>本地化的速率和预计剩余时间，无速率时返回空文本。</returns>
+    internal static string TransferSpeed(long completed, long total, double rate)
+    {
+        if (rate <= 0 || !double.IsFinite(rate))
+            return "";
+        var seconds = Math.Ceiling(Math.Max(0, total - completed) / rate);
+        return SizeText((long)rate) + "/s · " + Translate($"剩余 {seconds:0} 秒", $"{seconds:0}s left");
     }
 
     /// <summary>在文件或块边界退出传输，等待流关闭后再保存断点。</summary>

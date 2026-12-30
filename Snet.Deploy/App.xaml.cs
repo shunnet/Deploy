@@ -8,17 +8,38 @@ global using static Snet.Deploy.Language;
 
 using Snet.Windows.Core.handler;
 using Microsoft.Extensions.DependencyInjection;
+using System.Windows.Threading;
 
 namespace Snet.Deploy;
 
 /// <summary>WpfMUI 桌面入口，统一加载 Snet 主题和窗口。</summary>
 public partial class App : Application
 {
+    DesktopInstance? instance;
+    bool servicesReady;
+    int activationPending;
+
+    /// <summary>真实工作台的本机启动项入口，离线预览及验证进程不接触用户注册表。</summary>
+    internal WindowsStartup? StartupRegistration { get; private set; }
+
     /// <summary>将演示及验证选项传给主窗口。</summary>
     /// <param name="e">包含离线预览参数的启动事件。</param>
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        bool smoke = e.Args.Contains("--smoke");
+        var options = new StartupOptions(smoke || e.Args.Contains("--preview"), smoke, e.Args);
+        if (!options.Preview)
+        {
+            instance = new DesktopInstance(AppContext.BaseDirectory);
+            if (await instance.WakeExistingAsync(Path.Combine(Config.Root, "workbench.json")))
+            {
+                Shutdown();
+                return;
+            }
+            StartupRegistration = new WindowsStartup(AppContext.BaseDirectory);
+        }
+
         // WindowBase 首次加载会修改系统拖动设置。即便用户清理配置，也先恢复跳过标记。
         var marker = Path.Combine(Snet.Windows.Core.handler.WindowHandler.BasePath, "registrie.ini");
         if (!File.Exists(marker))
@@ -26,7 +47,6 @@ public partial class App : Application
             Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
             using var file = new FileStream(marker, FileMode.OpenOrCreate, FileAccess.Write);
         }
-        var options = new StartupOptions(e.Args.Contains("--preview"), e.Args.Contains("--smoke"), e.Args);
         if (options.Preview && options.Smoke)
             LanguageHandler.SetLanguage(e.Args.Contains("--en") ? Snet.Model.@enum.LanguageType.en : Snet.Model.@enum.LanguageType.zh);
         InjectionWpf.AddService(services =>
@@ -34,15 +54,41 @@ public partial class App : Application
             services.AddSingleton(options);
             services.AddSingleton<IDesktopDialogs, DesktopDialogs>();
         });
+        servicesReady = true;
         var window = InjectionWpf.Window<MainWindow, MainWindowModel>(true);
         window.Show();
+        instance?.Listen(QueueActivation);
+    }
+
+    /// <summary>将短时间重复启动合并成一次界面请求，优先让首次布局和隐藏策略执行完成。</summary>
+    void QueueActivation()
+    {
+        if (!Dispatcher.HasShutdownStarted && Interlocked.Exchange(ref activationPending, 1) == 0)
+            Dispatcher.InvokeAsync(RestoreWindow, DispatcherPriority.Background);
+    }
+
+    /// <summary>等工作台准备好后再还原窗口，避免首次加载时启动隐藏覆盖唤醒请求。</summary>
+    async void RestoreWindow()
+    {
+        try
+        {
+            if (MainWindow is not Snet.Deploy.MainWindow window || window.DataContext is not MainWindowModel model)
+                return;
+            await model.WorkspaceReady;
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (!Dispatcher.HasShutdownStarted && window == MainWindow)
+                window.RestoreFromTray();
+        }
+        finally { Interlocked.Exchange(ref activationPending, 0); }
     }
 
     /// <summary>退出时释放 Snet 容器持有的服务。</summary>
     /// <param name="e">应用退出事件。</param>
     protected override void OnExit(ExitEventArgs e)
     {
-        InjectionWpf.ClearService();
+        instance?.Dispose();
+        if (servicesReady)
+            InjectionWpf.ClearService();
         base.OnExit(e);
     }
 }

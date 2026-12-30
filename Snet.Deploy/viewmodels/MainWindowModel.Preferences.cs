@@ -8,11 +8,15 @@ internal sealed partial class MainWindowModel
     static readonly string workbenchFile = Path.Combine(Config.Root, "workbench.json");
     DispatcherTimer? preferenceTimer;
     Task<bool> savingPreferences = Task.FromResult(true);
+    Task<bool> savingTray = Task.FromResult(true);
     bool preferencesChanged;
     int preferredTab = 1;
 
     /// <summary>工作台初始化结束后，窗口才能应用与跟踪布局，避免启动覆盖原有值。</summary>
     internal Task WorkspaceReady { get; } = Task.CompletedTask;
+
+    /// <summary>当前托盘与通知策略。整份替换可让菜单、窗口和通知始终使用同一个快照。</summary>
+    public TrayPreferences TraySettings { get; private set; } = new();
 
     /// <summary>可跨重启恢复的窗口尺寸与最大化状态，不记录绝对坐标。</summary>
     internal (double Width, double Height, bool Maximized) WindowLayout { get; private set; }
@@ -40,13 +44,24 @@ internal sealed partial class MainWindowModel
         {
             // 当前清单尚未发布，批量定位和重建服务可在后台完成。
             var token = lifetime.Token;
-            var (preferences, restored) = await Task.Run(async () =>
+            var registration = (Application.Current as App)?.StartupRegistration;
+            var (preferences, restored, startup) = await Task.Run(async () =>
             {
                 var saved = await WorkbenchPreferences.LoadAsync(workbenchFile, token).ConfigureAwait(false);
-                return (saved, saved.RestoreSelection(workspace.Servers, workspace.Packages));
+                bool? startupEnabled;
+                try { startupEnabled = registration?.IsEnabled() ?? false; }
+                catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+                {
+                    startupEnabled = null;
+                }
+                return (saved, saved.RestoreSelection(workspace.Servers, workspace.Packages), startupEnabled);
             }, token);
             if (closing)
                 return null;
+            if (startup == null)
+                Log(Translate("无法读取当前用户的 Windows 启动项。", "Could not read Windows startup settings for this user."), "Warn");
+            TraySettings = preferences.TraySettings with { StartWithWindows = startup == true };
+            OnPropertyChanged(nameof(TraySettings));
             selected = restored;
             ParallelLimit = preferences.ParallelLimit;
             StopAfterFailure = preferences.StopAfterFailure;
@@ -72,6 +87,62 @@ internal sealed partial class MainWindowModel
         return selected;
     }
 
+    /// <summary>提交用户主动切换的托盘选项。预览仅改变内存，正式窗口关闭和备份前等待事务完成。</summary>
+    /// <param name="value">用户确认的新设置。</param>
+    /// <returns>偏好与本机启动项提交完成的任务，失败时保留旧值并告知调用方。</returns>
+    internal async Task UpdateTraySettingsAsync(TrayPreferences value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (!savingTray.IsCompleted || closing || !preview && (loading || readOnly || importCommand?.IsRunning == true || exportCommand?.IsRunning == true))
+            throw new InvalidOperationException(Translate("暂时无法修改托盘设置，请稍后重试。", "Tray settings are unavailable. Try again later."));
+        if (TraySettings == value)
+            return;
+        if (preview)
+        {
+            TraySettings = value;
+            OnPropertyChanged(nameof(TraySettings));
+            return;
+        }
+        savingTray = SaveTraySettingsAsync(value);
+        if (!await savingTray)
+            throw new IOException(Translate("无法保存托盘设置，请查看运行日志。", "Could not save tray settings. Check the activity log."));
+    }
+
+    /// <summary>先写入本机偏好，再按明确的开关变更调整启动项。失败时恢复原快照。</summary>
+    /// <param name="value">新的托盘设置快照。</param>
+    /// <returns>两项写入全部成功时返回真。</returns>
+    async Task<bool> SaveTraySettingsAsync(TrayPreferences value)
+    {
+        var previous = TraySettings;
+        TraySettings = value;
+        QueuePreferences();
+        bool saved = await FlushPendingPreferencesAsync();
+        if (saved && value.StartWithWindows != previous.StartWithWindows)
+        {
+            try
+            {
+                var registration = (Application.Current as App)?.StartupRegistration ??
+                    throw new InvalidOperationException(Translate("当前环境无法修改启动项。", "Windows startup settings are not available."));
+                await Task.Run(() => registration.SetEnabled(value.StartWithWindows), lifetime.Token);
+            }
+            catch (Exception error)
+            {
+                saved = false;
+                if (!closing)
+                    Log(Translate("Windows 启动项更新失败", "Windows startup update failed") + " · " + error.Message, "Warn");
+            }
+        }
+        if (!saved)
+        {
+            TraySettings = previous;
+            QueuePreferences();
+        }
+        OnPropertyChanged(nameof(TraySettings));
+        // 等待注册表操作期间，用户仍可改变其他工作台偏好。
+        bool flushed = await FlushPendingPreferencesAsync();
+        return saved && flushed;
+    }
+
     /// <summary>将快速连续选择合并为一次写入，演示、加载和只读模式均不修改本机设置。</summary>
     void QueuePreferences()
     {
@@ -91,7 +162,11 @@ internal sealed partial class MainWindowModel
 
     /// <summary>关闭和导出时跳过延迟，同时等待已在写入的快照及之后的所有变更。</summary>
     /// <returns>最后一份偏好已成功写入或没有变更时返回真。</returns>
-    internal Task<bool> FlushPreferencesAsync()
+    internal Task<bool> FlushPreferencesAsync() => savingTray.IsCompleted ? FlushPendingPreferencesAsync() : savingTray;
+
+    /// <summary>在工作台串行保存队列中提交当前偏好，避免托盘更新等待自身。</summary>
+    /// <returns>最新工作台偏好写入成功时返回真。</returns>
+    Task<bool> FlushPendingPreferencesAsync()
     {
         preferenceTimer?.Stop();
         if (preferencesChanged && savingPreferences.IsCompleted && !preview && !readOnly && !loading && !closing)
@@ -105,6 +180,7 @@ internal sealed partial class MainWindowModel
     {
         var preferences = new WorkbenchPreferences
         {
+            TraySettings = TraySettings,
             ParallelLimit = ParallelLimit,
             StopAfterFailure = StopAfterFailure,
             AutoCleanBackups = AutoCleanBackups,

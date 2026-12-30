@@ -88,11 +88,13 @@
                     <RowDefinition Height="50"/>
                 </Grid.RowDefinitions>
                 <Border x:Name="OutputFrame" Grid.Row="0" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,0,6,0">
-                    <snet:TextBoxEx x:Name="TerminalOutput" Style="{StaticResource Readout}"
+                    <snet:TextEditorControl x:Name="TerminalOutput" Margin="0,6,0,8" FontSize="14"
                                     FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
-                                    Text="{Binding Output,Mode=OneWay}" IsUndoEnabled="False"
+                                    IsReadOnly="True" WordWrap="True" ShowLineNumbers="False"
+                                    Background="Transparent" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                    VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                     AutomationProperties.Name="{local:Text '命令输出','Command output'}"
-                                    TextChanged="HandleOutputChanged" ScrollViewer.ScrollChanged="HandleOutputScroll"/>
+                                    ScrollViewer.ScrollChanged="HandleOutputScroll"/>
                 </Border>
                 <Border x:Name="InstallBar" Grid.Row="1" Margin="0,8,0,0" Padding="8" CornerRadius="6"
                         Background="{DynamicResource SubtleFillColorSecondaryBrush}">

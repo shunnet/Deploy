@@ -3,6 +3,7 @@ namespace Snet.Deploy;
 /// <summary>命令台跟随服务器会话，切换部署包时保留终端输出和输入历史，不写入工作区与运行日志。</summary>
 internal sealed class TerminalViewModel : BindNotify, IDisposable
 {
+    private const string PreviewPrompt = "\n\u001b[1;32m$ \u001b[0m";
     private readonly bool preview;
     private readonly IDesktopDialogs dialogs;
     private readonly Action disconnected;
@@ -167,10 +168,17 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     }
 
     /// <summary>当前会话的有界纯文本回显。</summary>
-    public string Output
+    public string Output => Frame.Text;
+
+    /// <summary>同一批次的输出和颜色。进度行仅颜色变化时也通知视图。</summary>
+    public TerminalFrame Frame
     {
-        get => GetProperty(() => Output) ?? "";
-        private set => SetProperty(() => Output, value);
+        get => GetProperty(() => Frame) ?? TerminalFrame.Empty;
+        private set
+        {
+            SetProperty(() => Frame, value);
+            OnPropertyChanged(nameof(Output));
+        }
     }
 
     /// <summary>连接状态、输入校验或错误提示，不包含命令与认证信息。</summary>
@@ -254,7 +262,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         {
             Connected = true;
             Status = Translate("离线演示", "Offline preview");
-            buffer.Append(Translate("仅模拟 pwd、echo 和 demo，不执行命令。", "Simulated pwd, echo and demo only. No commands run.") + "\n$ ");
+            buffer.Append(Translate("仅模拟 pwd、echo 和 demo，不执行命令。", "Simulated pwd, echo and demo only. No commands run.") + PreviewPrompt);
             Render();
             return;
         }
@@ -377,7 +385,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         SetMode(TerminalInputMode.Waiting);
         if (preview)
         {
-            buffer.Append("\n$ ");
+            buffer.Append(PreviewPrompt);
             Render();
             return;
         }
@@ -454,13 +462,13 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         {
             string reply = line switch
             {
-                "pwd" => "/home/deploy",
-                "demo" => "Ubuntu · Snet.Deploy",
+                "pwd" => "\u001b[36m/home/deploy\u001b[0m",
+                "demo" => "\u001b[1;33mUbuntu\u001b[0m · \u001b[1;36mSnet.Deploy\u001b[0m",
                 "echo" or "" => "",
                 _ when line.StartsWith("echo ", StringComparison.Ordinal) => line[5..],
                 _ => Translate("仅支持 pwd、echo 和 demo。", "Only pwd, echo and demo are simulated.")
             };
-            buffer.Append(interrupt ? "^C\n$ " : line + "\n" + reply + "\n$ ");
+            buffer.Append((interrupt ? "^C" : line + "\n" + reply) + PreviewPrompt);
             Render();
         }
         else if (!await WriteAsync(interrupt ? "\u0003" : line + "\r"))
@@ -525,17 +533,18 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     /// <returns>本次是否收到了用户尚未看到的内容。</returns>
     private bool Render()
     {
-        if (buffer.ReadChanges(out int lines) is not { } text) return false;
-        ApplyOutput(text, lines);
+        if (buffer.ReadChanges(out int lines, out var spans) is not { } text) return false;
+        ApplyOutput(text, lines, spans);
         return true;
     }
 
     /// <summary>按终端最后一行选择输入方式，仅放行明确的 sudo 密码提示。</summary>
     /// <param name="text">已过滤终端控制序列的完整显示快照。</param>
     /// <param name="lines">本次新增的完整输出行数，不解析上次的错误。</param>
-    internal void ApplyOutput(string text, int lines = 0)
+    /// <param name="spans">显示样式，绝不参与认证提示和安装器消息识别。</param>
+    internal void ApplyOutput(string text, int lines = 0, TerminalSpan[]? spans = null)
     {
-        Output = text;
+        Frame = new TerminalFrame(text, spans ?? []);
         if (!IsPasswordPrompt(text))
         {
             SetMode(TerminalInputMode.Command);
@@ -558,7 +567,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     {
         ResetInstallRetry();
         buffer.Clear();
-        Output = "";
+        Frame = TerminalFrame.Empty;
         if (SudoPrompt) SetMode(TerminalInputMode.Blocked);
     }
 

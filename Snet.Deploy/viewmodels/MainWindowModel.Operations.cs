@@ -126,6 +126,10 @@ internal sealed partial class MainWindowModel
             }
             if (state != "预检中")
                 Log(prefix + result, target: t);
+            if (state == "部署中")
+                QueueTrayNotice(t, TrayNoticeKind.DeploymentSuccess);
+            if (previousState == "离线" && HasConnection(t))
+                QueueTrayNotice(t, TrayNoticeKind.Reconnect);
             return true;
         }
         catch (Exception e)
@@ -161,6 +165,8 @@ internal sealed partial class MainWindowModel
                 t.LastDeployment = linked.IsCancellationRequested ? DeploymentOutcome.Cancelled : DeploymentOutcome.Failed;
                 t.LastDeploymentError = detail;
                 Advance(t, t.Stage, true);
+                if (!linked.IsCancellationRequested)
+                    QueueTrayNotice(t, TrayNoticeKind.DeploymentFailure);
             }
             Log(prefix + detail, linked.IsCancellationRequested ? "Warn" : "Error", target: t);
             return false;

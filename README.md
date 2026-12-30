@@ -7,7 +7,7 @@
 <p align="center"><b>开源 · 免费 · 从 Windows 批量部署 .NET 服务到 Ubuntu</b></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/源码-v0.6.2-238636" alt="源码版本 v0.6.2"/></a>
+  <a href="https://github.com/shunnet/Deploy/releases/tag/v0.6.2"><img src="https://img.shields.io/badge/发布版-v0.6.2-238636" alt="正式版 v0.6.2"/></a>
   <img src="https://img.shields.io/badge/.NET-11.0-blue?logo=dotnet" alt=".NET 11"/>
   <img src="https://img.shields.io/badge/WPF-Windows%20x64%20%2F%20x86-success?logo=windows" alt="Windows x64 / x86"/>
   <img src="https://img.shields.io/badge/Ubuntu-x64%20%2F%20ARM64-orange?logo=ubuntu" alt="Ubuntu x64 / ARM64"/>
@@ -51,12 +51,14 @@ Snet.Deploy 的初衷是让**第一次部署时确认过的配置，下次更新
 | ⚙️ 复制上一台机器的服务文件，容易漏改路径、端口或自启设置 | 每个包独立设置监听地址、环境变量、自启和重启策略。工具自动识别远端 dotnet 路径，生成可预览的 [systemd 服务配置](images/wpf-unit.png)。 |
 | 🛡️ 更新程序时把现场配置一起覆盖了 | 自动继承部署包中没有的现场文件和目录。根目录的 `appsettings.Production.json` 同名时默认优先使用服务器上的文件。 |
 | 🚦 新版本有问题，一次更新影响全部设备 | 在[发布策略](images/wpf-policy.png)中设置每批台数，失败时可停止后续批次、单独重试失败目标。还可配置 HTTP 健康检查，验证应用能否响应。 |
-| ⏪ 服务启动失败，查不清当前版本，也不知道能否恢复 | [版本记录](images/wpf-history.png)自动读取当前版和上一版。结合服务日志排查，上一版可用时可回滚程序。业务数据不会随之回退。 |
+| ⏪ 服务启动失败，查不清当前版本，也不知道能否恢复 | [版本记录](images/wpf-history.png)自动读取当前版和上一版。结合服务日志排查，上一版可用时可回滚程序。回滚会切换版本目录内的配置和数据库，外部存储保持不变。 |
 
 ## 🆕 v0.6.2 更新亮点
 
 | 现场操作 | 工作台入口 |
 | --- | --- |
+| 🔎 排查多包部署 | [预检结果](images/wpf-preflight-mixed.png)按包列出通过项与失败原因。安装 .NET 时可在[运行日志](images/wpf-runtime-install.png)查看当前阶段和耗时。 |
+| 🔄 再次发布同一版本 | 版本号明确时复用固定目录。停服后从当前版本继承新包未包含的现场文件。可在[版本记录](images/wpf-history.png)核对目录。 |
 | 🌐 部署后打开应用 | 选中服务器，在[已关联的部署包](images/wpf-package-visit.png)右侧打开网页。每个包使用各自的监听端口。 |
 | 💽 给设备传模型和安装包 | 在[磁盘](images/wpf-files.png)页查看分区和空间，拖入整个文件夹。大文件可[暂停和续传](images/wpf-files-paused.png)，也可在远端解压。 |
 | ⌨️ 排查启动问题 | 在[命令台](images/wpf-terminal.png)中执行命令。同一台服务器上切换部署包会保留当前会话。 |
@@ -75,26 +77,14 @@ Snet.Deploy 的初衷是让**第一次部署时确认过的配置，下次更新
 
 ### 📥 选择 Windows 安装包
 
-[📥 最新正式版与安装包](https://github.com/shunnet/Deploy/releases/latest) · [🔎 最新正式版 SHA256SUMS](https://github.com/shunnet/Deploy/releases/latest/download/SHA256SUMS)
+[📥 v0.6.2 发布说明](https://github.com/shunnet/Deploy/releases/tag/v0.6.2) · [🔎 SHA256SUMS](https://github.com/shunnet/Deploy/releases/download/v0.6.2/SHA256SUMS) · [🗂️ 历史版本](https://github.com/shunnet/Deploy/releases)
 
-当前源码为 **v0.6.2**。请核对发布页版本号。若尚未发布对应安装包，可按[构建和验证](#build)从源码运行。按 Windows 客户端架构选择下表中的文件名，Ubuntu 目标架构由工具另行检测。
+按运行 Snet.Deploy 的 Windows 电脑选择架构，工具会另行检测 Ubuntu 的架构。64 位 Windows 上不确定是否装有 .NET 时，建议下载 **x64 独立版**。
 
-| v0.6.2 构建产物 | Windows x64 | Windows x86 |
-| --- | --- | --- |
-| 📦 独立版，自带运行时 | `Snet.Deploy-v0.6.2-win-x64-self-contained.zip` | `Snet.Deploy-v0.6.2-win-x86-self-contained.zip` |
-| 🧩 依赖框架版，需同架构 .NET 11 桌面运行时 | `Snet.Deploy-v0.6.2-win-x64.zip` | `Snet.Deploy-v0.6.2-win-x86.zip` |
-
-<details>
-<summary>📦 v0.6.1 历史版本直达下载（不含 v0.6.2 新功能）</summary>
-
-[发布说明](https://github.com/shunnet/Deploy/releases/tag/v0.6.1) · [SHA256SUMS 校验文件](https://github.com/shunnet/Deploy/releases/download/v0.6.1/SHA256SUMS)
-
-| 部署方式 | 适用场景 | Windows x64 | Windows x86 |
+| v0.6.2 安装包 | 运行环境 | Windows x64 | Windows x86 |
 | --- | --- | --- | --- |
-| 📦 独立版 | 自带桌面运行时。不确定本机环境时推荐此版。 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64-self-contained.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86-self-contained.zip) |
-| 🧩 依赖框架版 | 体积较小，需预装同架构的 .NET 11 桌面运行时。 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86.zip) |
-
-</details>
+| 📦 独立版 | 自带桌面运行时 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x64-self-contained.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x86-self-contained.zip) |
+| 🧩 依赖框架版 | 需预装同架构的 .NET 11 桌面运行时 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x64.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x86.zip) |
 
 用同一版本的 `SHA256SUMS` 核对下载文件，完整解压 ZIP 后运行 `Snet.Deploy.exe`。
 
@@ -121,13 +111,25 @@ Windows 标题栏右上角的地球和调色板切换语言和主题。添加、
 5. 🔎 打开「部署预检」后自动检查当前服务器的所有关联包，切换服务器时重新检查。结果按包分组，分别列出发布来源、运行框架、远端检查结果或失败原因。可用右上角的复制按钮复制完整报告。点击该行播放图标部署。首次建议使用测试主机。
 6. 🚀 批量发布前检查项目选择和确认清单。点击右上角导出按钮旁的齿轮，调整本次会话所有项目共用的[发布策略](images/wpf-policy.png)。搜索框只定位服务器，不改变批次范围。默认每批两台，某批失败时暂停后续批次。可停止或重试失败目标。连接测试、预检和查看状态均保留最近的部署结果。准备部署时会结束该机正在进行的预检或实时查看。若有主机正在执行其他不可中断的操作，整批暂不启动，运行日志会给出原因。
 
-保存前可点击「服务器与 SSH」标题栏右侧的连接图标测试 SSH。搜索可定位部署包，清空搜索后可用上下箭头调整已勾选包的发布顺序。选中服务器后，所有关联包会同时高亮并显示绿色勾。**当前**只标记正在查看的服务。点击已关联的包可切换服务控制、日志和回滚目标，发布顺序保持不变。行内播放部署该服务器的全部包。同机先预检和构建全部包，再逐个发布。某包失败时停止该机后续发布，保留已成功的服务。共享包的修改在关联主机下次部署时生效，删除前须先解除关联。旧配置自动迁移为每台服务器一个独立包，首次写入保留备份。
+### 📌 选中行、关联包与当前服务
+
+| 界面标记 | 含义 |
+| --- | --- |
+| 左侧竖线 | 标记各列表的选中行。点击行内按钮会先选中该行。 |
+| 🟢 绿色勾 | 表示该包已关联到所选服务器。点击服务器行的播放按钮会按顺序部署全部关联包。 |
+| **当前** | 标记服务控制、日志和回滚的操作目标。点击已关联的包名可切换服务，部署顺序保持不变。 |
+
+[双包示例](images/wpf-package-row-visit.png)中，点击 Gateway 的访问按钮后，竖线移到 Gateway 行，当前服务仍为 Monitor。
+
+保存前可在「服务器与 SSH」标题栏右侧测试连接。清空部署包搜索框后，可用上下箭头调整已勾选包的发布顺序。同机先预检和构建全部包，再逐个发布。某包失败时停止该机后续发布，保留已成功的服务。
+
+共享包的修改在关联主机下次部署时生效，删除前须先解除关联。旧配置自动迁移为每台服务器一个独立包，首次写入保留备份。
 
 ### 🌐 在浏览器中访问部署包
 
 选中服务器，悬停在部署包行最右侧的**访问**图标上核对网址，点击即可在默认浏览器打开。若服务器为 `192.0.2.7`，该包监听 `http://0.0.0.0:8868`，则打开 `http://192.0.2.7:8868/`。配置多个监听地址时使用第一项的协议和端口。
 
-只有当前服务器勾选的部署包才显示访问图标。多个包可分别打开，无需先连接 SSH，也不会切换当前服务。地址或端口无效时按钮会禁用。访问能否成功仍取决于应用的监听范围和访问权限。
+只有当前服务器勾选的部署包才显示访问图标。多个包可分别打开，无需先连接 SSH，也不会切换当前服务。地址或端口无效时按钮会禁用。服务器已标为「离线」时，请先重新连接。访问能否成功仍取决于应用的监听范围和访问权限。
 
 ### 🔧 启动命令和版本
 
@@ -149,7 +151,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 ### 🐧 Ubuntu 目标要求
 
 - SSH/SFTP、Bash、systemd、Python 3、flock、标准 Linux 工具及相应的 .NET Runtime。Web 项目还需要匹配的 ASP.NET Core Runtime。HTTP 探测使用 Python 标准库。测试连接、预检、部署会识别架构和 dotnet。自动预检只报告缺失依赖，连接测试或部署时经确认后使用 sudo 安装并复检。Python、flock 和所需的 curl 走 APT。缺少 .NET 时从 https://dot.net/v1/dotnet-install.sh 下载官方脚本，默认执行 `sudo ./dotnet-install.sh --version latest --install-dir /usr/share/dotnet --channel 11.0`。其他版本按包指定的主版本调整通道。Web 运行时按实际发布包核对。取消安装不影响 SSH 登录，依赖未满足时停止部署。导入自检不会安装。
-- 安装期间可在运行日志中查看各台服务器的 `[ Install ]` 记录，跟踪依赖安装、SDK 下载、解压和复检。安装器连续 10 秒没有报告新阶段时，日志会再次显示当前阶段和累计耗时，直至命令结束。
+- 安装期间可在[运行日志](images/wpf-runtime-install.png)中查看各台服务器的 `[ Install ]` 记录，跟踪依赖安装、SDK 下载、解压和复检。安装器连续 10 秒没有报告新阶段时，日志会再次显示当前阶段和累计耗时，直至命令结束。
 - 无需管理员权限时可勾选「用户级服务」，目录须可写，例如用户家目录下的独立子目录。此时使用 systemctl --user，登录自启受用户会话和 linger 状态影响，不自动更改 linger。默认仍为系统级服务。
 - 系统服务需要账号获准执行安装和服务管理。sudo 密码留空使用 SSH 登录密码，私钥口令不会复用。无需密码时支持已授权的非交互 sudo。密码通过已核验的 SSH 通道标准输入传递。预检检查重启授权，其他命令仍由服务器逐项授权。工具不修改 sudoers。
 - 部署需要 gzip 和支持 Linux 原子目录交换的文件系统。`backups` 与 `releases` 必须在同一文件系统。先经 SFTP 上传到远端 `/tmp`，解压校验通过后才停服。工具等待服务退出，复制现场文件，再原子切换目录并验证服务。除重启时间外，停机时长也受数据量和磁盘速度影响。
@@ -215,7 +217,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 
 如果 SSH 能登录，但读取磁盘或大目录时超时，先检查网络是否全程支持巨型帧。Windows 检测到目标路径 MTU 超过 1500 时，工具会通过一次性本机回环连接限制当前 SSH 或 SFTP 连接的收发大小，保留原有主机指纹校验。此操作不修改任何网卡配置，可能降低高延迟链路的下载速度。
 
-磁盘采集遇到临时通信故障会自动重连一次。保留的旧清单标明已过期，刷新成功前不能用它切换目录或挂载分区。资源监控和目录浏览在读取超时时也会重试一次。工具不会因通信超时自动重发部署、安装、挂载或命令台输入。
+磁盘采集遇到临时通信故障会自动重连一次。保留的[旧清单](images/wpf-disk-stale.png)标明已过期，刷新成功前不能用它切换目录或挂载分区。资源监控和目录浏览在读取超时时也会重试一次。工具不会因通信超时自动重发部署、安装、挂载或命令台输入。
 
 [磁盘页](images/wpf-files.png) 位于「命令台」与「设置」之间。连接 SSH 后点击「磁盘」即可读取目录，未连接时点击插头，验证成功后自动加载。首次进入优先打开当前部署包已有的 Ubuntu 目录，否则打开登录用户主目录。再次进入会刷新上次浏览的位置。
 

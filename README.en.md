@@ -7,7 +7,7 @@
 <p align="center"><b>Open source · Free · Deploy .NET services from Windows to Ubuntu</b></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/source-v0.6.2-238636" alt="Source version v0.6.2"/></a>
+  <a href="https://github.com/shunnet/Deploy/releases/tag/v0.6.2"><img src="https://img.shields.io/badge/release-v0.6.2-238636" alt="Release v0.6.2"/></a>
   <img src="https://img.shields.io/badge/.NET-11.0-blue?logo=dotnet" alt=".NET 11"/>
   <img src="https://img.shields.io/badge/WPF-Windows%20x64%20%2F%20x86-success?logo=windows" alt="Windows x64 / x86"/>
   <img src="https://img.shields.io/badge/Ubuntu-x64%20%2F%20ARM64-orange?logo=ubuntu" alt="Ubuntu x64 / ARM64"/>
@@ -49,12 +49,14 @@ Snet.Deploy separates **what to run** from **where to run it**. Define the monit
 | ⚙️ A copied service file points to the wrong directory or port. | Set the listening address, environment and restart policy per package. Preview the [systemd unit](images/wpf-unit-en.png) before deployment. The tool detects the remote dotnet path. |
 | 🛡️ An update overwrites settings specific to a site. | The new release inherits files missing from the package. The server’s root `appsettings.Production.json` wins by default when both copies exist. |
 | 🚦 A bad build reaches every host before anyone notices. | Set the [batch size](images/wpf-policy-en.png), stop later batches on failure and retry failed targets. Add an HTTP health check to verify the application responds. |
-| ⏪ After an update, it is unclear which version is running or why startup failed. | Open [Versions](images/wpf-history-en.png) to see the current and previous releases. Inspect service logs and restore the previous release if available. Rollback does not revert business data. |
+| ⏪ After an update, it is unclear which version is running or why startup failed. | Open [Versions](images/wpf-history-en.png) to see the current and previous releases. Inspect service logs and restore the previous release if available. Rollback switches the configuration and databases inside the release directory. External storage stays unchanged. |
 
 ## 🆕 What's new in v0.6.2
 
 | Task | Where to start |
 | --- | --- |
+| 🔎 Diagnose a multi-package rollout | [Preflight](images/wpf-preflight-mixed-en.png) shows which package failed and why. During .NET installation, the [activity log](images/wpf-runtime-install-en.png) shows the current step and elapsed time. |
+| 🔄 Redeploy the same version | A known version reuses its directory. After stopping the service, the tool copies over files missing from the new package. Check the paths in [Versions](images/wpf-history-en.png). |
 | 🌐 Open a deployed app | Select a server and click the browser icon next to an [assigned package](images/wpf-package-visit-en.png). Each package uses its own listening port. |
 | 💽 Transfer models and installers | Check partitions and free space in [Disks](images/wpf-files-en.png). Drag in a folder, [pause and resume](images/wpf-files-paused-en.png) large transfers, or extract an archive on Ubuntu. |
 | ⌨️ Diagnose a startup issue | Run commands in [Terminal](images/wpf-terminal-en.png). Switching packages on the same server keeps the shell open. |
@@ -73,26 +75,14 @@ Snet.Deploy separates **what to run** from **where to run it**. Define the monit
 
 ### 📥 Choose a Windows package
 
-[📥 Latest release and downloads](https://github.com/shunnet/Deploy/releases/latest) · [🔎 Latest SHA256SUMS](https://github.com/shunnet/Deploy/releases/latest/download/SHA256SUMS)
+[📥 v0.6.2 release notes](https://github.com/shunnet/Deploy/releases/tag/v0.6.2) · [🔎 SHA256SUMS](https://github.com/shunnet/Deploy/releases/download/v0.6.2/SHA256SUMS) · [🗂️ All releases](https://github.com/shunnet/Deploy/releases)
 
-The current source version is **v0.6.2**. Check the version on the release page. If the matching binaries are not yet available, [build from source](#build). Pick a file for your Windows client. The tool detects the Ubuntu architecture separately.
+Choose the architecture of the Windows PC running Snet.Deploy. The app detects the Ubuntu architecture separately. On 64-bit Windows, choose **x64 self-contained** if you are unsure which runtime is installed.
 
-| v0.6.2 build output | Windows x64 | Windows x86 |
-| --- | --- | --- |
-| 📦 Self-contained, includes the runtime | `Snet.Deploy-v0.6.2-win-x64-self-contained.zip` | `Snet.Deploy-v0.6.2-win-x86-self-contained.zip` |
-| 🧩 Framework-dependent, requires the matching .NET 11 Desktop Runtime | `Snet.Deploy-v0.6.2-win-x64.zip` | `Snet.Deploy-v0.6.2-win-x86.zip` |
-
-<details>
-<summary>📦 Archived v0.6.1 downloads, without the new v0.6.2 features</summary>
-
-[Release notes](https://github.com/shunnet/Deploy/releases/tag/v0.6.1) · [SHA256SUMS](https://github.com/shunnet/Deploy/releases/download/v0.6.1/SHA256SUMS)
-
-| Package | When to use it | Windows x64 | Windows x86 |
+| v0.6.2 package | Runtime requirements | Windows x64 | Windows x86 |
 | --- | --- | --- | --- |
-| 📦 Self-contained | Includes the desktop runtime. Recommended if unsure. | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64-self-contained.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86-self-contained.zip) |
-| 🧩 Framework-dependent | Smaller download. Requires the matching .NET 11 Desktop Runtime. | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x64.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.1/Snet.Deploy-v0.6.1-win-x86.zip) |
-
-</details>
+| 📦 Self-contained | Includes the desktop runtime | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x64-self-contained.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x86-self-contained.zip) |
+| 🧩 Framework-dependent | Requires the matching .NET 11 Desktop Runtime | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x64.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x86.zip) |
 
 Check the ZIP against `SHA256SUMS` from the same release. Extract the entire ZIP and run `Snet.Deploy.exe`. Publishing a local project still requires a compatible .NET SDK.
 
@@ -117,7 +107,19 @@ Use **+** next to server search to open the server editor directly. Select exist
 5. 🔎 Opening **Preflight** or switching servers on that tab automatically checks all assigned packages. Each package shows its source, runtime and server checks or error details. Use the copy button in the header to copy the full report. Select the row's play icon to deploy. Start with a test host.
 6. 🚀 Review the selected project and target list before bulk deployment. Search only helps locate rows. The default batch size is two and a failed batch stops later batches. You can stop work or retry failed deployments.
 
-Use the connection icon on the right of the **Server and SSH** header to test SSH before saving. Search for a package or clear the search and use the arrows to change the deployment order. Selecting a server highlights every assigned package and marks it with a green check. **Active** identifies the service targeted by management commands. Changing the active package preserves deployment order. Click a linked package for service controls, logs and rollback. The row deploy action prepares all packages first and installs them sequentially. Failure stops subsequent packages on that host and keeps successful services. Shared edits apply on the next deployment. Unlink before deleting. Legacy targets migrate to individual packages.
+### 📌 Selection, assignments and the active service
+
+| Indicator | Meaning |
+| --- | --- |
+| Vertical bar | The selected row in each list. Clicking a row action selects that row first. |
+| 🟢 Green check | The package is assigned to the selected server. The server’s play button deploys all assigned packages in order. |
+| **Active** | The service targeted by controls, logs and rollback. Click an assigned package name to change the active service without reordering deployments. |
+
+[Example with two packages](images/wpf-package-row-visit-en.png) — Opening Gateway in the browser selects its row while Monitor remains active.
+
+Before saving a server, test the connection from the **Server and SSH** header. Clear the package search and use the arrows to reorder checked packages. The tool checks and builds all packages for a host before deploying them one at a time. A failure stops the remaining packages on that host and leaves successful services in place.
+
+Shared edits apply on the next deployment. Unlink a package before deleting it. Legacy server configurations migrate to individual packages with a backup on the first write.
 
 Connection tests and diagnostics preserve failed deployments for retry. Deploying takes priority over preflight and live viewers. If another operation cannot be interrupted, the batch does not start. The log identifies the busy host.
 
@@ -125,12 +127,12 @@ Connection tests and diagnostics preserve failed deployments for retry. Deployin
 
 Select a server and hover over the **Open in browser** icon at the far right of a package row to check the URL. Click to open it in your default browser. For server `192.0.2.7` and listener `http://0.0.0.0:8868`, the URL is `http://192.0.2.7:8868/`. If several listeners are configured, the first supplies the scheme and port.
 
-Only packages assigned to the selected server show this icon. Open each one independently without connecting to SSH or changing the active service. An invalid host or port disables the button. Access still depends on the application's network binding and permissions.
+Only packages assigned to the selected server show this icon. Open each one independently without connecting to SSH or changing the active service. An invalid host or port disables the button. If the server is marked **Offline**, reconnect to enable it. Access still depends on the application's network binding and permissions.
 
 ### 🐧 Ubuntu requirements
 
 - SSH, SFTP, Bash, Python 3, systemd, flock, standard Linux utilities and a matching .NET runtime. Web applications need the ASP.NET Core runtime. HTTP checks use the Python standard library. Connection tests, preflight and deployment detect architecture and dotnet. Automatic preflight reports missing dependencies. Connection tests and deployment request confirmation before installing them. Python, flock and curl use APT. Missing .NET triggers the official script from https://dot.net/v1/dotnet-install.sh with the package channel, by default `sudo ./dotnet-install.sh --version latest --install-dir /usr/share/dotnet --channel 11.0`. Import checks never install packages.
-- Follow `[ Install ]` entries in the activity log for each server’s dependency installation, SDK download, extraction and verification. While the installer is quiet, the log repeats the current step and total elapsed time every 10 seconds until the command exits.
+- Follow `[ Install ]` entries in the [activity log](images/wpf-runtime-install-en.png) for each server’s dependency installation, SDK download, extraction and verification. While the installer is quiet, the log repeats the current step and total elapsed time every 10 seconds until the command exits.
 - Optional user services run under systemctl --user with a writable directory under the deploy account. Startup depends on the user session and linger settings. The tool does not change linger.
 - System services require permission to install units and manage services. The sudo password is sent via SSH standard input. If blank, the client uses the SSH login password, never a private key passphrase. Passwordless authorization remains supported. Preflight checks restart permission. Other operations remain subject to server policy. No sudoers changes are made.
 - Deployment requires gzip and Linux atomic directory exchange. Keep `backups` and `releases` on the same filesystem. The tool uploads the ZIP to `/tmp`, extracts and validates it before stopping the service, waits for shutdown, copies local files, switches directories atomically and checks the service. Downtime depends on disk speed and the amount of data to copy.
@@ -138,7 +140,7 @@ Only packages assigned to the selected server show this icon. Open each one inde
 - Clones use copy-on-write when available, with independent file copies as a fallback. Allow enough space for the new package and retained data. The service uses `current`, and `previous` points to the last distinct version. Superseded trees with local changes or missing inventories remain under `backups/<deployment ID>` or in their original GUID directories. Review backup disk usage regularly. Keep large or critical datasets in separate storage with independent backups.
 - Service management checks unit ownership, account, directory and systemd scope. Migrate existing units before switching scope. HTTP health checks require a direct 2xx response from the service main process on a loopback endpoint. Proxies, redirects and unrelated listeners fail the check.
 - Without an HTTP check, deployment confirms only that the systemd process remains stable. A successful loopback check does not verify LAN access. If localhost returns 200 but a LAN request returns 403, review the application's client address, host and authorization policies.
-- Failed copies, switches, startup or health checks trigger automatic recovery of the original directory, links, service configuration and running state. Verify the remote state and backups after power loss, forced termination or incomplete recovery. **Releases** shows the current and previous releases. A manual rollback switches the entire release directory, **including any local configuration and databases inside it**. Back them up first. External storage stays unchanged. **Restore program and unit** also restores the matching unit, health URL and startup setting.
+- Failed copies, switches, startup or health checks trigger automatic recovery of the original directory, links, service configuration and running state. Verify the remote state and backups after power loss, forced termination or incomplete recovery. **Versions** shows the current and previous releases. A manual rollback switches the entire release directory, **including any local configuration and databases inside it**. Back them up first. External storage stays unchanged. **Restore program and unit** also restores the matching unit, health URL and startup setting.
 
 ## 🔧 Startup and versions
 
@@ -184,9 +186,17 @@ Select a server and open [Settings](images/wpf-network-en.png). If disconnected,
 
 ## ⌨️ SSH terminal
 
-The [terminal](images/wpf-terminal-en.png) opens a separate shell on the verified server. Enter sends one line. ↑ and ↓ recall commands from this session. Switching packages on the same server keeps the shell, working directory, running command and draft intact. Switching tabs or servers closes the shell and clears local history.
+The [terminal](images/wpf-terminal-en.png) opens a separate shell on the verified server.
 
-For a `sudo` command you initiated, check the server and command before using the masked [sudo password field](images/wpf-terminal-sudo-en.png). Press Enter or click Send once. Wait for a new prompt before retrying, or press Ctrl+C to cancel.
+| Action | How it works |
+| --- | --- |
+| Send | Enter one line, such as `pwd`, and press Enter or click Send. The limit is 4,096 characters. |
+| Authenticate with sudo | Check that the server and command match a request you initiated. Use the masked [sudo password field](images/wpf-terminal-sudo-en.png) and press Enter once. Wait for a new prompt before retrying. |
+| Recall a command | Use ↑ and ↓ to browse this session's history. Press Enter to run the command. |
+| Switch packages | On the same server, the shell keeps its working directory, running command and draft. Switching packages never runs `cd`. |
+| Interrupt | Click Stop or press Ctrl+C. When text is selected, Ctrl+C copies it. |
+| Review output | Scroll, copy or clear the display. The buffer retains about 32,768 characters. |
+| Reconnect | Open a new shell. Reconnecting, switching servers or leaving the tab clears local history without replaying commands. |
 
 The terminal recognizes common English and Chinese `[sudo]` and `[sudo: authenticate]` prompts. These prompts come from the remote host. Never enter a password in the ordinary command field. Saved credentials are never auto-filled and password replies stay out of local command history. Other interactive authentication prompts and full-screen applications are unsupported.
 
@@ -194,7 +204,7 @@ The terminal recognizes common English and Chinese `[sudo]` and `[sudo: authenti
 
 If SSH connects but disk queries or large directory listings time out, check that the entire network path supports jumbo frames. When Windows reports a path MTU above 1500, the app uses a single-use loopback connection to limit send and receive sizes for that SSH or SFTP session. Host key checks stay in place and network adapter settings stay unchanged. Downloads over high-latency links may be slower.
 
-Disk inventory reconnects once after a transient communication failure. Stale results remain visible for reference, with navigation and mounting disabled until a successful refresh. Monitoring and directory reads also retry once on timeout. The app never automatically replays deployments, installations, mounts or terminal input after a timeout.
+Disk inventory reconnects once after a transient communication failure. [Stale results](images/wpf-disk-stale-en.png) remain visible for reference, with navigation and mounting disabled until a successful refresh. Monitoring and directory reads also retry once on timeout. The app never automatically replays deployments, installations, mounts or terminal input after a timeout.
 
 Open [Disks](images/wpf-files-en.png) between Terminal and Settings. Use the plug button to connect if prompted. The first visit opens the active package's existing Ubuntu folder or the login user's home directory. Returning to the tab refreshes the last folder browsed on that server.
 

@@ -7,7 +7,7 @@
 <p align="center"><b>开源 · 免费 · 从 Windows 批量部署 .NET 服务到 Ubuntu</b></p>
 
 <p align="center">
-  <a href="https://github.com/shunnet/Deploy/releases/tag/v0.6.2"><img src="https://img.shields.io/badge/发布版-v0.6.2-238636" alt="正式版 v0.6.2"/></a>
+  <a href="https://github.com/shunnet/Deploy/releases/tag/v0.6.3"><img src="https://img.shields.io/badge/发布版-v0.6.3-238636" alt="正式版 v0.6.3"/></a>
   <img src="https://img.shields.io/badge/.NET-11.0-blue?logo=dotnet" alt=".NET 11"/>
   <img src="https://img.shields.io/badge/WPF-Windows%20x64%20%2F%20x86-success?logo=windows" alt="Windows x64 / x86"/>
   <img src="https://img.shields.io/badge/Ubuntu-x64%20%2F%20ARM64-orange?logo=ubuntu" alt="Ubuntu x64 / ARM64"/>
@@ -38,7 +38,7 @@
 
 假设现场有 10 台 Ubuntu 设备，都运行监控服务，其中 3 台还运行采集网关。每台设备的生产配置各不相同。一次普通的版本更新，就要逐台上传、解压、核对配置、重启服务、查看日志。更新到一半，有台设备启动失败了。哪些机器已经更新？失败的那台还能恢复到上一版吗？重试时会不会覆盖现场参数？
 
-Snet.Deploy 的初衷是让**第一次部署时确认过的配置，下次更新时可以直接复用**。把“运行什么、怎么启动”放在部署包里，把“部署到哪里”交给服务器列表。监控服务和采集网关各建一个包，只给需要网关的 3 台设备同时勾选两个包。以后监控服务的启动参数变了，修改一次共享包，关联设备下次部署时就会使用新设置。
+Snet.Deploy 的初衷是让**第一次部署时确认过的配置，下次更新时可以直接复用**。把“运行什么、怎么启动”放在部署包里，把“部署到哪里”交给服务器列表。监控服务和采集网关各建一个包，只给需要网关的 3 台设备同时勾选两个包。以后监控服务的启动参数变了，修改一次共享包，关联设备下次部署时就会使用新设置。如果只有一台网关要换端口，只需在那台服务器上设置[专属端口](images/wpf-server-override.png)，其他参数仍跟随共享包。
 
 > 点击服务器行的播放按钮会依次部署该机的**全部关联包**。批量部署前，请核对所选项目和确认清单。
 
@@ -53,42 +53,44 @@ Snet.Deploy 的初衷是让**第一次部署时确认过的配置，下次更新
 | 🚦 新版本有问题，一次更新影响全部设备 | 在[发布策略](images/wpf-policy.png)中设置每批台数，失败时可停止后续批次、单独重试失败目标。还可配置 HTTP 健康检查，验证应用能否响应。 |
 | ⏪ 服务启动失败，查不清当前版本，也不知道能否恢复 | [版本记录](images/wpf-history.png)自动读取当前版和上一版。结合服务日志排查，上一版可用时可回滚程序。回滚会切换版本目录内的配置和数据库，外部存储保持不变。 |
 
-## 🆕 v0.6.2 更新亮点
+## 🆕 v0.6.3 更新亮点
 
 | 现场操作 | 工作台入口 |
 | --- | --- |
-| 🔎 排查多包部署 | [预检结果](images/wpf-preflight-mixed.png)按包列出通过项与失败原因。安装 .NET 时可在[运行日志](images/wpf-runtime-install.png)查看当前阶段和耗时。 |
-| 🔄 再次发布同一版本 | 版本号明确时复用固定目录。停服后从当前版本继承新包未包含的现场文件。可在[版本记录](images/wpf-history.png)核对目录。 |
-| 🌐 部署后打开应用 | 选中服务器，点击[已关联的部署包](images/wpf-package-visit.png)行末的「…」，选择「在浏览器中访问」。每个包使用各自的监听端口。 |
-| 💽 给设备传模型和安装包 | 在[磁盘](images/wpf-files.png)页查看分区和空间，拖入整个文件夹。大文件可[暂停和续传](images/wpf-files-paused.png)，也可在远端解压。 |
-| ⌨️ 排查启动问题 | 在[命令台](images/wpf-terminal.png)中执行命令。同一台服务器上切换部署包会保留当前会话。 |
-| 🔌 核对网卡和固定 IP | 打开[设置](images/wpf-network.png)查看配置和当前 SSH 所用的网卡，预览地址变更后再应用。 |
-| 🚦 调整发布策略 | 点击导出按钮右侧的齿轮，打开[全局发布策略](images/wpf-policy.png)，设置每批并发数、失败处理方式和每个服务的备份保留数。 |
+| 🖥️ 关掉窗口后跟踪部署 | 点击 **×** 默认收起到[系统托盘](images/wpf-tray.png)。右键查看部署和传输进度，按需在[托盘设置](images/wpf-tray-settings.png)中开启通知。 |
+| ⌨️ 排查当前服务 | 在[彩色命令台](images/wpf-terminal-color.png)按 **Ctrl+K**，从[快捷命令](images/wpf-quick-commands.png)中选取模板，自动代入当前服务名、目录和端口。 |
+| 🌳 按项目和产线管理设备 | 在服务器搜索框左侧切到[分组树](images/wpf-server-groups.png)。右键管理项目和分组，按 **F2** 改名，输入标签筛选设备。 |
+| ⚡ 批量巡检与分批重启 | 点击顶部闪电打开[批量运维](images/wpf-maintenance.png)，勾选目标设备和任务。重启前逐台核对服务，执行后查看[带时间的彩色日志](images/wpf-maintenance-detail.png)。 |
+| ⚙️ 只改一台机器的配置 | 在服务器编辑器中点击已勾选包旁的齿轮，单独设置[端口、服务名或目录](images/wpf-server-override.png)，其余字段继续继承。 |
+| 🗂️ 恢复工作台或找回部署包 | 从[导出菜单](images/wpf-export-menu.png)备份本机配置或导出跨机清单。缺少项目或 ZIP 时保留原关联，点击[红色警告图标](images/wpf-package-source-missing.png)重新指定文件。 |
+| 🚦 控制备份占用 | 在[发布策略](images/wpf-policy.png)开启自动清理并设置保留份数。服务部署验证成功后才清理，保留回滚所需版本。 |
 
 ## 🖥️ 工作台预览
 
 ![Windows WpfMUI 中文深色界面，服务器为演示数据](images/wpf.png)
 
-[☀️ 英文浅色界面](images/wpf-en.png) · [🌐 网卡与 IP](images/wpf-network.png) · [⌨️ SSH 命令台](images/wpf-terminal.png) · [💽 磁盘与文件](images/wpf-files.png)
+[☀️ 英文浅色界面](images/wpf-en.png) · [🔎 多包预检](images/wpf-preflight-mixed.png) · [🌐 访问服务](images/wpf-package-visit.png) · [⌨️ SSH 命令台](images/wpf-terminal.png) · [💽 磁盘与文件](images/wpf-files.png) · [⏯️ 传输续传](images/wpf-files-paused.png) · [🔌 网卡与 IP](images/wpf-network.png)
 
-> 截图来自 v0.6.2 的离线演示，服务器、磁盘和监控数据均为模拟数据。[查看更新记录](CHANGELOG.md)
+> 截图来自 v0.6.3 的离线演示，服务器、磁盘和监控数据均为模拟数据。[查看更新记录](CHANGELOG.md)
 
 ## 📦 运行环境与安装
 
 ### 📥 选择 Windows 安装包
 
-[📥 v0.6.2 发布说明](https://github.com/shunnet/Deploy/releases/tag/v0.6.2) · [🔎 SHA256SUMS](https://github.com/shunnet/Deploy/releases/download/v0.6.2/SHA256SUMS) · [🗂️ 历史版本](https://github.com/shunnet/Deploy/releases)
+[📥 v0.6.3 发布说明](https://github.com/shunnet/Deploy/releases/tag/v0.6.3) · [🔎 SHA256SUMS](https://github.com/shunnet/Deploy/releases/download/v0.6.3/SHA256SUMS) · [🗂️ 历史版本](https://github.com/shunnet/Deploy/releases)
 
 按运行 Snet.Deploy 的 Windows 电脑选择架构，工具会另行检测 Ubuntu 的架构。64 位 Windows 上不确定是否装有 .NET 时，建议下载 **x64 独立版**。
 
-| v0.6.2 安装包 | 运行环境 | Windows x64 | Windows x86 |
+| v0.6.3 安装包 | 运行环境 | Windows x64 | Windows x86 |
 | --- | --- | --- | --- |
-| 📦 独立版 | 自带桌面运行时 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x64-self-contained.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x86-self-contained.zip) |
-| 🧩 依赖框架版 | 需预装同架构的 .NET 11 桌面运行时 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x64.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x86.zip) |
+| 📦 独立版 | 自带桌面运行时 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.3/Snet.Deploy-v0.6.3-win-x64-self-contained.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.3/Snet.Deploy-v0.6.3-win-x86-self-contained.zip) |
+| 🧩 依赖框架版 | 需预装同架构的 .NET 11 桌面运行时 | [下载 x64](https://github.com/shunnet/Deploy/releases/download/v0.6.3/Snet.Deploy-v0.6.3-win-x64.zip) | [下载 x86](https://github.com/shunnet/Deploy/releases/download/v0.6.3/Snet.Deploy-v0.6.3-win-x86.zip) |
 
 用同一版本的 `SHA256SUMS` 核对下载文件，完整解压 ZIP 后运行 `Snet.Deploy.exe`。
 
-从项目发布还需要在本机安装支持该项目的 .NET SDK。首次使用可先运行离线演示，查看页签、服务器和曲线，不会读取真实服务器列表或发起 SSH 连接。
+> 💡 **升级时保留配置**　等部署和传输结束后，右键旧版托盘图标选择「退出程序」。若旧版没有托盘图标，请关闭旧版。备份原来的 `config`，将它复制到新目录的 `Snet.Deploy.exe` 旁，再使用原 Windows 账户启动。
+
+从项目发布还需要在本机安装支持该项目的 .NET SDK。首次使用可在解压目录运行 `.\Snet.Deploy.exe --preview` 进入离线演示，不会读取真实服务器列表或发起 SSH 连接。在命令台输入 `demo` 可查看彩色输出。也可以从源码运行离线演示。
 
 ```bash
 dotnet run --project Snet.Deploy -- --preview
@@ -125,7 +127,7 @@ Windows 标题栏右上角的地球和调色板切换语言和主题。添加、
 
 共享包的修改在关联主机下次部署时生效，删除前须先解除关联。旧配置自动迁移为每台服务器一个独立包，首次写入保留备份。
 
-### ⚙️ 单台服务器使用不同的启动配置（源码版）
+### ⚙️ 单台服务器使用不同的启动配置
 
 同一个 Gateway 包可以在一台服务器上使用默认端口 `7010`，在另一台上使用 `9999`。在**添加或编辑服务器**时，勾选 Gateway，点击[包行右侧的齿轮](images/wpf-server-custom.png)，只勾选[启动端口](images/wpf-server-override.png)并填写 `9999`。点击右下角的勾应用到草稿，再保存服务器。**下次部署时**才会修改远端。取消外层编辑会放弃这次修改。
 
@@ -166,7 +168,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 - 部署需要 gzip 和支持 Linux 原子目录交换的文件系统。`backups` 与 `releases` 必须在同一文件系统。先经 SFTP 上传到远端 `/tmp`，解压校验通过后才停服。工具等待服务退出，复制现场文件，再原子切换目录并验证服务。除重启时间外，停机时长也受数据量和磁盘速度影响。
 - 以部署前的 `current` 为唯一继承来源，按区分大小写的相对路径比较。除生产配置选项外，同名文件用新包，包外的普通文件、隐藏文件和空目录递归保留，包括旧 DLL。工具重新生成根目录的 `.snet-version` 和 `.snet-files.json`。历史目录中未被 `current` 引用的数据不会自动合并。遇到文件和目录重名、符号链接、挂载点、特殊文件或未托管的同名版本目录时中止部署。
 - 受支持的磁盘优先使用写时复制，其他磁盘独立复制文件。请预留新包和继承数据所需的空间。服务从 `current` 启动，`previous` 指向上一不同版本。替换后有本地改动或缺少清单的旧副本会保存在 `backups/<部署 ID>` 或原 GUID 目录中。请定期检查备份占用，重要数据库、模型和大量上传数据建议独立存放、单独备份。
-- **备份自动清理（源码版）** 在「发布策略」中开启。默认关闭，开启后每个服务默认保留最近 **3** 份，可设为 **1–100** 份。设置在重启后保留，适用于后续单机部署、批量部署和重试。只有该服务部署验证成功后才清理，调低数量不会立即删除文件。
+- **备份自动清理** 在「发布策略」中开启。默认关闭，开启后每个服务默认保留最近 **3** 份，可设为 **1–100** 份。设置在重启后保留，适用于后续单机部署、批量部署和重试。只有该服务部署验证成功后才清理，调低数量不会立即删除文件。
 - 工具按 `backups/.snet-backups.json` 中的登记顺序保留副本。关闭清理时也会登记新备份。部署失败、自动恢复和手动回滚期间均不清理。成功恢复后留下的失败版本副本从下次成功部署起计入份数。`current`、`previous`、systemd 回滚快照和未登记的历史目录均不计入。无法核实归属时跳过清理，因此磁盘上的实际目录可能更多。
 - 服务操作会核对部署标记、运行账户、目录和 systemd 作用域。切换系统级与用户级前请先迁移原服务。HTTP 健康检查限本机回环地址，目标端口须由本服务主进程直接处理并返回 2xx。反向代理、跳转或其他进程的响应不会通过验证。
 - 未配置健康检查时，部署工具只确认 systemd 进程稳定运行。本机检查通过也不能保证其他电脑有权访问看板。若本机返回 200，局域网返回 403，请核对应用对来源地址、主机名和登录权限的限制。
@@ -186,7 +188,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 
 运行日志可按当前服务器筛选。暂停时保留屏幕内容，后台继续接收新消息。恢复后显示最近约 24,000 个字符。复制和导出使用当前画面，请在分享前检查敏感信息。
 
-### 💾 保存与恢复工作台（源码版）
+### 💾 保存与恢复工作台
 
 右上角的[导出菜单](images/wpf-export-menu.png)提供两种格式。完整备份用于恢复本机环境，JSON 清单用于分享部署配置。
 
@@ -201,7 +203,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 
 选择「服务器与部署包清单」会导出包含所有包、服务器和绑定关系的 JSON 文件，不含密码、私钥路径或受信任指纹。清单仍含主机名、用户名和路径。环境变量及启动参数以明文导出，存在这些字段时会先提示确认。请勿在这些字段中填写密钥或密码。导入先确认来源，再检查重复服务、目录冲突、本机路径和 SSH 可达性。对于已信任且用户匹配的目标，使用本机凭据进行远端预检。新主机只探测指纹。部署包与服务器分行审核，未绑定的包也需勾选确认。格式错误和冲突项会标出原因，其他有效记录仍能导入。离线项可手动选择。导入后重新编辑保存并核对指纹，尤其注意 Windows 和 Linux 的路径差异。
 
-**换机后找不到项目或 ZIP（源码版）**
+**换机后找不到项目或 ZIP**
 
 - 导入清单时，如果只缺本地文件，自检会显示原路径并默认勾选。离线或首次连接的服务器仍需手动勾选。确认后保留所选服务器的全部包、部署顺序和配置。清单中缺少包定义或关联 ID 无效时，会阻止导入相应服务器。
 - 启动和导入后，工具会在后台检查来源，之后约每 5 秒检查文件变化。将文件放回原处即可自动恢复，也可以悬停查看原因，点击部署包行的**红色警告图标**重新选择文件。新文件通过校验后只更新共享路径。取消或校验失败会保留原配置。
@@ -225,7 +227,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 - 应用网络配置可能中断连接。确认前请核对目标机器和网卡，并保留服务器控制台访问方式。工具先备份到服务器的 `/var/lib/snet-deploy-network/`，试运行后用新的 SSH 连接复核运行地址与配置，再保存到 Netplan。验证失败或 120 秒内未确认时尝试恢复。恢复范围限于 Netplan 配置，外部工具添加的临时 IP 可能需要另行恢复。
 - 本机 `config/network/` 保存上次变更的复核记录，不随服务器清单导出。服务器下次重启后，重新连接并打开「设置」可比对地址。工具不会主动重启服务器。
 
-## 🖥️ 系统托盘（源码版）
+## 🖥️ 系统托盘
 
 默认点击主窗口的 **×** 会隐藏到 Windows 通知区域，部署、传输和已建立的 SSH 会话继续运行。单击托盘图标可还原窗口。需要完全关闭时，右键选择 **退出程序**。有运行中的任务时会先请求确认，并等待取消及断点保存。
 
@@ -242,7 +244,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 
 「版本记录」与「磁盘」之间的「命令台」使用当前服务器已验证的 SSH 账户，独立打开一个按行交互的 Shell。同一会话内保留工作目录。执行前请核对顶部的服务器名称和 SSH 地址。
 
-源码版按远端实际输出的 ANSI SGR 显示 16 色、256 色、RGB 前景和背景，以及粗体、下划线和反显。可用 `ls --color=always` 查看效果。复制得到纯文本。普通输出沿用当前主题，密集换色超出缓存上限时保留文字并简化样式。
+[彩色输出](images/wpf-terminal-color.png)按远端程序发送的 ANSI SGR 显示 16 色、256 色、RGB 前景和背景，以及粗体、下划线和反显。可用 `ls --color=always` 查看效果。复制得到纯文本。普通输出沿用当前主题，密集换色超出缓存上限时保留文字并简化样式。
 
 [中文界面](images/wpf-terminal.png) · [English](images/wpf-terminal-en.png)
 
@@ -258,19 +260,19 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 
 命令台可识别常见的中英文 `[sudo]` 和 `[sudo: authenticate]` 密码提示。提示来自远端，若请求不符合预期或没有出现专用密码框，请勿在普通命令行输入密码。命令台不会代填已保存的凭据，也不会把密码框的输入加入本地命令历史。其他交互式认证和全屏终端程序暂不支持。命令与回显不写入部署日志或本机配置，远端历史和审计遵循服务器自身设置。关闭会话后，已启动的后台进程仍可能运行。
 
-### ⚡ 快捷命令（源码版）
+### ⚡ 快捷命令
 
 在「命令台」按 **Ctrl+K** 或点重连左侧的闪电打开[快捷命令](images/wpf-quick-commands.png)。可以拖动分隔条调宽、固定侧栏、搜索、收藏和查看最近使用。单击填入命令，双击只会直接发送未修改的内置只读查询。服务变更需要核对目标。已有输入、安装草稿和密码提示不会被快捷命令覆盖。
 
-点 **＋** 新建，右键可复制、编辑、调整分组或删除，拖动可排序。编辑内置项会创建副本。可通过侧栏菜单恢复内置项或单独导入导出 JSON。导入前会列出模板，导入后默认要求确认、关闭批量执行。命令库在 `config/commands.json`，模板是明文，请勿写入密码、令牌或私钥。
+点 **＋** 打开[快捷命令编辑器](images/wpf-quick-editor.png)，输入单行模板，在「当前服务器预览」核对替换后的命令。右键可复制、编辑、调整分组或删除，拖动可排序。编辑内置项会创建副本。可通过侧栏菜单恢复内置项或单独导入导出 JSON。[导入审核](images/wpf-quick-import.png)会列出模板，导入后默认要求确认、关闭批量执行。命令库在 `config/commands.json`，模板是明文，请勿写入密码、令牌或私钥。
 
 例如 `systemctl --no-pager status -- {{ServiceUnit}}` 会使用目标服务器和部署包实际生效的单元名。变量放在引号外，程序会转义取值。可选变量包括 `{{ServerName}}`、`{{ServerIP}}`、`{{SSHPort}}`、`{{User}}`、`{{Project}}`、`{{PackageName}}`、`{{ServiceName}}`、`{{ServiceUnit}}`、`{{DeployPath}}`、`{{CurrentPath}}`、`{{Entry}}`、`{{ListenIP}}`、`{{ListenPort}}`、`{{Version}}` 和 `{{DotnetPath}}`。`{{Version}}` 读取远端当前发布记录，缺少变量值会阻止执行。
 
-## 🌳 服务器分组与批量运维（源码版）
+## 🌳 服务器分组与批量运维
 
-1. 点击服务器搜索框左侧的图标切换[列表和分组树](images/wpf-server-groups.png)。在服务器编辑器填写分组路径，例如 `生产线/采集`，多个标签用逗号分隔。可用 `#GPU`、`#主机` 或关键字筛选。硬件标签取自已有采样。分组和手工标签随服务器清单交换，视图偏好存在 `config/server-view.json`。
+1. 点击服务器搜索框左侧的图标切换[列表和分组树](images/wpf-server-groups.png)。在服务器编辑器中，所属项目和分组路径都可以从下拉框选择，也可直接输入。分组路径可填 `生产线/采集`，多个标签用逗号分隔。可用 `#GPU`、`#主机` 或关键字筛选。硬件标签取自已有采样。分组和手工标签随服务器清单交换，视图偏好存在 `config/server-view.json`。
 
-   右键单击项目或分组，或将鼠标移到标题行，点击右侧的 **…**。选中标题后按 **F2** 可原地改名，**Enter** 保存，**Esc** 取消。改名会保留子组、设备和部署包关联。
+   右键单击项目或分组，或将鼠标移到标题行，点击右侧的 **…**。选中标题后按 **F2** 可[原地改名](images/wpf-tree-rename.png)，**Enter** 保存，**Esc** 取消。改名会保留子组、设备和部署包关联。
 
    - [项目菜单](images/wpf-tree-project-menu.png)可新建分组、添加服务器、复制项目名或进入批量运维。确认删除项目后，设备及子组移到独立的「未指定项目」，重名时自动加编号。
    - [分组菜单](images/wpf-tree-group-menu.png)可新建子组、添加服务器或移动整个分组。移动时填写项目内完整路径。也可在同一项目内拖动单台服务器。删除分组及其子组时，设备移回上级。
@@ -279,7 +281,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 2. 顶部「批量操作」中，点重试右侧的闪电打开[批量运维](images/wpf-maintenance.png)。默认没有勾选设备。按项目、分组或单台选择，搜索不会清空已选项。可组合系统、.NET、GPU、磁盘、资源、版本、服务状态、诊断和日志检查。版本核对可覆盖全部关联包，比对版本号及入口 DLL 的 SHA256，无法据此判断其他文件是否相同。
 3. 启停、分批重启或批量快捷命令会单独运行。服务任务需要指定部署包，按每台设备的专属配置[核对目标与执行内容](images/wpf-maintenance-confirm.png)。离线、忙碌、未验证或未关联的设备会跳过。默认每批 1 台，间隔 10 秒，单项超时 60 秒。启动和重启会检查服务进程及已配置的本机健康接口。停止派发无法撤回已经执行的操作。结果未知的写入需人工核实，不会进入失败重试。
 4. 「执行结果」按完成顺序滚动显示本批次日志。绿色表示成功，红色表示失败，黄色表示跳过、取消或待核对。点击左侧结果行查看[完成时间、耗时和脱敏输出](images/wpf-maintenance-detail.png)，点击结果栏的终端图标返回整批日志。查看单项时，新结果不会打断阅读。
-5. 可保存命名方案，日志范围最长 7 天，应用和系统日志各取最近最多 500 条，输出有长度限制且受登录用户权限约束。可导出 Excel 汇总或含逐台明细的 ZIP。导出会过滤已知凭据和常见敏感字段，分享前仍应复核业务日志。方案与偏好在 `config/maintenance.json`，最近 100 次统计在 `config/maintenance/history.json`，历史不保存命令正文和远端输出。
+5. 可保存命名方案，日志范围最长 7 天，应用和系统日志各取最近最多 500 条，输出有长度限制且受登录用户权限约束。可导出 Excel 汇总或含逐台明细的 ZIP。导出会过滤已知凭据和常见敏感字段，分享前仍应复核业务日志。方案与偏好在 `config/maintenance.json`，点击结果栏的历史图标可查看[最近 100 次统计](images/wpf-maintenance-history.png)。历史保存在 `config/maintenance/history.json` 中，不含命令正文和远端输出。
 
 ## 💽 磁盘、分区与文件传输
 
@@ -363,7 +365,7 @@ ASPNETCORE_URLS=http://127.0.0.1:7000
 dotnet restore Snet.Deploy.slnx
 dotnet build Snet.Deploy.slnx -c Release --no-restore -warnaserror
 dotnet run --project tests -c Release --no-build
-dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.2/win-x64
+dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.3/win-x64
 ```
 
 安装 PyYAML 后运行 `python -B tests/netplan_test.py`，在临时目录用模拟网卡和命令检查固定 IP、冲突保护、确认与回滚。使用 `Snet.Deploy.exe --preview` 可离线查看界面，命令台仅模拟 `pwd`、`echo` 和 `demo`。磁盘页使用模拟目录，不进行真实传输。

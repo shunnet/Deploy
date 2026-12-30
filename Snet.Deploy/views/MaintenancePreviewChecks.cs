@@ -62,6 +62,7 @@ internal static class MaintenancePreviewChecks
             CheckLimits(dialog);
             CheckTargetIndent(dialog);
             CheckResultRow(dialog);
+            CheckLogColors(dialog);
             PreviewChecks.Capture(dialog, "maintenance-small.png");
             CheckFilteredBranch();
         }
@@ -80,11 +81,7 @@ internal static class MaintenancePreviewChecks
             !model.Results.All(row => overview.Contains(row.Summary, StringComparison.Ordinal)))
             throw new InvalidOperationException("Batch log did not display all completion times");
         CheckResultRow(dialog);
-        var colors = editor.TextArea.TextView.VisualLines.SelectMany(line => line.Elements)
-            .Select(element => element.TextRunProperties.ForegroundBrush).OfType<SolidColorBrush>()
-            .Select(brush => brush.Color).Distinct().Count();
-        if (colors < 3)
-            throw new InvalidOperationException($"Expected normal text, warnings and successful results in the batch log, got {colors} colors");
+        CheckLogColors(dialog);
         var row = model.Results.First(item => item.Result.Status == "skipped");
         dialog.ResultList.SelectedItem = row;
         await Dispatcher.Yield(DispatcherPriority.ContextIdle);
@@ -104,6 +101,31 @@ internal static class MaintenancePreviewChecks
         await Dispatcher.Yield(DispatcherPriority.ContextIdle);
         if (dialog.ResultList.SelectedItem != null || dialog.ShowLog.IsEnabled || editor.Text != overview)
             throw new InvalidOperationException("Batch log did not restore after detail view");
+    }
+
+    /// <summary>从真实编辑器分别取出跳过和成功的结果行，避免小屏滚动后仅检查到末尾的成功日志。</summary>
+    /// <param name="dialog">已显示本批次完整摘要的运维窗口。</param>
+    static void CheckLogColors(MaintenanceWindow dialog)
+    {
+        var editor = dialog.ResultLog;
+        var view = editor.TextArea.TextView;
+        var overview = editor.Text;
+        var colors = new HashSet<Color>();
+        foreach (string status in new[] { "skipped", "success" })
+        {
+            string summary = dialog.Model.Results.First(item => item.Result.Status == status).Summary;
+            int offset = overview.IndexOf(summary, StringComparison.Ordinal);
+            if (offset < 0)
+                throw new InvalidOperationException($"Missing {status} summary in the batch log");
+            var line = view.GetOrConstructVisualLine(editor.Document.GetLineByOffset(offset));
+            var inks = line.Elements.Select(element => element.TextRunProperties.ForegroundBrush)
+                .OfType<SolidColorBrush>().Select(brush => brush.Color).ToHashSet();
+            if (inks.Count < 2)
+                throw new InvalidOperationException($"Missing {status} highlighting in the batch log");
+            colors.UnionWith(inks);
+        }
+        if (colors.Count < 3)
+            throw new InvalidOperationException($"Expected normal text, warnings and successful results in the batch log, got {colors.Count} colors");
     }
 
     /// <summary>窗口收窄时检查结果列表的行尾始终留在可见范围内。</summary>

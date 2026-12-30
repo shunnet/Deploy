@@ -7,7 +7,7 @@
 <p align="center"><b>Open source · Free · Deploy .NET services from Windows to Ubuntu</b></p>
 
 <p align="center">
-  <a href="https://github.com/shunnet/Deploy/releases/tag/v0.6.2"><img src="https://img.shields.io/badge/release-v0.6.2-238636" alt="Release v0.6.2"/></a>
+  <a href="https://github.com/shunnet/Deploy/releases/tag/v0.6.3"><img src="https://img.shields.io/badge/release-v0.6.3-238636" alt="Release v0.6.3"/></a>
   <img src="https://img.shields.io/badge/.NET-11.0-blue?logo=dotnet" alt=".NET 11"/>
   <img src="https://img.shields.io/badge/WPF-Windows%20x64%20%2F%20x86-success?logo=windows" alt="Windows x64 / x86"/>
   <img src="https://img.shields.io/badge/Ubuntu-x64%20%2F%20ARM64-orange?logo=ubuntu" alt="Ubuntu x64 / ARM64"/>
@@ -38,7 +38,9 @@
 
 Imagine updating a monitoring service on ten Ubuntu hosts. Three also run a gateway. Each host has its own production settings. Halfway through the rollout, one service fails to start. Which hosts already have the update? Can you retry just the failed host without overwriting its settings?
 
-Snet.Deploy separates **what to run** from **where to run it**. Define the monitoring service and gateway once, then assign both packages to the three hosts that need them. When only the monitoring service changes, update its shared package definition once. Before deploying, review the assignments because the play button on a server runs **all packages assigned to it**.
+Snet.Deploy separates **what to run** from **where to run it**. Define the monitoring service and gateway once, then assign both packages to the three hosts that need them. When only the monitoring service changes, update its shared package definition once. If one gateway needs a different port, [override the port on that server](images/wpf-server-override-en.png). Its other settings still follow the shared package.
+
+> The play button on a server deploys **all packages assigned to it** in order. Check the selected project and the list of targets before starting a batch.
 
 ## 🚀 Common deployment problems and solutions
 
@@ -51,46 +53,48 @@ Snet.Deploy separates **what to run** from **where to run it**. Define the monit
 | 🚦 A bad build reaches every host before anyone notices. | Set the [batch size](images/wpf-policy-en.png), stop later batches on failure and retry failed targets. Add an HTTP health check to verify the application responds. |
 | ⏪ After an update, it is unclear which version is running or why startup failed. | Open [Versions](images/wpf-history-en.png) to see the current and previous releases. Inspect service logs and restore the previous release if available. Rollback switches the configuration and databases inside the release directory. External storage stays unchanged. |
 
-## 🆕 What's new in v0.6.2
+## 🆕 What's new in v0.6.3
 
 | Task | Where to start |
 | --- | --- |
-| 🔎 Diagnose a multi-package rollout | [Preflight](images/wpf-preflight-mixed-en.png) shows which package failed and why. During .NET installation, the [activity log](images/wpf-runtime-install-en.png) shows the current step and elapsed time. |
-| 🔄 Redeploy the same version | A known version reuses its directory. After stopping the service, the tool copies over files missing from the new package. Check the paths in [Versions](images/wpf-history-en.png). |
-| 🌐 Open a deployed app | Select a server, click **…** on an [assigned package](images/wpf-package-visit-en.png) and choose **Open in browser**. Each package uses its own listening port. |
-| 💽 Transfer models and installers | Check partitions and free space in [Disks](images/wpf-files-en.png). Drag in a folder, [pause and resume](images/wpf-files-paused-en.png) large transfers, or extract an archive on Ubuntu. |
-| ⌨️ Diagnose a startup issue | Run commands in [Terminal](images/wpf-terminal-en.png). Switching packages on the same server keeps the shell open. |
-| 🔌 Check a static IP | Open [Settings](images/wpf-network-en.png) to identify the SSH adapter and review address changes before applying them. |
-| 🚦 Control the rollout | Use the gear next to Export to set the [batch size, failure policy and backup limit](images/wpf-policy-en.png) across projects. |
+| 🖥️ Track deployments in the background | **×** hides the window in the [system tray](images/wpf-tray-en.png) by default. Right-click to check deployments and transfers, or choose which alerts to receive in [Tray settings](images/wpf-tray-settings-en.png). |
+| ⌨️ Diagnose the active service | Press **Ctrl+K** in the [color terminal](images/wpf-terminal-color-en.png). [Quick commands](images/wpf-quick-commands-en.png) can fill in the current service name, directory and port. |
+| 🌳 Organize servers by site or line | Open the [group tree](images/wpf-server-groups-en.png) beside server search. Right-click to manage projects and groups, press **F2** to rename them, or search by tag. |
+| ⚡ Check or restart multiple services | Click the lightning bolt in **Batch actions** to open [Batch maintenance](images/wpf-maintenance-en.png). Select servers and tasks, review the service on each host before restarting, then check the [timestamped, color-coded results](images/wpf-maintenance-detail-en.png). |
+| ⚙️ Customize a single server | In the server editor, click the gear beside an assigned package to [override its port, service name or directory](images/wpf-server-override-en.png). Other settings still follow the shared package. |
+| 🗂️ Restore settings or locate a missing package | Use [Export](images/wpf-export-menu-en.png) to back up this PC or share a manifest. Missing projects and ZIPs keep their assignments. Click the [red warning icon](images/wpf-package-source-missing-en.png) to locate a file. |
+| 🚦 Limit backup storage | Enable cleanup in [Rollout settings](images/wpf-policy-en.png) and choose how many backups to keep. Cleanup runs only after successful deployment and verification, preserving the releases needed for rollback. |
 
 ## 🖥️ Workspace
 
 ![Windows WPF light theme with simulated data](images/wpf-en.png)
 
-[🌙 Windows WpfMUI desktop](images/wpf.png) · [⚙️ Startup settings](images/wpf-editor-en.png) · [💽 Disks](images/wpf-files-en.png)
+[🌙 Chinese dark theme](images/wpf.png) · [🔎 Multi-package preflight](images/wpf-preflight-mixed-en.png) · [🌐 Open in browser](images/wpf-package-visit-en.png) · [⚙️ Startup settings](images/wpf-editor-en.png) · [💽 Disks](images/wpf-files-en.png) · [⏯️ Resume transfers](images/wpf-files-paused-en.png) · [🔌 Network settings](images/wpf-network-en.png)
 
-> Screenshots show v0.6.2 in offline preview with simulated servers, disks and resource readings. [View the changelog](CHANGELOG.md)
+> Screenshots show v0.6.3 in offline preview with simulated servers, disks and resource readings. [View the changelog](CHANGELOG.md)
 
 ## 📦 Installation and requirements
 
 ### 📥 Choose a Windows package
 
-[📥 v0.6.2 release notes](https://github.com/shunnet/Deploy/releases/tag/v0.6.2) · [🔎 SHA256SUMS](https://github.com/shunnet/Deploy/releases/download/v0.6.2/SHA256SUMS) · [🗂️ All releases](https://github.com/shunnet/Deploy/releases)
+[📥 v0.6.3 release notes](https://github.com/shunnet/Deploy/releases/tag/v0.6.3) · [🔎 SHA256SUMS](https://github.com/shunnet/Deploy/releases/download/v0.6.3/SHA256SUMS) · [🗂️ All releases](https://github.com/shunnet/Deploy/releases)
 
 Choose the architecture of the Windows PC running Snet.Deploy. The app detects the Ubuntu architecture separately. On 64-bit Windows, choose **x64 self-contained** if you are unsure which runtime is installed.
 
-| v0.6.2 package | Runtime requirements | Windows x64 | Windows x86 |
+| v0.6.3 package | Runtime requirements | Windows x64 | Windows x86 |
 | --- | --- | --- | --- |
-| 📦 Self-contained | Includes the desktop runtime | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x64-self-contained.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x86-self-contained.zip) |
-| 🧩 Framework-dependent | Requires the matching .NET 11 Desktop Runtime | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x64.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.2/Snet.Deploy-v0.6.2-win-x86.zip) |
+| 📦 Self-contained | Includes the desktop runtime | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.3/Snet.Deploy-v0.6.3-win-x64-self-contained.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.3/Snet.Deploy-v0.6.3-win-x86-self-contained.zip) |
+| 🧩 Framework-dependent | Requires the matching .NET 11 Desktop Runtime | [Download x64](https://github.com/shunnet/Deploy/releases/download/v0.6.3/Snet.Deploy-v0.6.3-win-x64.zip) | [Download x86](https://github.com/shunnet/Deploy/releases/download/v0.6.3/Snet.Deploy-v0.6.3-win-x86.zip) |
 
 Check the ZIP against `SHA256SUMS` from the same release. Extract the entire ZIP and run `Snet.Deploy.exe`. Publishing a local project still requires a compatible .NET SDK.
 
-On Windows, use the globe and palette in the WpfMUI title bar. Editors and import checks use workspace windows. Confirmation prompts use Snet MessageBox. Press Escape to cancel. File pickers use the operating system UI.
+> 💡 **Upgrading** — Wait for deployments and transfers to finish. Right-click the tray icon and choose **Exit**, or close the old app if it has no tray icon. Back up the original `config` folder and copy it next to the new `Snet.Deploy.exe` before launching under the same Windows account.
+
+On Windows, use the globe and palette in the WpfMUI title bar to switch languages and themes. Editors and import checks use workspace windows. Confirmation prompts use Snet MessageBox. Press Escape to cancel. File pickers use the operating system UI.
 
 [👋 First launch](images/wpf-empty-en.png) · [🖥️ Server editor](images/wpf-server-en.png) · [📦 Publish settings](images/wpf-address-en.png) · [🚦 Batch rollout](images/wpf-policy-en.png) · [🔍 Import checks](images/wpf-import-en.png) · [💬 Confirmation](images/wpf-confirm-en.png)
 
-Both preferences persist in normal mode. Remote output and system exceptions retain their original language. Offline preview uses simulated targets and does not connect or load your server list.
+Both preferences persist in normal mode. Remote output and system exceptions retain their original language. Run `.\Snet.Deploy.exe --preview` from the extracted folder to use simulated targets without loading your server list or connecting over SSH. Type `demo` in Terminal to see color output. You can also run the preview from source.
 
 ```bash
 dotnet run --project Snet.Deploy -- --preview
@@ -123,7 +127,7 @@ Shared edits apply on the next deployment. Unlink a package before deleting it. 
 
 Connection tests and diagnostics preserve failed deployments for retry. Deploying takes priority over preflight and live viewers. If another operation cannot be interrupted, the batch does not start. The log identifies the busy host.
 
-### ⚙️ Customize a package for one server (source build)
+### ⚙️ Customize a package for one server
 
 Gateway can listen on the default port `7010` on one host and `9999` on another. In **Add server** or **Edit server**, select Gateway and click the [gear on its row](images/wpf-server-custom-en.png). Check only [Listen port](images/wpf-server-override-en.png) and enter `9999`. Apply the change with the checkmark, then save the server. Changes reach Ubuntu **on the next deployment**. Canceling the server editor discards the draft.
 
@@ -147,7 +151,7 @@ You can open each assigned package independently without connecting to SSH or ch
 - Deployment requires gzip and Linux atomic directory exchange. Keep `backups` and `releases` on the same filesystem. The tool uploads the ZIP to `/tmp`, extracts and validates it before stopping the service, waits for shutdown, copies local files, switches directories atomically and checks the service. Downtime depends on disk speed and the amount of data to copy.
 - Only the pre-deployment `current` directory contributes local files. Package entries win at matching case-sensitive relative paths, with the production setting exception below. Missing regular files, hidden files and empty directories carry over, including old DLLs. Root `.snet-version` and `.snet-files.json` are regenerated. Other historical directories are never merged automatically. File and directory type conflicts, symlinks, mounts, special files and unmanaged target directories stop deployment.
 - Clones use copy-on-write when available, with independent file copies as a fallback. Allow enough space for the new package and retained data. The service uses `current`, and `previous` points to the last distinct version. Superseded trees with local changes or missing inventories remain under `backups/<deployment ID>` or in their original GUID directories. Review backup disk usage regularly. Keep large or critical datasets in separate storage with independent backups.
-- **Automatic backup cleanup (source build)** is off by default in Rollout settings. Enable it to keep the latest **3** backups per service or choose **1–100**. Settings persist across restarts and apply to subsequent single deployments, batches and retries. Reducing the limit takes effect only after the next successful deployment and verification of that service.
+- **Automatic backup cleanup** is off by default in Rollout settings. Enable it to keep the latest **3** backups per service or choose **1–100**. Settings persist across restarts and apply to subsequent single deployments, batches and retries. Reducing the limit takes effect only after the next successful deployment and verification of that service.
 - The tool records new backups in `backups/.snet-backups.json` even while cleanup is off. It uses registration order to determine which backups to keep. Failed deployments, automatic recovery and manual rollback never prune backups. A failed build retained after successful recovery counts toward the limit on the next successful deployment. The limit excludes `current`, `previous`, the systemd rollback snapshot and unregistered legacy folders. If ownership cannot be verified, cleanup skips those folders, so the total on disk can be higher.
 - Service management checks unit ownership, account, directory and systemd scope. Migrate existing units before switching scope. HTTP health checks require a direct 2xx response from the service main process on a loopback endpoint. Proxies, redirects and unrelated listeners fail the check.
 - Without an HTTP check, deployment confirms only that the systemd process remains stable. A successful loopback check does not verify LAN access. If localhost returns 200 but a LAN request returns 403, review the application's client address, host and authorization policies.
@@ -177,7 +181,7 @@ The list and active tab reflect the outage, stale readings disappear and the ter
 
 Filter the activity log by server or pause updates while reading. Preflight, build, upload and service messages identify one app at a time, for example `Server [Monitor 01] - App [Monitor] - Uploading 60% · 4.0 MiB/s`. Uploads reach 100% after confirmation. Messages continue to arrive in the background. Resume shows up to 24,000 recent characters. Copy and export use the visible text. Review logs before sharing.
 
-### 💾 Save and restore the workspace (source build)
+### 💾 Save and restore the workspace
 
 The [Export menu](images/wpf-export-menu-en.png) in the upper right offers two formats.
 
@@ -192,7 +196,7 @@ The app remembers window size and maximization, project scope, server, active se
 
 The JSON option exports packages, assignments and all projects without passwords, private key paths or trusted fingerprints. Protect the remaining addresses, usernames and paths. The app asks for confirmation before exporting environment variables and startup arguments as plain text. Keep secrets out of those fields. Confirm the source before import. Checks include conflicts, local paths and SSH reachability. Known endpoints with matching accounts can reuse local credentials for remote checks. New endpoints only return a fingerprint. Each server and unassigned package is reviewed separately. Conflicts and malformed rows show a reason while other valid rows remain available. Offline targets can be selected manually. Review paths, edit and save imported targets, then verify SSH trust before deploying.
 
-**Missing project or ZIP after moving to another PC (source build)**
+**Missing project or ZIP after moving to another PC**
 
 - When only the local file is missing, the import review shows the original path and selects the entry by default. Select offline or unverified servers manually. Confirmation keeps all packages, their order and settings for the selected servers. Missing package definitions or invalid references block the affected server.
 - The app checks sources in the background at startup and after import, then checks for changes about every five seconds. Restore the file at its original path or hover over the **red warning icon** for details and click it to locate a replacement. Only the shared path changes after validation. Cancelling or choosing an invalid file leaves the original configuration intact.
@@ -214,7 +218,7 @@ Select a server and open [Settings](images/wpf-network-en.png). If disconnected,
 - **Network changes may interrupt SSH.** Verify the server and adapter and keep console access available. The app backs up Netplan files under `/var/lib/snet-deploy-network/`, tests the change, then verifies the address and configuration over a new SSH connection. Failed verification or no confirmation within 120 seconds triggers a recovery attempt. Temporary addresses created outside Netplan may need separate recovery.
 - The local `config/network/` folder stores the last verification record and stays out of server exports. After the next reboot, reconnect and open Settings to compare addresses. The tool does not reboot the server.
 
-## 🖥️ System tray (source build)
+## 🖥️ System tray
 
 By default, the **×** button hides the window in the Windows notification area. Deployments, transfers and active SSH sessions keep running. Click the tray icon to restore the window. To quit, right-click and choose **Exit**. If tasks are running, the app asks for confirmation and waits for cancellation and checkpoint writes.
 
@@ -231,7 +235,7 @@ The badge prioritizes alerts (red), deployments (blue), transfers (yellow), conn
 
 The [terminal](images/wpf-terminal-en.png) opens a separate shell on the verified server.
 
-The source build renders ANSI SGR output from the remote shell. It supports 16 colors, 256 colors, RGB foregrounds and backgrounds, bold, underline and reverse video. Try `ls --color=always`. Copying produces plain text. Unstyled output follows the theme. Excessive style changes fall back to plain text to bound memory use.
+The terminal renders [colors and styles](images/wpf-terminal-color-en.png) from ANSI SGR sequences sent by the remote shell. It supports 16 colors, 256 colors, RGB foregrounds and backgrounds, bold, underline and reverse video. Try `ls --color=always`. Copying produces plain text. Unstyled output follows the theme. Excessive style changes fall back to plain text to bound memory use.
 
 | Action | How it works |
 | --- | --- |
@@ -245,19 +249,19 @@ The source build renders ANSI SGR output from the remote shell. It supports 16 c
 
 The terminal recognizes common English and Chinese `[sudo]` and `[sudo: authenticate]` prompts. These prompts come from the remote host. Never enter a password in the ordinary command field. Saved credentials are never auto-filled and password replies stay out of local command history. Other interactive authentication prompts and full-screen applications are unsupported.
 
-### ⚡ Quick commands (source build)
+### ⚡ Quick commands
 
 In **Terminal**, press **Ctrl+K** or click the lightning bolt next to Reconnect to open [Quick commands](images/wpf-quick-commands-en.png). Resize or pin the panel, search the library, mark favorites and view recent commands. Click once to fill the input. Double-click runs only unchanged, built-in read-only queries directly. Service changes require a review. Quick commands preserve typed input, pending installers and password prompts.
 
-Use **+** to add a command. Right-click to copy, edit, regroup or delete it. Drag to reorder. Editing a built-in creates a copy. The panel menu restores built-ins and imports or exports JSON separately. Imported templates are reviewed first, require confirmation and start with batch execution disabled. The library in `config/commands.json` is plain text. Keep passwords, tokens and private keys out of templates.
+Click **+** to open the [Quick command editor](images/wpf-quick-editor-en.png), enter a one-line template and check the expanded command in **Current server preview**. Right-click to copy, edit, regroup or delete a command. Drag to reorder. Editing a built-in creates a copy. The panel menu restores built-ins and imports or exports JSON separately. [Review templates](images/wpf-quick-import-en.png) before importing. Imported commands require confirmation and start with batch execution disabled. The library in `config/commands.json` is plain text. Keep passwords, tokens and private keys out of templates.
 
 For example, `systemctl --no-pager status -- {{ServiceUnit}}` uses the effective unit for the selected server and package. Leave variables outside quotes. The app quotes each value and blocks missing values. Available variables include `{{ServerName}}`, `{{ServerIP}}`, `{{SSHPort}}`, `{{User}}`, `{{Project}}`, `{{PackageName}}`, `{{ServiceName}}`, `{{ServiceUnit}}`, `{{DeployPath}}`, `{{CurrentPath}}`, `{{Entry}}`, `{{ListenIP}}`, `{{ListenPort}}`, `{{Version}}` and `{{DotnetPath}}`. The app reads `{{Version}}` from the current release on the server.
 
-## 🌳 Server groups and batch maintenance (source build)
+## 🌳 Server groups and batch maintenance
 
-1. Use the icon beside the server search box to switch between the [list and group tree](images/wpf-server-groups-en.png). Edit a server to set a group path such as `Line/Capture` and comma-separated tags. Filter by `#GPU`, `#primary` or keywords. Hardware tags use available readings. Groups and manual tags travel with the server manifest. View preferences stay in `config/server-view.json`.
+1. Use the icon beside the server search box to switch between the [list and group tree](images/wpf-server-groups-en.png). In the server editor, select an existing project and group path or type new values. Group paths can be nested, such as `Line/Capture`. Separate tags with commas. Filter by `#GPU`, `#primary` or keywords. Hardware tags use available readings. Groups and manual tags travel with the server manifest. View preferences stay in `config/server-view.json`.
 
-   Right-click a project or group, or hover over its heading and click **…**. With the heading focused, press **F2** to rename it in place, **Enter** to save, or **Esc** to cancel. Renaming preserves subgroups, servers and package assignments.
+   Right-click a project or group, or hover over its heading and click **…**. With the heading focused, press **F2** to [rename it in place](images/wpf-tree-rename-en.png), **Enter** to save, or **Esc** to cancel. Renaming preserves subgroups, servers and package assignments.
 
    - The [project menu](images/wpf-tree-project-menu-en.png) lets you create groups, add servers, copy the project name and open batch maintenance. After you confirm deletion, servers and groups move to a separate **Unassigned** project. A numeric suffix prevents name collisions.
    - The [group menu](images/wpf-tree-group-menu-en.png) lets you add subgroups and servers or move an entire group by entering its full path within the project. You can also drag individual servers within a project. Deleting a group and its descendants moves their servers to the parent.
@@ -266,7 +270,7 @@ For example, `systemctl --no-pager status -- {{ServiceUnit}}` uses the effective
 2. Click the lightning bolt after Retry in **Batch actions** to open [Batch maintenance](images/wpf-maintenance-en.png). No servers start checked. Select projects, groups or individual servers. Search preserves existing selections. Combine system, .NET, GPU, disk, resource, version, service status, diagnostic and log checks. Version checks can cover all assigned packages and compare release numbers and entry DLL SHA256 digests. Other files may still differ.
 3. Run service changes and batch commands separately. Choose the package for service tasks and [review the targets and expanded actions](images/wpf-maintenance-confirm-en.png) with each server’s overrides. Offline, busy, unverified or unassigned targets are skipped. Defaults are one server per batch, a 10-second delay between changes and a 60-second timeout per task. Start and restart verify the process and any configured loopback health endpoint. Canceling cannot undo dispatched actions. Check unknown outcomes manually. Retry excludes them.
 4. **Results** shows the current batch log in completion order. Green marks success, red marks failure, and amber marks skipped, canceled or unknown outcomes. Select a row to see [completion time, duration and redacted output](images/wpf-maintenance-detail-en.png). New results leave this view in place. Click the console icon in the Results header to return to the batch log.
-5. Save named plans and collect up to seven days of logs. Each journal query returns at most 500 recent entries, subject to output limits and account permissions. Export an Excel summary or a ZIP with per-server details. Review logs before sharing even after known credentials and common sensitive fields are filtered. Plans and preferences use `config/maintenance.json`. The last 100 summaries in `config/maintenance/history.json` omit command bodies and remote output.
+5. Save named plans and collect up to seven days of logs. Each journal query returns at most 500 recent entries, subject to output limits and account permissions. Export an Excel summary or a ZIP with per-server details. Review logs before sharing even after known credentials and common sensitive fields are filtered. Plans and preferences use `config/maintenance.json`. Click the history icon in Results to view the [last 100 summaries](images/wpf-maintenance-history-en.png). The history file `config/maintenance/history.json` omits command bodies and remote output.
 
 ## 💽 Disks, partitions and file transfers
 
@@ -342,7 +346,7 @@ Run these commands from the repository root on Windows with the .NET 11 SDK inst
 dotnet restore Snet.Deploy.slnx
 dotnet build Snet.Deploy.slnx -c Release --no-restore -warnaserror
 dotnet run --project tests -c Release --no-build
-dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.2/win-x64
+dotnet publish Snet.Deploy -c Release -r win-x64 --self-contained true -o releases/v0.6.3/win-x64
 ```
 
 On Ubuntu, run `bash tests/monitor.sh` for resource sampling and `python3 -B tests/file_extract_test.py` for archive extraction. With PyYAML installed, `python3 -B tests/netplan_test.py` checks address changes and recovery using simulated interfaces. The isolated `bash tests/rollout.sh` test substitutes sudo, systemctl and dotnet. Validate real service management on an authorized staging server before production.

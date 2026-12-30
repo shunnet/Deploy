@@ -41,6 +41,7 @@ internal sealed partial class MainWindowModel
     public IRelayCommand FilterLogCommand => filterLogCommand ??= new RelayCommand(() =>
     {
         filterLog = !filterLog;
+        QueuePreferences();
         OnPropertyChanged(nameof(LogFilterHint));
         OnPropertyChanged(nameof(LogFilterIcon));
         RefreshActivity();
@@ -84,10 +85,10 @@ internal sealed partial class MainWindowModel
     {
         if (closing)
             return;
-        var text = $"[ {category} ] {DateTime.Now:HH:mm:ss} : {message[..Math.Min(message.Length, 23950)]}";
+        var text = ActivityLog.Format(category, DateTimeOffset.Now, message);
         entries.Enqueue((target?.SessionId, text));
         length += text.Length + Environment.NewLine.Length;
-        while (length > 24000)
+        while (length > ActivityLog.MaximumLength)
             length -= entries.Dequeue().Text.Length + Environment.NewLine.Length;
         _ = uiMessage.ShowAsync(text, withTime: false);
     }

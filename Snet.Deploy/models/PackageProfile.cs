@@ -24,16 +24,23 @@ public sealed record PackageProfile(Guid Id, string Name, Target Settings)
     /// <summary>运行时才将发布数据与本机保存的 SSH 身份组合。</summary>
     /// <param name="host">提供主机身份与会话的目标。</param>
     /// <returns>关联当前包的执行副本。</returns>
-    public Target Bind(Target host) => Settings with
+    public Target Bind(Target host) => EffectiveSettings(host) with
     {
         Name = host.Name, Project = host.Project, Host = host.Host, Port = host.Port, User = host.User,
+        GroupPath = host.GroupPath, Tags = [.. host.Tags],
         Secret = host.Secret, Key = host.Key, SudoPassword = host.SudoPassword, Approved = host.Approved, Pin = host.Pin,
         ActivePackageId = Id, SessionId = host.SessionId,
         LastDeployment = host.LastDeployment, LastDeploymentError = host.LastDeploymentError,
-        Arch = host.Arch, DotnetPath = host.DotnetPath, PackageIds = host.PackageIds,
+        Arch = host.Arch, DotnetPath = host.DotnetPath, PackageIds = host.PackageIds, PackageOverrides = host.PackageOverrides,
         Snapshot = host.Snapshot, History = host.History, SshVerified = host.SshVerified, State = host.State,
         Report = host.Report, CheckResults = host.CheckResults, Stage = host.Stage, Interrupted = host.Interrupted
     };
+
+    /// <summary>获取指定服务器上的生效发布设置，不写回共享包或复制 SSH 凭据。</summary>
+    /// <param name="host">提供专属配置的服务器。</param>
+    /// <returns>未覆盖时为共享设置，否则为按字段合并的独立副本。</returns>
+    internal Target EffectiveSettings(Target host) =>
+        host.PackageOverrides.TryGetValue(Id, out var custom) ? custom.Apply(Settings) : Settings;
 
     /// <summary>沿用启动配置中的首个协议和端口，用服务器地址替换本地监听地址。</summary>
     /// <param name="host">所选服务器的 IP 地址或主机名，不含 SSH 端口。</param>

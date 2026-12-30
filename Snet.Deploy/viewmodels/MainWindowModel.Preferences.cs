@@ -1,0 +1,148 @@
+using System.Windows.Threading;
+
+namespace Snet.Deploy;
+
+/// <summary>读取工作台偏好，在界面线程合并变更并在后台串行保存。</summary>
+internal sealed partial class MainWindowModel
+{
+    static readonly string workbenchFile = Path.Combine(Config.Root, "workbench.json");
+    DispatcherTimer? preferenceTimer;
+    Task<bool> savingPreferences = Task.FromResult(true);
+    bool preferencesChanged;
+    int preferredTab = 1;
+
+    /// <summary>工作台初始化结束后，窗口才能应用与跟踪布局，避免启动覆盖原有值。</summary>
+    internal Task WorkspaceReady { get; } = Task.CompletedTask;
+
+    /// <summary>可跨重启恢复的窗口尺寸与最大化状态，不记录绝对坐标。</summary>
+    internal (double Width, double Height, bool Maximized) WindowLayout { get; private set; }
+
+    /// <summary>记录正常窗口尺寸，连续拖动窗口时合并写入。</summary>
+    /// <param name="width">普通状态窗口宽度。</param>
+    /// <param name="height">普通状态窗口高度。</param>
+    /// <param name="maximized">是否最大化。</param>
+    internal void RememberLayout(double width, double height, bool maximized)
+    {
+        if (width <= 0 || height <= 0 || !double.IsFinite(width) || !double.IsFinite(height) ||
+            WindowLayout == (width, height, maximized))
+            return;
+        WindowLayout = (width, height, maximized);
+        QueuePreferences();
+    }
+
+    /// <summary>只恢复已经存在的项目、服务器和关联包，所有远程操作仍须通过本次 SSH 验证。</summary>
+    /// <param name="workspace">已读取并校验的本机清单，尚未绑定到界面。</param>
+    /// <returns>上次选择的有效服务器，无匹配时返回当前项目的第一台。</returns>
+    async Task<Target?> LoadPreferencesAsync(PortableWorkspace workspace)
+    {
+        Target? selected = null;
+        try
+        {
+            // 当前清单尚未发布，批量定位和重建服务可在后台完成。
+            var token = lifetime.Token;
+            var (preferences, restored) = await Task.Run(async () =>
+            {
+                var saved = await WorkbenchPreferences.LoadAsync(workbenchFile, token).ConfigureAwait(false);
+                return (saved, saved.RestoreSelection(workspace.Servers, workspace.Packages));
+            }, token);
+            if (closing)
+                return null;
+            selected = restored;
+            ParallelLimit = preferences.ParallelLimit;
+            StopAfterFailure = preferences.StopAfterFailure;
+            AutoCleanBackups = preferences.AutoCleanBackups;
+            BackupRetentionCount = preferences.BackupRetentionCount;
+            WindowLayout = (preferences.WindowWidth, preferences.WindowHeight, preferences.Maximized);
+            preferredTab = Tab = preferences.Tab;
+            filterLog = preferences.FilterLog;
+            OnPropertyChanged(nameof(LogFilterHint));
+            OnPropertyChanged(nameof(LogFilterIcon));
+            project = workspace.Servers.Any(server => server.Project == preferences.Project) ? preferences.Project : "";
+        }
+        catch (Exception error) when (!closing)
+        {
+            Log(Translate("工作台偏好加载失败，使用默认设置", "Could not load workspace preferences, using defaults") +
+                " · " + error.Message, "Warn");
+        }
+        var visible = workspace.Servers.Where(server => project == "" || server.Project == project);
+        if (selected == null || project != "" && selected.Project != project)
+            selected = visible.FirstOrDefault();
+        if (!TreeMode && selected != null)
+            page = visible.TakeWhile(server => !ReferenceEquals(server, selected)).Count() / 20;
+        return selected;
+    }
+
+    /// <summary>将快速连续选择合并为一次写入，演示、加载和只读模式均不修改本机设置。</summary>
+    void QueuePreferences()
+    {
+        if (preview || readOnly || loading || closing)
+            return;
+        preferencesChanged = true;
+        if (!savingPreferences.IsCompleted)
+            return;
+        if (preferenceTimer == null)
+        {
+            preferenceTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
+            preferenceTimer.Tick += (_, _) => _ = FlushPreferencesAsync();
+        }
+        preferenceTimer.Stop();
+        preferenceTimer.Start();
+    }
+
+    /// <summary>关闭和导出时跳过延迟，同时等待已在写入的快照及之后的所有变更。</summary>
+    /// <returns>最后一份偏好已成功写入或没有变更时返回真。</returns>
+    internal Task<bool> FlushPreferencesAsync()
+    {
+        preferenceTimer?.Stop();
+        if (preferencesChanged && savingPreferences.IsCompleted && !preview && !readOnly && !loading && !closing)
+            savingPreferences = SavePreferencesAsync();
+        return savingPreferences;
+    }
+
+    /// <summary>冻结当前发布策略、日志筛选和选择，不持久化搜索词、暂停状态、会话或任务。</summary>
+    /// <returns>可在后台安全序列化的独立快照。</returns>
+    WorkbenchPreferences SnapshotPreferences()
+    {
+        var preferences = new WorkbenchPreferences
+        {
+            ParallelLimit = ParallelLimit,
+            StopAfterFailure = StopAfterFailure,
+            AutoCleanBackups = AutoCleanBackups,
+            BackupRetentionCount = BackupRetentionCount,
+            WindowWidth = WindowLayout.Width,
+            WindowHeight = WindowLayout.Height,
+            Maximized = WindowLayout.Maximized,
+            Tab = preferredTab,
+            FilterLog = filterLog,
+            Project = project,
+            SelectedServer = Current == null ? "" : WorkbenchPreferences.ServerKey(Current)
+        };
+        foreach (var item in items)
+            if (item.ActivePackageId != Guid.Empty && item.ActivePackageId != item.PackageIds.FirstOrDefault())
+                preferences.ActivePackages[WorkbenchPreferences.ServerKey(item)] = item.ActivePackageId;
+        return preferences;
+    }
+
+    /// <summary>串行提交当前和后续变更，避免旧的异步写入覆盖最新选择。</summary>
+    /// <returns>最新快照是否保存成功。</returns>
+    async Task<bool> SavePreferencesAsync()
+    {
+        bool saved = false;
+        while (preferencesChanged && !closing)
+        {
+            preferencesChanged = false;
+            try
+            {
+                await SnapshotPreferences().SaveAsync(workbenchFile, lifetime.Token);
+                saved = true;
+            }
+            catch (Exception error)
+            {
+                saved = false;
+                if (!closing)
+                    Log(Translate("工作台偏好保存失败", "Could not save workspace preferences") + " · " + error.Message, "Warn", Current);
+            }
+        }
+        return saved;
+    }
+}

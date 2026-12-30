@@ -57,7 +57,7 @@
             </Grid.ColumnDefinitions>
             <GroupBox x:Name="SettingsGroup" Style="{StaticResource WorkspaceGroup}" Margin="0" md:GroupBoxAssist.HeaderPadding="3,6">
                 <GroupBox.Header>
-                    <UniformGrid x:Name="SectionTabs" Columns="3">
+                    <UniformGrid x:Name="SectionTabs" Columns="2">
                         <ui:Button Command="{Binding SectionCommand}" CommandParameter="0">
                             <ui:Button.Style>
                                 <Style TargetType="ui:Button" BasedOn="{StaticResource NavigationTab}">
@@ -88,22 +88,6 @@
                             <StackPanel Orientation="Horizontal">
                                 <md:PackIcon Kind="CogOutline" Margin="0,0,8,0"/>
                                 <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '服务与环境', 'Service &amp; env'}"/>
-                            </StackPanel>
-                        </ui:Button>
-                        <ui:Button Command="{Binding SectionCommand}" CommandParameter="2">
-                            <ui:Button.Style>
-                                <Style TargetType="ui:Button" BasedOn="{StaticResource NavigationTab}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Section}" Value="2">
-                                            <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ui:Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <md:PackIcon Kind="HeartPulse" Margin="0,0,8,0"/>
-                                <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '健康检查', 'Health check'}"/>
                             </StackPanel>
                         </ui:Button>
                     </UniformGrid>
@@ -137,11 +121,11 @@
                                     <GroupBox.Header>
                                         <DockPanel Height="31">
                                             <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ManualSource,Mode=TwoWay}"
-                                                ToolTip="{local:Text '手动设置入口和版本','Override entry and version'}"/>
-                                            <snet:TextBlockEx DockPanel.Dock="Right" Margin="8,0" Style="{StaticResource Muted}" Text="{local:Text '手动设置','Override'}"/>
+                                                ToolTip="{local:Text '从项目或 ZIP 识别入口和框架，版本留空时读取发布清单。','Entry and .NET are detected. A blank version uses the manifest.'}"/>
+                                            <snet:TextBlockEx DockPanel.Dock="Right" Margin="8,0" Style="{StaticResource Muted}" Text="{local:Text '手动设置入口与版本','Override entry and version'}"/>
                                             <snet:TextBlockEx DockPanel.Dock="Right" Style="{StaticResource Muted}" Visibility="{Binding IsDetecting,Converter={StaticResource Visible}}" Text="{local:Text '识别中…','Detecting…'}"/>
                                             <md:PackIcon Kind="AutoFix" Margin="0,0,5,0"/>
-                                            <snet:TextBlockEx Text="{local:Text '入口与版本','Entry and version'}"/>
+                                            <snet:TextBlockEx Text="{local:Text '运行配置','Runtime settings'}"/>
                                         </DockPanel>
                                     </GroupBox.Header>
                                     <Grid Margin="16,11,11,12">
@@ -155,13 +139,14 @@
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="*"/>
                                         </Grid.RowDefinitions>
                                         <StackPanel Orientation="Horizontal">
                                             <md:PackIcon Kind="FileCodeOutline" Style="{StaticResource FieldIcon}"/>
                                             <snet:TextBlockEx Text="{local:Text '入口 DLL', 'Entry DLL'}"/>
                                         </StackPanel>
-                                        <snet:TextBoxEx Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource PackageField}" IsReadOnly="{Binding AutoSource}"
+                                        <snet:TextBoxEx x:Name="EntryField" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource PackageField}" IsReadOnly="{Binding AutoSource}"
                                             Text="{Binding Publish.Entry,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Publish.Entry}"/>
                                         <StackPanel Grid.Row="1" Margin="0,4,0,0" Orientation="Horizontal">
                                             <md:PackIcon Kind="CubeOutline" Style="{StaticResource FieldIcon}"/>
@@ -176,11 +161,34 @@
                                         </StackPanel>
                                         <snet:TextBoxEx Style="{StaticResource PackageField}" Grid.Row="1" Grid.Column="3" Margin="0,4,0,0"
                                             IsReadOnly="{Binding AutoSource}" Text="{Binding Publish.ReleaseVersion,UpdateSourceTrigger=PropertyChanged}"/>
-                                        <DockPanel Grid.Row="2" Grid.ColumnSpan="4" VerticalAlignment="Bottom" Margin="0,10,0,0">
+                                        <StackPanel Grid.Row="2" Margin="0,4,0,0" Orientation="Horizontal">
+                                            <md:PackIcon Kind="HeartPulse" Style="{StaticResource FieldIcon}"/>
+                                            <snet:TextBlockEx Text="{local:Text '健康检查','Health URL'}"/>
+                                        </StackPanel>
+                                        <Grid Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,4,0,0">
+                                            <snet:TextBoxEx x:Name="HealthField" Style="{StaticResource PackageField}"
+                                                Text="{Binding Publish.HealthUrl,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
+                                                AutomationProperties.Name="{local:Text 'HTTP 健康检查地址','HTTP health check URL'}"
+                                                ToolTip="{local:Text '使用服务器本机回环地址，例如 http://127.0.0.1:7000/health。','Use a loopback URL on the server, e.g. http://127.0.0.1:7000/health.'}"/>
+                                            <snet:TextBlockEx x:Name="HealthExample" Margin="8,0" Opacity=".75" IsHitTestVisible="False"
+                                                TextTrimming="CharacterEllipsis" Text="{local:Text '示例 http://127.0.0.1:7000/health','e.g. http://127.0.0.1:7000/health'}">
+                                                <snet:TextBlockEx.Style>
+                                                    <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Text,ElementName=HealthField}" Value="">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </snet:TextBlockEx.Style>
+                                            </snet:TextBlockEx>
+                                        </Grid>
+                                        <DockPanel Grid.Row="3" Grid.ColumnSpan="4" VerticalAlignment="Bottom" Margin="0,5,0,0">
                                             <md:PackIcon Kind="InformationOutline" Style="{StaticResource FieldIcon}"/>
-                                            <snet:TextBlockEx x:Name="EntryHint"
+                                            <snet:TextBlockEx x:Name="HealthHint"
                                                 Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                                Text="{local:Text '项目或 ZIP 自动识别入口和框架。版本留空时读取发布清单。','Entry and framework come from the source. Leave the version blank to use the manifest.'}"/>
+                                                Text="{local:Text '留空仅检查 systemd。回环地址返回 HTTP 200–299 即通过。','Leave blank for systemd only. Loopback URLs must return HTTP 2xx.'}"/>
                                         </DockPanel>
                                     </Grid>
                                 </GroupBox>
@@ -229,33 +237,6 @@
                                         HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
                                 </Border>
                             </DockPanel>
-                        </GroupBox>
-                    </Grid>
-                    <Grid>
-                        <Grid.Style>
-                            <Style TargetType="Grid">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Section}" Value="2">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Grid.Style>
-                        <GroupBox x:Name="HealthGroup" Style="{StaticResource EditorGroup}">
-                            <GroupBox.Header>
-                                <DockPanel Height="31">
-                                    <md:PackIcon Kind="HeartPulse" Margin="0,0,5,0"/>
-                                    <snet:TextBlockEx Text="{local:Text 'HTTP 健康检查', 'HTTP health check'}"/>
-                                </DockPanel>
-                            </GroupBox.Header>
-                            <StackPanel Margin="12">
-                                <snet:TextBoxEx Style="{StaticResource PackageField}" Margin="0,0,0,12" Text="{Binding Publish.HealthUrl,UpdateSourceTrigger=PropertyChanged}"/>
-                                <DockPanel VerticalAlignment="Center">
-                                    <md:PackIcon Kind="InformationOutline" Style="{StaticResource FieldIcon}"/>
-                                    <snet:TextBlockEx TextWrapping="Wrap" Style="{StaticResource Muted}" Text="{local:Text '留空只检查 systemd 运行状态。可填写服务器本机回环地址，例如 http://127.0.0.1:7000/health。返回 200–299 视为成功。', 'Leave blank to check systemd only. Use a loopback URL such as http://127.0.0.1:7000/health. HTTP 200–299 passes.'}"/>
-                                </DockPanel>
-                            </StackPanel>
                         </GroupBox>
                     </Grid>
                 </Grid>
@@ -316,6 +297,6 @@
                 </DockPanel>
             </GroupBox>
         </Grid>
-        <snet:TextBlockEx Grid.Row="1" Style="{StaticResource EditorError}" Text="{Binding Error}"/>
+        <ContentPresenter Grid.Row="1" Style="{StaticResource EditorError}" Content="{Binding Error}"/>
     </Grid>
 </UserControl>

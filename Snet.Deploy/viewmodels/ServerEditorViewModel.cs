@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Immutable;
 
 namespace Snet.Deploy;
 
@@ -17,18 +18,21 @@ internal sealed class ServerEditorViewModel : EditorViewModel
     /// <param name="save">校验后保存服务器的异步回调。</param>
     /// <param name="createPackage">从服务器编辑器创建新包的回调。</param>
     /// <param name="enableConnectionTest">真实工作区显式启用 SSH 测试，演示模式禁止访问网络。</param>
+    /// <param name="locations">工作区所有服务器的项目与路径，以及尚无设备的分组。</param>
     public ServerEditorViewModel(Target? original, bool copy, IReadOnlyList<PackageProfile> packages,
-        Func<Target, Task> save, Func<PackageProfile?> createPackage, bool enableConnectionTest = false)
+        Func<Target, Task> save, Func<PackageProfile?> createPackage, bool enableConnectionTest = false,
+        IEnumerable<ServerGroupPath>? locations = null)
     {
         this.save = save;
         this.enableConnectionTest = enableConnectionTest;
         this.original = copy ? null : original;
         var server = original ?? new Target();
         Title = copy ? Translate("复制服务器", "Duplicate server") : original == null ? Translate("添加服务器", "Add server") : Translate("编辑服务器", "Edit server");
-        Connection = new ConnectionSettings(copy ? server with { Name = server.Name + Translate(" 副本", " copy"), Key = "", Secret = "", SudoPassword = "" } : server);
+        Connection = new ConnectionSettings(copy ? server with { Name = server.Name + Translate(" 副本", " copy"), Key = "", Secret = "", SudoPassword = "" } : server, locations);
         Connection.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is nameof(ConnectionSettings.Name) or nameof(ConnectionSettings.Project) or nameof(ConnectionSettings.SudoPassword))
+            if (args.PropertyName is nameof(ConnectionSettings.Name) or nameof(ConnectionSettings.Project) or nameof(ConnectionSettings.SudoPassword)
+                or nameof(ConnectionSettings.GroupPath) or nameof(ConnectionSettings.GroupPaths) or nameof(ConnectionSettings.Tags))
                 return;
             verified = null;
             ConnectionStatus = "";
@@ -36,12 +40,13 @@ internal sealed class ServerEditorViewModel : EditorViewModel
         TestCommand = new AsyncRelayCommand(TestConnectionAsync, () => enableConnectionTest && !IsSaving);
         CancelTestCommand = new RelayCommand(TestCommand.Cancel);
         ClearSearchCommand = new RelayCommand(() => Search = "");
+        EditOverrideCommand = new RelayCommand<PackageChoice>(EditOverride);
         MoveUpCommand = MoveCommand(-1);
         MoveDownCommand = MoveCommand(1);
         // 回显时遵循该服务器保存的顺序。未绑定的包仍按目录顺序列在末尾。
         var linked = server.PackageIds.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => pair.index);
         foreach (var package in packages.OrderBy(item => linked.GetValueOrDefault(item.Id, int.MaxValue)))
-            AddChoice(package, linked.ContainsKey(package.Id) || original == null && packages.Count == 1);
+            AddChoice(package, linked.ContainsKey(package.Id) || original == null && packages.Count == 1, server.PackageOverrides.GetValueOrDefault(package.Id));
         AddPackageCommand = new RelayCommand(() =>
         {
             if (createPackage() is not { } profile)
@@ -61,6 +66,26 @@ internal sealed class ServerEditorViewModel : EditorViewModel
 
     /// <summary>由宿主窗口在自己的 Snet 消息层核对首次连接指纹。</summary>
     internal Func<string, string, Task<bool>>? ConfirmFingerprint { get; set; }
+
+    /// <summary>由服务器窗口承载专属配置弹窗，使焦点与取消操作只作用于当前编辑器。</summary>
+    internal Action<PackageOverrideEditorViewModel>? OpenOverrideEditor { get; set; }
+
+    /// <summary>编辑已勾选部署包在当前服务器上的专属设置。</summary>
+    public IRelayCommand<PackageChoice> EditOverrideCommand { get; }
+
+    /// <summary>仅在应用时更新该行的临时副本。外层服务器取消编辑时一并丢弃。</summary>
+    /// <param name="choice">当前服务器已勾选的包。</param>
+    void EditOverride(PackageChoice? choice)
+    {
+        if (!CanEdit || IsSaving || choice?.Selected != true || !Choices.Contains(choice))
+            return;
+        OpenOverrideEditor?.Invoke(new PackageOverrideEditorViewModel(choice, Connection.Name, value =>
+        {
+            choice.Override = value;
+            if (HasSearch)
+                OnPropertyChanged(nameof(FilteredChoices));
+        }));
+    }
 
     /// <summary>测试只代表当前输入的 SSH 身份，不代表运行时或服务校验通过。</summary>
     public string ConnectionStatus
@@ -93,9 +118,7 @@ internal sealed class ServerEditorViewModel : EditorViewModel
     {
         var target = Connection.Apply(new Target { Approved = true });
         target.ValidateConnection();
-        if (original != null && (!original.SameHost(target) || original.User != target.User || original.Key != target.Key) &&
-            (original.Secret != "" && original.Secret == target.Secret || original.SudoPassword != "" && original.SudoPassword == target.SudoPassword))
-            throw new InvalidDataException(Translate("更换主机、账号或密钥请先清除原凭据", "Clear credentials before changing host, account or key"));
+        // 表单保留用户填写的凭据。主机或端口变化后必须先核对新端点，不能沿用原主机信任。
         if (original?.SameHost(target) == true)
             target.Pin = original.Pin;
         if (verified?.SameHost(target) == true && verified.User == target.User && verified.Key == target.Key && verified.Secret == target.Secret)
@@ -129,9 +152,7 @@ internal sealed class ServerEditorViewModel : EditorViewModel
                 await using var probe = new Remote(target);
                 var hash = await probe.ProbeAsync(operation.Token);
                 token.ThrowIfCancellationRequested();
-                string host = $"{target.Host}:{target.Port}\nSHA256:{hash}\n\n";
-                if (!await confirm(Translate("核对 SSH 主机指纹", "Verify SSH host key"), host +
-                    Translate("请与服务器管理员核对指纹，仅在一致时确认。", "Compare with the administrator's fingerprint. Confirm only if it matches.")))
+                if (!await confirm(Translate("核对 SSH 主机指纹", "Verify SSH host key"), target.HostKeyPrompt(hash)))
                     throw new InvalidOperationException(Translate("未信任主机", "Host not trusted"));
                 target.Pin = hash;
             }
@@ -160,15 +181,18 @@ internal sealed class ServerEditorViewModel : EditorViewModel
     {
         var target = CreateConnection();
         target.PackageIds = Choices.Where(choice => choice.Selected).Select(choice => choice.Package.Id).ToArray();
+        target.PackageOverrides = Choices.Where(choice => choice.Selected && choice.HasOverride)
+            .ToImmutableDictionary(choice => choice.Package.Id, choice => choice.Override!);
         return save(PackageCatalog.Materialize([target], Choices.Select(choice => choice.Package).ToArray()).Single());
     }
 
     /// <summary>向编辑副本加入部署包，并观察勾选变化。</summary>
     /// <param name="package">共享包的只读引用。</param>
     /// <param name="selected">初始勾选状态。</param>
-    void AddChoice(PackageProfile package, bool selected)
+    /// <param name="customization">原服务器上该包的不可变专属设置。</param>
+    void AddChoice(PackageProfile package, bool selected, PackageOverride? customization = null)
     {
-        var choice = new PackageChoice(package, selected);
+        var choice = new PackageChoice(package, selected) { Override = customization };
         choice.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(PackageChoice.Selected))
@@ -248,8 +272,8 @@ internal sealed class ServerEditorViewModel : EditorViewModel
             string query = Search.Trim();
             return query.Length == 0 ? Choices : Choices.Where(choice =>
                 choice.Package.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                choice.Package.Settings.Service.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                choice.Package.Detail.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+                choice.EffectivePackage.Settings.Service.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                choice.EffectivePackage.Detail.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
         }
     }
 

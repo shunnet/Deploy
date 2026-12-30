@@ -42,12 +42,18 @@ case "$1" in
       LoadState) echo not-found ;;
       FragmentPath) echo "${fragment:-$dir/$5}" ;;
       ActiveState)
+        if [ "$4" = -p ]; then echo 'ActiveState=active'; exit 0; fi
         if [ -e "$root/unreadable-state" ]; then echo inactive; exit 1; fi
         if [ -e "$root/active" ]; then echo active; else echo inactive; fi ;;
       UnitFileState)
         if [ -e "$root/enabled" ]; then echo enabled; else echo disabled; fi ;;
       MainPID) echo "${testPid:-1}" ;;
       NRestarts)
+        if [ -e "$root/restart-next" ]; then
+          mv "$root/restart-next" "$root/restarted"
+          echo 0
+          exit 0
+        fi
         if [ -e "$root/restarted" ]; then echo 1; else echo 0; fi ;;
       *) exit 1;;
     esac ;;
@@ -168,6 +174,19 @@ test -z "$(grep bogus "$root/unsafe" || true)"
 rm "$base/previous"
 reject 'No previous release' run rollback 3
 command=restart run manage 0
+verifyChange=1 command=stop run manage 0
+test ! -f "$root/active"
+verifyChange=1 command=start run manage 0
+test -f "$root/active"
+run diagnose 0
+touch "$root/restart-next"
+reject 'Service failed or restarted' run diagnose 0
+# A prior restart does not make a stable service unhealthy during a read-only check.
+run diagnose 0
+verifyChange=1 command=restart reject 'Service failed or restarted' run manage 0
+rm "$root/restarted"
+test "$(digestEntry=Demo.dll bash Snet.Deploy/services/versions.sh | tail -1)" = "$(sha256sum "$base/current/Demo.dll" | cut -d ' ' -f 1)"
+echo 'OK maintenance stop, start, health, restart loop and live release digest'
 grep -q '^restart sample.service$' "$trace"
 unit="$root/units/sample.service"
 cp "$unit" "$root/baseline"

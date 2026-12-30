@@ -25,7 +25,12 @@ internal sealed partial class MainWindowModel
         bool stopAfterFailure = StopAfterFailure;
         int backupLimit = BackupRetentionLimit;
         var catalog = packages.ToDictionary(profile => profile.Id);
-        if (!await dialogs.ConfirmAsync(Translate("确认批量部署", "Confirm batch deployment"), Translate($"将部署 {targets.Length} 台。搜索框仅定位，不改变项目范围。\n", $"Deploy to {targets.Length} targets? Search only locates servers and does not restrict the project scope.\n") + string.Join("\n", targets.Select(t => t.Name + " · " + t.Host + " / " + string.Join(", ", PackageCatalog.ResolveIndexed(t, catalog).Select(p => p.Settings.Unit))))))
+        var summary = targets.Select(t => t.Name + " · " + t.Host + " / " +
+            string.Join(", ", PackageCatalog.ResolveIndexed(t, catalog).Select(p => p.EffectiveSettings(t).Unit)));
+        if (!await dialogs.ConfirmAsync(Translate("确认批量部署", "Confirm batch deployment"),
+            Translate($"将部署 {targets.Length} 台。搜索框仅定位，不改变项目范围。\n",
+                $"Deploy to {targets.Length} targets? Search only locates servers and does not restrict the project scope.\n") +
+            string.Join("\n", summary)))
             return;
         await using var c = new UiCancellation(lifetime.Token);
         if (batch != null || closing || !Reserve(targets, c.Token))

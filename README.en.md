@@ -57,7 +57,7 @@ Snet.Deploy separates **what to run** from **where to run it**. Define the monit
 | --- | --- |
 | 🔎 Diagnose a multi-package rollout | [Preflight](images/wpf-preflight-mixed-en.png) shows which package failed and why. During .NET installation, the [activity log](images/wpf-runtime-install-en.png) shows the current step and elapsed time. |
 | 🔄 Redeploy the same version | A known version reuses its directory. After stopping the service, the tool copies over files missing from the new package. Check the paths in [Versions](images/wpf-history-en.png). |
-| 🌐 Open a deployed app | Select a server and click the browser icon next to an [assigned package](images/wpf-package-visit-en.png). Each package uses its own listening port. |
+| 🌐 Open a deployed app | Select a server, click **…** on an [assigned package](images/wpf-package-visit-en.png) and choose **Open in browser**. Each package uses its own listening port. |
 | 💽 Transfer models and installers | Check partitions and free space in [Disks](images/wpf-files-en.png). Drag in a folder, [pause and resume](images/wpf-files-paused-en.png) large transfers, or extract an archive on Ubuntu. |
 | ⌨️ Diagnose a startup issue | Run commands in [Terminal](images/wpf-terminal-en.png). Switching packages on the same server keeps the shell open. |
 | 🔌 Check a static IP | Open [Settings](images/wpf-network-en.png) to identify the SSH adapter and review address changes before applying them. |
@@ -101,9 +101,9 @@ dotnet run --project Snet.Deploy -- --preview
 Use **+** next to server search to open the server editor directly. Select existing packages or use **+** inside the editor to create a package. Saving a new package selects it and keeps your SSH draft. Cancelling the server editor leaves saved packages in the catalog.
 
 1. 📦 Use **+** in Packages and pick a trusted `.csproj` or a ZIP. Local builds execute `dotnet publish` for the selected framework and linux-x64 or linux-arm64. A ZIP must contain the entry DLL and matching `.runtimeconfig.json` at its root.
-2. ⚙️ Configure the package name, listen IP, port and restart policy. Set a dedicated destination such as `/opt/snet/monitor`, a service name without the suffix and startup policy. Optionally specify a loopback HTTP health endpoint.
+2. ⚙️ In **Publish**, set the package name, listen IP, port, dedicated directory (e.g. `/opt/snet/monitor`) and service name without the suffix. Under **Runtime settings**, enter an optional [health URL](images/wpf-health-en.png) such as `http://127.0.0.1:7000/health`. Leave it blank to check systemd only. Set startup and restart policies in **Service & env**.
 3. 🖥️ Select **+** next to server search and assign one or more packages. Set a project, server name, SSH endpoint and non-root account. Choose a password or private key. Windows DPAPI protects saved passwords and passphrases for the current account. Only the private key path is stored. Clearing and saving removes current credentials. The previous backup may retain encrypted data.
-4. 🔐 Test SSH using the cable icon. Compare the SHA256 fingerprint with a value supplied by the administrator. If it changes, investigate before resetting trust from the menu.
+4. 🔐 Test SSH using the cable icon. You can edit the host, port, account or private key without clearing passwords first. On first use or after a host or port change, check the account, address and SHA256 fingerprint before confirming sign-in with the credentials in the form. If a known endpoint's fingerprint changes, verify it with the administrator before resetting trust from the menu.
 5. 🔎 Opening **Preflight** or switching servers on that tab automatically checks all assigned packages. Each package shows its source, runtime and server checks or error details. Use the copy button in the header to copy the full report. Select the row's play icon to deploy. Start with a test host.
 6. 🚀 Review the selected project and target list before bulk deployment. Search only helps locate rows. The default batch size is two and a failed batch stops later batches. You can stop work or retry failed deployments.
 
@@ -115,7 +115,7 @@ Use **+** next to server search to open the server editor directly. Select exist
 | 🟢 Green check | The package is assigned to the selected server. The server’s play button deploys all assigned packages in order. |
 | **Active** | The service targeted by controls, logs and rollback. Click an assigned package name to change the active service without reordering deployments. |
 
-[Example with two packages](images/wpf-package-row-visit-en.png) — Opening Gateway in the browser selects its row while Monitor remains active.
+Click **…** at the end of a package row to open its [actions menu](images/wpf-package-menu-en.png). You can edit or delete the package. Only packages assigned to the selected server show **Open in browser**. In the [two-package example](images/wpf-package-row-visit-en.png), opening Gateway’s menu selects its row while Monitor remains active.
 
 Before saving a server, test the connection from the **Server and SSH** header. Clear the package search and use the arrows to reorder checked packages. The tool checks and builds all packages for a host before deploying them one at a time. A failure stops the remaining packages on that host and leaves successful services in place.
 
@@ -123,11 +123,20 @@ Shared edits apply on the next deployment. Unlink a package before deleting it. 
 
 Connection tests and diagnostics preserve failed deployments for retry. Deploying takes priority over preflight and live viewers. If another operation cannot be interrupted, the batch does not start. The log identifies the busy host.
 
+### ⚙️ Customize a package for one server (source build)
+
+Gateway can listen on the default port `7010` on one host and `9999` on another. In **Add server** or **Edit server**, select Gateway and click the [gear on its row](images/wpf-server-custom-en.png). Check only [Listen port](images/wpf-server-override-en.png) and enter `9999`. Apply the change with the checkmark, then save the server. Changes reach Ubuntu **on the next deployment**. Canceling the server editor discards the draft.
+
+- Unchecked fields follow the shared package. Customize the listen IP, port, folder, service name, arguments, health URL, environment variables, auto-start and restart on failure. Uncheck a field to inherit it again or use the top-right restore button to reset all fields. Unassigning a package and saving removes its overrides for this server.
+- IP and port affect only the first listener. Set both if the package has no listener. An inherited health URL using the original first port follows a port change. Separate health ports and explicit health URLs stay unchanged.
+- The environment field replaces the entire variable list. Check a field and leave it blank to clear inherited variables, arguments or the health URL. Exports include environment variables and arguments in plain text. Keep secrets out and use a build that supports overrides when editing or importing these files.
+- **Changing the service name or folder leaves the old service and data in place.** Check the target folder, existing service and port usage before deploying.
+
 ### 🌐 Open a package in the browser
 
-Select a server and hover over the **Open in browser** icon at the far right of a package row to check the URL. Click to open it in your default browser. For server `192.0.2.7` and listener `http://0.0.0.0:8868`, the URL is `http://192.0.2.7:8868/`. If several listeners are configured, the first supplies the scheme and port.
+Select a server, click **…** at the end of a package row and hover over **Open in browser** to check the URL. Click it to open the app in your default browser. For server `192.0.2.7` and listener `http://0.0.0.0:8868`, the URL is `http://192.0.2.7:8868/`. If several listeners are configured, the first supplies the scheme and port.
 
-Only packages assigned to the selected server show this icon. Open each one independently without connecting to SSH or changing the active service. An invalid host or port disables the button. If the server is marked **Offline**, reconnect to enable it. Access still depends on the application's network binding and permissions.
+You can open each assigned package independently without connecting to SSH or changing the active service. An invalid host or port disables the menu item. If the server is marked **Offline**, reconnect to enable it. Access still depends on the application's network binding and permissions.
 
 ### 🐧 Ubuntu requirements
 
@@ -138,7 +147,7 @@ Only packages assigned to the selected server show this icon. Open each one inde
 - Deployment requires gzip and Linux atomic directory exchange. Keep `backups` and `releases` on the same filesystem. The tool uploads the ZIP to `/tmp`, extracts and validates it before stopping the service, waits for shutdown, copies local files, switches directories atomically and checks the service. Downtime depends on disk speed and the amount of data to copy.
 - Only the pre-deployment `current` directory contributes local files. Package entries win at matching case-sensitive relative paths, with the production setting exception below. Missing regular files, hidden files and empty directories carry over, including old DLLs. Root `.snet-version` and `.snet-files.json` are regenerated. Other historical directories are never merged automatically. File and directory type conflicts, symlinks, mounts, special files and unmanaged target directories stop deployment.
 - Clones use copy-on-write when available, with independent file copies as a fallback. Allow enough space for the new package and retained data. The service uses `current`, and `previous` points to the last distinct version. Superseded trees with local changes or missing inventories remain under `backups/<deployment ID>` or in their original GUID directories. Review backup disk usage regularly. Keep large or critical datasets in separate storage with independent backups.
-- **Automatic backup cleanup (source build)** is off by default in Rollout settings. Enable it to keep the latest **3** backups per service or choose **1–100**. This session setting applies to subsequent single deployments, batches and retries. Reducing the limit takes effect only after the next successful deployment and verification of that service.
+- **Automatic backup cleanup (source build)** is off by default in Rollout settings. Enable it to keep the latest **3** backups per service or choose **1–100**. Settings persist across restarts and apply to subsequent single deployments, batches and retries. Reducing the limit takes effect only after the next successful deployment and verification of that service.
 - The tool records new backups in `backups/.snet-backups.json` even while cleanup is off. It uses registration order to determine which backups to keep. Failed deployments, automatic recovery and manual rollback never prune backups. A failed build retained after successful recovery counts toward the limit on the next successful deployment. The limit excludes `current`, `previous`, the systemd rollback snapshot and unregistered legacy folders. If ownership cannot be verified, cleanup skips those folders, so the total on disk can be higher.
 - Service management checks unit ownership, account, directory and systemd scope. Migrate existing units before switching scope. HTTP health checks require a direct 2xx response from the service main process on a loopback endpoint. Proxies, redirects and unrelated listeners fail the check.
 - Without an HTTP check, deployment confirms only that the systemd process remains stable. A successful loopback check does not verify LAN access. If localhost returns 200 but a LAN request returns 403, review the application's client address, host and authorization policies.
@@ -168,7 +177,20 @@ The list and active tab reflect the outage, stale readings disappear and the ter
 
 Filter the activity log by server or pause updates while reading. Preflight, build, upload and service messages identify one app at a time, for example `Server [Monitor 01] - App [Monitor] - Uploading 60% · 4.0 MiB/s`. Uploads reach 100% after confirmation. Messages continue to arrive in the background. Resume shows up to 24,000 recent characters. Copy and export use the visible text. Review logs before sharing.
 
-Export writes packages, assignments and all projects to JSON without passwords, private key paths or trusted fingerprints. Protect the remaining addresses, usernames and paths. The app asks for confirmation before exporting environment variables and startup arguments as plain text. Keep secrets out of those fields. Confirm the source before import. Checks include conflicts, local paths and SSH reachability. Known endpoints with matching accounts can reuse local credentials for remote checks. New endpoints only return a fingerprint. Each server and unassigned package is reviewed separately. Conflicts and malformed rows show a reason while other valid rows remain available. Offline targets can be selected manually. Review paths, edit and save imported targets, then verify SSH trust before deploying.
+### 💾 Save and restore the workspace (source build)
+
+The [Export menu](images/wpf-export-menu-en.png) in the upper right offers two formats.
+
+| Option | Contents and purpose |
+| --- | --- |
+| 🔐 Full backup `.snetbackup` | Windows DPAPI encrypts the entire file for the current account. Includes saved server credentials, trusted fingerprints, package assignments and overrides, groups, rollout settings, quick commands, maintenance plans, theme, language and folder preferences. Includes key paths only. Keep private key files separate. |
+| 📄 Server and package list `.json` | Share packages, servers, groups, tags and assignments across devices. Import runs checks and excludes local credentials and trusted host records. |
+
+On the original PC, sign in with the same Windows account. Click **Import**, choose a trusted `.snetbackup`, review its contents and confirm. The app saves replaced files in `config/before-restore-…` and leaves other files untouched. Reopen the app after it closes. Restoring a backup makes no remote connections and runs no commands. Logs, maintenance history, pending transfers, network receipts, package binaries and remote data are excluded.
+
+The app remembers window size and maximization, project scope, server, active service per server, manually selected tab, log filter, server view and collapsed groups. Workspace preferences and rollout settings are stored in `config/workbench.json`. The command panel remembers pinning, width, filters and collapsed groups. Each server has its own disk sidebar preference. SSH still requires verification. Searches, unsent terminal input and elevated operation switches are temporary.
+
+The JSON option exports packages, assignments and all projects without passwords, private key paths or trusted fingerprints. Protect the remaining addresses, usernames and paths. The app asks for confirmation before exporting environment variables and startup arguments as plain text. Keep secrets out of those fields. Confirm the source before import. Checks include conflicts, local paths and SSH reachability. Known endpoints with matching accounts can reuse local credentials for remote checks. New endpoints only return a fingerprint. Each server and unassigned package is reviewed separately. Conflicts and malformed rows show a reason while other valid rows remain available. Offline targets can be selected manually. Review paths, edit and save imported targets, then verify SSH trust before deploying.
 
 **Missing project or ZIP after moving to another PC (source build)**
 
@@ -207,6 +229,22 @@ The [terminal](images/wpf-terminal-en.png) opens a separate shell on the verifie
 | Reconnect | Open a new shell. Reconnecting, switching servers or leaving the tab clears local history without replaying commands. |
 
 The terminal recognizes common English and Chinese `[sudo]` and `[sudo: authenticate]` prompts. These prompts come from the remote host. Never enter a password in the ordinary command field. Saved credentials are never auto-filled and password replies stay out of local command history. Other interactive authentication prompts and full-screen applications are unsupported.
+
+### ⚡ Quick commands (source build)
+
+In **Terminal**, press **Ctrl+K** or click the lightning bolt next to Reconnect to open [Quick commands](images/wpf-quick-commands-en.png). Resize or pin the panel, search the library, mark favorites and view recent commands. Click once to fill the input. Double-click runs only unchanged, built-in read-only queries directly. Service changes require a review. Quick commands preserve typed input, pending installers and password prompts.
+
+Use **+** to add a command. Right-click to copy, edit, regroup or delete it. Drag to reorder. Editing a built-in creates a copy. The panel menu restores built-ins and imports or exports JSON separately. Imported templates are reviewed first, require confirmation and start with batch execution disabled. The library in `config/commands.json` is plain text. Keep passwords, tokens and private keys out of templates.
+
+For example, `systemctl --no-pager status -- {{ServiceUnit}}` uses the effective unit for the selected server and package. Leave variables outside quotes. The app quotes each value and blocks missing values. Available variables include `{{ServerName}}`, `{{ServerIP}}`, `{{SSHPort}}`, `{{User}}`, `{{Project}}`, `{{PackageName}}`, `{{ServiceName}}`, `{{ServiceUnit}}`, `{{DeployPath}}`, `{{CurrentPath}}`, `{{Entry}}`, `{{ListenIP}}`, `{{ListenPort}}`, `{{Version}}` and `{{DotnetPath}}`. The app reads `{{Version}}` from the current release on the server.
+
+## 🌳 Server groups and batch maintenance (source build)
+
+1. Use the icon beside the server search box to switch between the [list and group tree](images/wpf-server-groups-en.png). Edit a server to set a group path such as `Line/Capture` and comma-separated tags. Filter by `#GPU`, `#primary` or keywords. Hardware tags use available readings. Drag a server within its project or move and rename groups. Removing a group moves its servers to the parent and preserves package assignments. Groups and manual tags travel with the server manifest. View preferences stay in `config/server-view.json`.
+2. Click the lightning bolt after Retry in **Batch actions** to open [Batch maintenance](images/wpf-maintenance-en.png). No servers start checked. Select projects, groups or individual servers. Search preserves existing selections. Combine system, .NET, GPU, disk, resource, version, service status, diagnostic and log checks. Version checks can cover all assigned packages and compare release numbers and entry DLL SHA256 digests. Other files may still differ.
+3. Run service changes and batch commands separately. Choose the package for service tasks and [review the targets and expanded actions](images/wpf-maintenance-confirm-en.png) with each server’s overrides. Offline, busy, unverified or unassigned targets are skipped. Defaults are one server per batch, a 10-second delay between changes and a 60-second timeout per task. Start and restart verify the process and any configured loopback health endpoint. Canceling cannot undo dispatched actions. Check unknown outcomes manually. Retry excludes them.
+4. **Results** shows the current batch log in completion order. Green marks success, red marks failure, and amber marks skipped, canceled or unknown outcomes. Select a row to see [completion time, duration and redacted output](images/wpf-maintenance-detail-en.png). New results leave this view in place. Click the console icon in the Results header to return to the batch log.
+5. Save named plans and collect up to seven days of logs. Each journal query returns at most 500 recent entries, subject to output limits and account permissions. Export an Excel summary or a ZIP with per-server details. Review logs before sharing even after known credentials and common sensitive fields are filtered. Plans and preferences use `config/maintenance.json`. The last 100 summaries in `config/maintenance/history.json` omit command bodies and remote output.
 
 ## 💽 Disks, partitions and file transfers
 

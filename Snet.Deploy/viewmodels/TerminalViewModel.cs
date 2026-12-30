@@ -16,6 +16,17 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     private RemoteInstaller? pendingInstall;
     private bool installWritten;
     private bool adminRequired;
+    private QuickCommand? stagedCommand;
+    private string stagedLine = "";
+
+    /// <summary>服务管理命令回到工作台原有的单机操作队列。</summary>
+    internal Func<Target, QuickCommand, Task>? RunServiceAsync { get; init; }
+
+    /// <summary>同一主机切包后取消基于旧部署目录的命令变量读取。</summary>
+    internal Action? PackageChanged { get; init; }
+
+    /// <summary>区分同一终端重新登录前后的异步请求。</summary>
+    internal int Generation { get; private set; }
 
     /// <summary>绑定当前服务器和窗口服务，等待工作台进入命令台再建立通道。</summary>
     /// <param name="target">工作台选中的服务器。</param>
@@ -51,7 +62,29 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
             Server.Pin != next.Pin || Server.Key != next.Key || Server.Secret != next.Secret ||
             Server.SudoPassword != next.SudoPassword)
             return false;
+        if (!ReferenceEquals(Server, next))
+        {
+            PackageChanged?.Invoke();
+            if (stagedCommand != null && Input == stagedLine) Input = "";
+        }
         Server = next;
+        return true;
+    }
+
+    /// <summary>只允许快捷命令替换尚未修改的快捷命令草稿，不干扰安装或人工输入。</summary>
+    /// <param name="command">尚未执行的目录项。</param>
+    /// <param name="line">按当前主机和包展开的单行文本。</param>
+    /// <returns>填入成功后才允许处理双击。</returns>
+    internal bool StageQuickCommand(QuickCommand command, string line)
+    {
+        Render();
+        if (disposed || !CanEnterCommand || SendCommand.IsRunning || Installer != null || pendingInstall != null ||
+            Input.Length != 0 && (stagedCommand == null || Input != stagedLine) || !QuickTemplate.ValidText(line, 4096) ||
+            ContainsCredential(line, Server.Secret) || ContainsCredential(line, Server.SudoPassword))
+            return false;
+        Input = line;
+        stagedCommand = command;
+        stagedLine = line;
         return true;
     }
 
@@ -61,6 +94,11 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         get => GetProperty(() => Input) ?? "";
         set
         {
+            if (string.IsNullOrEmpty(value))
+            {
+                stagedCommand = null;
+                stagedLine = "";
+            }
             if (!string.IsNullOrEmpty(value)) ResetInstallRetry();
             if (Installer != null && value != (InstallAsAdmin ? Installer.AdminCommand : Installer.Command))
             {
@@ -386,6 +424,26 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
             Status = Translate("普通命令框不能发送密码，请等待 sudo 密码框。", "Wait for the sudo password field. Do not type passwords as commands.");
             return;
         }
+        if (!interrupt && stagedCommand is { } command &&
+            (command.RequiresConfirmation || command.RequiresAdmin || line != stagedLine))
+        {
+            var target = Server;
+            int generation = Generation;
+            bool run = await dialogs.ConfirmAsync(Translate("确认执行快捷命令", "Confirm quick command"),
+                $"{target.Name} · {target.User}@{target.Host}:{target.Port}\n{command.Name}\n\n{line}");
+            Render();
+            if (!run || disposed || !ReferenceEquals(target, Server) || generation != Generation ||
+                !CanEnterCommand || !ReferenceEquals(command, stagedCommand) || Input != line)
+                return;
+            if (command.ServiceAction.Length != 0 && line == stagedLine && !preview)
+            {
+                if (RunServiceAsync == null) return;
+                Input = "";
+                Status = Translate("请在运行日志中查看服务操作结果。", "See the activity log for service results.");
+                await RunServiceAsync(target, command);
+                return;
+            }
+        }
         var installing = Installer;
         ResetInstallRetry();
         Input = "";
@@ -529,6 +587,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     /// <summary>先解除通道归属再触发取消，避免迟到的输出或异常污染新窗口。</summary>
     private void Stop()
     {
+        Generation++;
         var previous = session;
         session = null;
         if (previous != null) _ = previous.CancelAsync();

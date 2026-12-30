@@ -1,0 +1,139 @@
+<UserControl
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:snet="https://snet.cn"
+    xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:Snet.Deploy"
+    x:Class="Snet.Deploy.PackageOverrideEditor">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/resources/Workbench.xaml"/>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.Resources>
+            <!-- 左侧勾选决定是否使用专属值，右侧开关才是该启动选项的值。 -->
+            <Style x:Key="OverrideLabel" TargetType="ui:Button" BasedOn="{StaticResource ActionButton}">
+                <Setter Property="Width" Value="202"/>
+                <Setter Property="Height" Value="32"/>
+                <Setter Property="Command" Value="{Binding ToggleCommand}"/>
+                <Setter Property="ToolTip" Value="{Binding ToggleHint}"/>
+                <Setter Property="AutomationProperties.Name" Value="{Binding ToggleHint}"/>
+                <Setter Property="VerticalAlignment" Value="Top"/>
+                <Setter Property="Margin" Value="0,0,10,0"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ui:Button">
+                            <Border x:Name="Selector" CornerRadius="4" Background="Transparent" Padding="4,0">
+                                <DockPanel>
+                                    <md:PackIcon x:Name="Check" Kind="CheckboxBlankOutline" Opacity=".7" Margin="0,0,10,0"/>
+                                    <md:PackIcon Kind="{Binding Icon}" Style="{StaticResource FieldIcon}"/>
+                                    <snet:TextBlockEx x:Name="FieldLabel" Style="{StaticResource PrimaryText}"
+                                                      VerticalAlignment="Center" Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsCustom}" Value="True">
+                                    <Setter TargetName="Check" Property="Kind" Value="CheckboxMarked"/>
+                                    <Setter TargetName="Check" Property="Opacity" Value="1"/>
+                                </DataTrigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Selector" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Selector" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <DataTemplate x:Key="TextRow">
+                <DockPanel Margin="0,0,0,6">
+                    <ui:Button x:Name="OverrideToggle" Style="{StaticResource OverrideLabel}"/>
+                    <!-- 继承状态保留只读内容，允许选中与复制完整的路径、启动参数等。 -->
+                    <snet:TextBoxEx AutomationProperties.Name="{Binding Label}" Text="{Binding Value,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}">
+                        <snet:TextBoxEx.Style>
+                            <Style TargetType="snet:TextBoxEx" BasedOn="{StaticResource ToolInput}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCustom}" Value="False">
+                                        <Setter Property="IsReadOnly" Value="True"/>
+                                        <Setter Property="Opacity" Value=".7"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </snet:TextBoxEx.Style>
+                    </snet:TextBoxEx>
+                </DockPanel>
+            </DataTemplate>
+            <DataTemplate x:Key="SwitchRow">
+                <DockPanel Margin="0,2">
+                    <ui:Button x:Name="OverrideToggle" Style="{StaticResource OverrideLabel}"/>
+                    <ui:ToggleSwitch VerticalAlignment="Center" HorizontalAlignment="Left" IsEnabled="{Binding IsCustom}"
+                        AutomationProperties.Name="{Binding Label}" IsChecked="{Binding Value,Mode=TwoWay}"/>
+                </DockPanel>
+            </DataTemplate>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ui:Card Style="{StaticResource Surface}" Margin="0">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
+                    <DockPanel>
+                        <ui:Button x:Name="ResetButton" DockPanel.Dock="Right" Command="{Binding ResetCommand}"
+                                   Style="{StaticResource ToolbarButton}" Margin="0" ToolTip="{local:Text '全部恢复为部署包默认值','Restore all package defaults'}">
+                            <md:PackIcon Kind="Restore"/>
+                        </ui:Button>
+                        <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,8,0"/>
+                        <snet:TextBlockEx x:Name="PackageTitle" VerticalAlignment="Center" Style="{StaticResource Heading}"
+                                          Text="{Binding PackageName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding PackageName}"/>
+                    </DockPanel>
+                </Border>
+                <ui:DynamicScrollViewer x:Name="OverrideScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12,10">
+                        <DockPanel Margin="4,0,4,10">
+                            <md:PackIcon Kind="InformationOutline" Style="{StaticResource FieldIcon}"/>
+                            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                Text="{local:Text '勾选要单独设置的属性，其余跟随部署包。启动 IP 和端口只影响首个监听地址。','Check fields to customize. Others follow the package. IP and port apply to the first URL.'}"/>
+                        </DockPanel>
+                        <ContentPresenter Content="{Binding ListenHost}" ContentTemplate="{StaticResource TextRow}"/>
+                        <ContentPresenter Content="{Binding ListenPort}" ContentTemplate="{StaticResource TextRow}"/>
+                        <ContentPresenter Content="{Binding Folder}" ContentTemplate="{StaticResource TextRow}"/>
+                        <ContentPresenter Content="{Binding Service}" ContentTemplate="{StaticResource TextRow}"/>
+                        <ContentPresenter Content="{Binding Arguments}" ContentTemplate="{StaticResource TextRow}"/>
+                        <ContentPresenter Content="{Binding HealthUrl}" ContentTemplate="{StaticResource TextRow}"/>
+                        <DockPanel DataContext="{Binding Variables}" Margin="0,0,0,8">
+                            <ui:Button x:Name="OverrideToggle" Style="{StaticResource OverrideLabel}"/>
+                            <StackPanel>
+                                <snet:TextBoxEx x:Name="EnvironmentEditor" AutomationProperties.Name="{Binding Label}" Height="86" Padding="8,6"
+                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" CaretBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                    VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="14"
+                                    TextWrapping="Wrap" AcceptsReturn="True" Text="{Binding Value,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}">
+                                    <snet:TextBoxEx.Style>
+                                        <Style TargetType="snet:TextBoxEx" BasedOn="{StaticResource DefaultTextBoxStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCustom}" Value="False">
+                                                    <Setter Property="IsReadOnly" Value="True"/>
+                                                    <Setter Property="Opacity" Value=".7"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </snet:TextBoxEx.Style>
+                                </snet:TextBoxEx>
+                                <DockPanel Margin="0,4,0,0">
+                                    <md:PackIcon Kind="FormatListBulleted" Style="{StaticResource FieldIcon}"/>
+                                    <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                        Text="{local:Text '每行一个 NAME=value。勾选后整段替换，留空则清除。','One NAME=value per line. Replaces all variables when checked. Leave blank to clear.'}"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </DockPanel>
+                        <ContentPresenter Content="{Binding Enable}" ContentTemplate="{StaticResource SwitchRow}"/>
+                        <ContentPresenter Content="{Binding RestartOnFailure}" ContentTemplate="{StaticResource SwitchRow}"/>
+                    </StackPanel>
+                </ui:DynamicScrollViewer>
+            </DockPanel>
+        </ui:Card>
+        <ContentPresenter Grid.Row="1" Style="{StaticResource EditorError}" Content="{Binding Error}"/>
+    </Grid>
+</UserControl>

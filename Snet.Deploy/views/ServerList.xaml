@@ -24,11 +24,18 @@
                     <StackPanel Orientation="Horizontal">
                         <md:PackIcon Kind="ServerNetwork" Margin="0,0,10,0"/>
                         <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '服务器列表', 'Servers'}"/>
+                        <ui:Button x:Name="ToggleGroups" Style="{StaticResource ToolbarButton}" Margin="10,0,0,0"
+                                   ToolTip="{Binding ServerViewTip}" Command="{Binding ToggleGroupsCommand}">
+                            <Grid>
+                                <md:PackIcon Kind="FileTree" Visibility="{Binding ListMode,Converter={StaticResource Visible}}"/>
+                                <md:PackIcon Kind="FormatListBulleted" Visibility="{Binding TreeMode,Converter={StaticResource Visible}}"/>
+                            </Grid>
+                        </ui:Button>
                     </StackPanel>
                     <Border
                         Grid.Column="1"
                         CornerRadius="5"
-                        Margin="12,0,10,0" Height="34" Padding="0,0,8,0" VerticalAlignment="Center"
+                        Margin="6,0,10,0" Height="34" Padding="0,0,8,0" VerticalAlignment="Center"
                         Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -38,7 +45,7 @@
                             <md:PackIcon Kind="Magnify" HorizontalAlignment="Center" Opacity=".7"/>
                             <snet:TextBlockEx
                                 Grid.Column="1"
-                                Text="{local:Text '搜索名称 / IP', 'Search / IP'}"
+                                Text="{local:Text '名称 / IP / 分组 / 标签', 'Name / IP / Group / Tag'}"
                                 TextTrimming="CharacterEllipsis"
                                 IsHitTestVisible="False">
                                 <snet:TextBlockEx.Style>
@@ -55,7 +62,8 @@
                             <snet:TextBoxEx
                                 Grid.Column="1"
                                 x:Name="Search"
-                                AutomationProperties.Name="{local:Text '搜索名称 / IP', 'Search / IP'}"
+                                AutomationProperties.Name="{local:Text '搜索名称、IP、分组或标签', 'Search name, IP, group or tag'}"
+                                ToolTip="{local:Text '搜索名称、IP、项目、分组或硬件，输入 #标签 精确匹配。', 'Find names, IPs, projects, groups or hardware. Use #tag for an exact match.'}"
                                 BorderThickness="0"
                                 Padding="0"
                                 FontSize="13"
@@ -85,19 +93,60 @@
                 Margin="4"
                 x:Name="Servers"
                 Style="{StaticResource FlatList}"
-                ItemsSource="{Binding Rows}"
-                SelectedItem="{Binding SelectedRow,Mode=TwoWay}">
+                ItemsSource="{Binding ServerEntries}"
+                SelectedIndex="{Binding ServerIndex,Mode=TwoWay}"
+                PreviewMouseLeftButtonDown="OnStartDrag" PreviewMouseMove="OnDrag"
+                AllowDrop="{Binding TreeMode}" DragOver="OnDragOverGroup" Drop="OnDropGroup">
                 <ui:ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource SummaryRow}">
                         <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsGroup}" Value="True">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="4,2"/>
+                                <Setter Property="MinHeight" Value="34"/>
+                                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            </DataTrigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                             </Trigger>
                         </Style.Triggers>
                     </Style>
                 </ui:ListView.ItemContainerStyle>
-                <ui:ListView.ItemTemplate>
-                    <DataTemplate>
+                <ui:ListView.Resources>
+                    <DataTemplate DataType="{x:Type local:ServerGroupNode}">
+                        <DockPanel Margin="{Binding Indent}">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="4,0,5,0">
+                                <ui:Button Style="{StaticResource PanelTool}" Command="{Binding CreateCommand}"
+                                           ToolTip="{local:Text '新建子组', 'New subgroup'}"
+                                           Visibility="{Binding CanCreate,Converter={StaticResource Visible}}">
+                                    <md:PackIcon Kind="FolderPlusOutline"/>
+                                </ui:Button>
+                                <ui:Button Style="{StaticResource PanelTool}" Command="{Binding EditCommand}"
+                                           ToolTip="{local:Text '重命名或移动分组', 'Rename or move group'}"
+                                           Visibility="{Binding CanEdit,Converter={StaticResource Visible}}">
+                                    <md:PackIcon Kind="PencilOutline"/>
+                                </ui:Button>
+                                <ui:Button Style="{StaticResource PanelTool}" Command="{Binding DeleteCommand}"
+                                           ToolTip="{local:Text '删除分组，保留服务器', 'Delete group, keep servers'}"
+                                           Visibility="{Binding CanEdit,Converter={StaticResource Visible}}">
+                                    <md:PackIcon Kind="DeleteOutline"/>
+                                </ui:Button>
+                            </StackPanel>
+                            <ui:Button x:Name="ExpandGroup" Style="{StaticResource FlatAction}" HorizontalAlignment="Stretch"
+                                       HorizontalContentAlignment="Stretch" Padding="6,0" Command="{Binding ToggleCommand}"
+                                       ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Title}">
+                                <DockPanel>
+                                    <md:PackIcon Kind="{Binding Chevron}" Margin="0,0,6,0"/>
+                                    <md:PackIcon Kind="{Binding Icon}" Style="{StaticResource FieldIcon}"/>
+                                    <snet:TextBlockEx DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="{Binding CountText}" Margin="8,0,0,0"/>
+                                    <snet:TextBlockEx Text="{Binding Title}" FontWeight="SemiBold" Style="{StaticResource PrimaryText}"
+                                                      VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </ui:Button>
+                        </DockPanel>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:ServerRowViewModel}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -105,11 +154,11 @@
                                 <ColumnDefinition Width="128"/>
                             </Grid.ColumnDefinitions>
                             <Border x:Name="ServerSelection" Style="{StaticResource SummarySelectionMarker}"/>
-                            <DockPanel VerticalAlignment="Center" Margin="0,0,4,0">
+                            <DockPanel VerticalAlignment="Center" Margin="{Binding Indent}">
                                 <md:PackIcon Kind="Server" Style="{StaticResource ListRowIcon}"/>
                                 <StackPanel>
                                     <snet:TextBlockEx Style="{StaticResource PrimaryText}"
-                                        Text="{Binding Server.Name}" ToolTip="{Binding Server.Name}"
+                                        Text="{Binding Server.Name}" ToolTip="{Binding NameTip}"
                                         FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                     <snet:TextBlockEx Style="{StaticResource Muted}"
                                         Text="{Binding Connection}" ToolTip="{Binding Connection}"
@@ -317,7 +366,7 @@
                             </UniformGrid>
                         </Grid>
                     </DataTemplate>
-                </ui:ListView.ItemTemplate>
+                </ui:ListView.Resources>
             </ui:ListView>
             <DockPanel
                 HorizontalAlignment="Center"
@@ -329,6 +378,15 @@
                     Text="{local:Text '暂无匹配服务器，点击搜索框右侧的 + 添加', 'No matches. Use + next to search to add a server.'}"/>
             </DockPanel>
             <Grid Grid.Row="1" Margin="18,0,3,0">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding GroupEditing}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -341,18 +399,39 @@
                 <ui:Button
                     Style="{StaticResource ToolbarButton}" Width="26" Height="26"
                     ToolTip="{local:Text '上一页', 'Previous'}"
-                    Command="{Binding PreviousCommand}"
+                    Command="{Binding PreviousCommand}" Visibility="{Binding ListMode,Converter={StaticResource Visible}}"
                     Grid.Column="1">
                     <md:PackIcon Kind="ChevronLeft"/>
                 </ui:Button>
                 <ui:Button
                     Style="{StaticResource ToolbarButton}" Width="26" Height="26"
                     ToolTip="{local:Text '下一页', 'Next'}"
-                    Command="{Binding NextCommand}"
+                    Command="{Binding NextCommand}" Visibility="{Binding ListMode,Converter={StaticResource Visible}}"
                     Grid.Column="2">
                     <md:PackIcon Kind="ChevronRight"/>
                 </ui:Button>
             </Grid>
+            <DockPanel Grid.Row="1" Margin="12,0,4,0" Visibility="{Binding GroupEditing,Converter={StaticResource Visible}}">
+                <md:PackIcon Kind="FileTree" Style="{StaticResource FieldIcon}"/>
+                <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding GroupPrompt}" Margin="0,0,8,0"/>
+                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PanelTool}" Command="{Binding ApplyGroupCommand}"
+                           ToolTip="{local:Text '保存分组', 'Save group'}">
+                    <md:PackIcon Kind="Check"/>
+                </ui:Button>
+                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PanelTool}" Command="{Binding CancelGroupCommand}"
+                           ToolTip="{local:Text '取消', 'Cancel'}">
+                    <md:PackIcon Kind="Close"/>
+                </ui:Button>
+                <snet:TextBoxEx x:Name="GroupPathInput" Style="{StaticResource ToolInput}" Margin="0,0,5,0"
+                                IsVisibleChanged="OnGroupInputVisible" AutomationProperties.Name="{Binding GroupPrompt}"
+                                ToolTip="{local:Text '项目内的完整路径，例如 车间/一线', 'Full group path in this project, e.g. Workshop/Line 1'}"
+                                Text="{Binding GroupInput,UpdateSourceTrigger=PropertyChanged}">
+                    <snet:TextBoxEx.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding ApplyGroupCommand}"/>
+                        <KeyBinding Key="Escape" Command="{Binding CancelGroupCommand}"/>
+                    </snet:TextBoxEx.InputBindings>
+                </snet:TextBoxEx>
+            </DockPanel>
         </Grid>
     </GroupBox>
 </UserControl>

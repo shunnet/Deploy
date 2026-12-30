@@ -22,6 +22,29 @@ internal sealed class ServerRowViewModel : BindNotify
         get;
     }
 
+    /// <summary>用于复用列表容器模板，服务器行与分组标题分开绘制。</summary>
+    public bool IsGroup => false;
+
+    /// <summary>所属的分组或未分组节点。普通列表不存在父组。</summary>
+    internal ServerGroupNode? Parent { get; set; }
+
+    /// <summary>上次计入祖先统计的 SSH 状态，忽略与连接无关的行更新。</summary>
+    internal bool Online { get; set; }
+
+    /// <summary>仅在树视图为名称提供层级缩进，操作按钮与状态列保持位置。</summary>
+    public Thickness Indent => new(Parent == null ? 0 : Math.Min((Parent.Level + 1) * 12, 72), 0, 4, 0);
+
+    /// <summary>名称提示中显示分组、手工标签和本次连接采集的硬件。</summary>
+    public string NameTip
+    {
+        get
+        {
+            string details = string.Join("  ·  ", ServerGroups.Labels(Server).Distinct(StringComparer.OrdinalIgnoreCase));
+            return Server.Name + "\n" + Server.Project + (Server.GroupPath == "" ? "" : " / " + Server.GroupPath)
+                + (details == "" ? "" : "\n" + details);
+        }
+    }
+
     /// <summary>发布到当前服务器。</summary>
     public IAsyncRelayCommand DeployCommand => deployCommand ??= new AsyncRelayCommand(() =>
         owner.SelectActionRow(this) ? owner.DeployOneAsync(Server) : Task.CompletedTask);
@@ -103,6 +126,11 @@ internal sealed class ServerRowViewModel : BindNotify
     /// <summary>刷新服务状态及指示颜色。</summary>
     public void Update()
     {
+        if (Parent != null && Online != Server.SshVerified)
+        {
+            Online = Server.SshVerified;
+            Parent.AdjustOnline(Online ? 1 : -1);
+        }
         if (MenuOpen && Server.State == "离线")
             MenuOpen = false;
         OnPropertyChanged(string.Empty);

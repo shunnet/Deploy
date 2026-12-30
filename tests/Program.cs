@@ -39,6 +39,10 @@ internal static class Program
             await ReleasePackageChecks.RunAsync(root.FullName, Require, Reject);
             PackageSourceChecks.Run(root.FullName, Require, Reject);
             PackageVisitChecks.Run(Require);
+            await PackageOverrideChecks.RunAsync(root.FullName, Require, Reject);
+            await QuickCommandChecks.RunAsync();
+            await MaintenanceChecks.RunAsync(root.FullName, Require, Reject);
+            await MaintenanceUiChecks.RunAsync(root.FullName, Require, Reject);
             DeploymentDetailChecks.Run(Require, Reject);
             await RuntimeInstallOutputChecks.RunAsync(Require);
             DiskInventoryChecks.Run(Require);
@@ -78,9 +82,13 @@ internal static class Program
                 Approved = true
             };
             await WorkspaceChecks.RunAsync(root.FullName, server);
+            await GroupChecks.RunAsync(root.FullName, server);
+            await WorkbenchPreferenceChecks.RunAsync(root.FullName);
+            await WorkspaceBackupChecks.RunAsync(root.FullName);
             var first = PackageProfile.From(server, "Demo");
             var second = PackageProfile.From(server with { Service = "worker", Folder = "/opt/snet/worker", ListenUrl = "http://0.0.0.0:7010" }, "Worker");
             var bound = server with { PackageIds = [first.Id, second.Id] };
+            await ServerEditorChecks.RunAsync(bound, [first, second], Require);
             var current = second.Bind(bound) with { LastDeployment = DeploymentOutcome.Failed, State = "预检通过", LastDeploymentError = "install" };
             var unrelated = PackageProfile.From(server, "Other");
             var unchanged = MainWindowModel.RebindPackages([current], [first, second, unrelated], [first, second, unrelated with { Name = "Renamed" }]).Single();

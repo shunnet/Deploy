@@ -20,10 +20,25 @@ public partial class WorkspaceDialog : WindowBase
         DataContext = content;
         Accept.Command = new RelayCommand(() => DialogResult = true);
         if (content is ServerEditorViewModel server)
+        {
+            server.OpenOverrideEditor = ShowOverrideEditor;
             server.ConfirmFingerprint = (caption, message) => Snet.Windows.Controls.message.MessageBox.Show(message, caption,
                 Snet.Windows.Controls.@enum.MessageBoxButton.OKCancel, Snet.Windows.Controls.@enum.MessageBoxImage.Question, this);
+        }
         if (content is EditorViewModel editor)
             editor.PropertyChanged += OnEditorChanged;
+    }
+
+    /// <summary>在服务器编辑器上方打开专属配置，应用后仅更新服务器草稿。</summary>
+    /// <param name="editor">与共享部署包、服务器记录隔离的编辑模型。</param>
+    void ShowOverrideEditor(PackageOverrideEditorViewModel editor)
+    {
+        var dialog = new WorkspaceDialog(this, editor.Title, 710, 636, editor);
+        dialog.Accept.Command = editor.SaveCommand;
+        dialog.Accept.ToolTip = Translate("应用到服务器草稿", "Apply to server draft");
+        editor.Saved += dialog.Close;
+        try { dialog.ShowDialog(); }
+        finally { editor.Saved -= dialog.Close; }
     }
 
     /// <summary>名称编辑器首次呈现时聚焦并选中原文本，方便直接输入新名称。</summary>
@@ -77,6 +92,7 @@ public partial class WorkspaceDialog : WindowBase
         {
             server.TestCommand.Cancel();
             server.ConfirmFingerprint = null;
+            server.OpenOverrideEditor = null;
         }
         if (DataContext is PackageEditorViewModel package)
             package.CancelDetection();

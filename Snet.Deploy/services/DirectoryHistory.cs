@@ -11,6 +11,18 @@ internal sealed class DirectoryHistory
     const int UploadLimit = 500;
     static readonly Dictionary<string, Task> pending = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>此 SSH 身份上次选择的磁盘侧栏，旧配置和未知值默认显示磁盘。</summary>
+    public string SidebarMode
+    {
+        get;
+        set => field = IsSidebarMode(value) ? value : "disks";
+    } = "disks";
+
+    /// <summary>仅接受侧栏显示方式，不将导航命令或路径当作视图偏好。</summary>
+    /// <param name="value">与显示语言无关的侧栏标识。</param>
+    /// <returns>磁盘、目录树、收藏或最近访问返回真。</returns>
+    internal static bool IsSidebarMode(string? value) => value is "disks" or "tree" or "stars" or "recent";
+
     /// <summary>用户收藏的路径。</summary>
     public List<string> Stars { get; init; } = [];
 
@@ -79,6 +91,7 @@ internal sealed class DirectoryHistory
     {
         var snapshot = new DirectoryHistory
         {
+            SidebarMode = SidebarMode,
             Stars = [.. Stars],
             Recent = [.. Recent],
             Uploads = new(Uploads, StringComparer.Ordinal)
@@ -133,6 +146,7 @@ internal sealed class DirectoryHistory
         }
         var history = new DirectoryHistory
         {
+            SidebarMode = saved.SidebarMode,
             Stars = (saved.Stars ?? []).Select(Valid).OfType<string>().Distinct().ToList(),
             Recent = (saved.Recent ?? []).Select(Valid).OfType<string>().Distinct().Take(12).ToList()
         };

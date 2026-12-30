@@ -10,6 +10,18 @@ public partial class TerminalPanel : UserControl
     bool followOutput = true;
     bool scrollPending;
     double readingOffset;
+    private Window? host;
+
+    /// <summary>使工作台的离线提示始终处于命令台可用区域中央。</summary>
+    public static readonly DependencyProperty PromptMarginProperty = DependencyProperty.Register(nameof(PromptMargin),
+        typeof(Thickness), typeof(TerminalPanel), new PropertyMetadata(new Thickness()));
+
+    /// <summary>快捷命令侧栏开启时给共用的连接状态预留空间。</summary>
+    public Thickness PromptMargin
+    {
+        get => (Thickness)GetValue(PromptMarginProperty);
+        private set => SetValue(PromptMarginProperty, value);
+    }
 
     /// <summary>在进入命令台或会话就绪时定位输入框。</summary>
     public TerminalPanel()
@@ -22,6 +34,74 @@ public partial class TerminalPanel : UserControl
         DataContextChanged += (_, _) => SudoInput.Password = "";
         TerminalInput.IsVisibleChanged += HandleInputState;
         TerminalInput.IsEnabledChanged += HandleInputState;
+        QuickPane.ReturnToInput = MoveCaretToEnd;
+        QuickPane.IsVisibleChanged += (_, _) => UpdateMargin();
+        QuickPane.SizeChanged += (_, _) => UpdateMargin();
+        // 仅约束实际宽度，不改写手动设置。放大窗口后恢复用户原先的面板宽度。
+        SizeChanged += (_, _) => QuickPane.MaxWidth = Math.Clamp(Math.Floor(ActualWidth - 300), 220, 360);
+        QuickSplitter.LostMouseCapture += (_, _) =>
+        {
+            if (QuickPane.IsVisible && QuickPane.DataContext is QuickPanelViewModel panel)
+                panel.Resize(QuickPane.ActualWidth);
+        };
+        IsVisibleChanged += UpdateQuickPanel;
+        Loaded += (_, _) =>
+        {
+            host = Window.GetWindow(this);
+            if (host != null) host.PreviewKeyDown += HandleQuickKey;
+        };
+        Unloaded += (_, _) =>
+        {
+            if (host != null) host.PreviewKeyDown -= HandleQuickKey;
+            host = null;
+        };
+    }
+
+    /// <summary>其他页签不受侧栏宽度影响。</summary>
+    private void UpdateMargin() => PromptMargin = QuickPane.IsVisible
+        ? new Thickness(0, 0, QuickPane.ActualWidth + 4, 0) : new Thickness();
+
+    /// <summary>首次显示时加载命令库，离开命令台收起未固定的侧栏。</summary>
+    /// <param name="sender">当前命令台。</param>
+    /// <param name="e">可见性状态。</param>
+    private async void UpdateQuickPanel(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (QuickPane.DataContext is not QuickPanelViewModel panel) return;
+        if (!IsVisible)
+        {
+            if (!panel.Pinned) panel.IsOpen = false;
+            return;
+        }
+        await panel.InitializeAsync();
+        if (IsVisible && QuickPane.DataContext == panel)
+        {
+            QuickPane.Width = panel.Width;
+            panel.Relocalize();
+        }
+    }
+
+    /// <summary>闪电切换侧栏，恢复终端原有输入焦点。</summary>
+    /// <param name="sender">工具栏按钮。</param>
+    /// <param name="e">点击事件。</param>
+    private void ToggleQuick(object sender, RoutedEventArgs e)
+    {
+        if (QuickPane.DataContext is not QuickPanelViewModel panel) return;
+        panel.IsOpen = !panel.IsOpen;
+        if (panel.IsOpen) QuickPane.FocusSearch();
+        else MoveCaretToEnd();
+    }
+
+    /// <summary>命令台可见时响应 Ctrl+K，输入密码时不转移焦点。</summary>
+    /// <param name="sender">宿主窗口。</param>
+    /// <param name="e">按键事件。</param>
+    private void HandleQuickKey(object sender, KeyEventArgs e)
+    {
+        if (!IsVisible || SudoInput.IsVisible || e.Key != Key.K || Keyboard.Modifiers != ModifierKeys.Control ||
+            QuickPane.DataContext is not QuickPanelViewModel panel)
+            return;
+        e.Handled = true;
+        panel.IsOpen = true;
+        QuickPane.FocusSearch();
     }
 
     /// <summary>拒绝多行、控制字符或会被输入框截断的粘贴，避免发送半条命令。</summary>
@@ -93,6 +173,7 @@ public partial class TerminalPanel : UserControl
     /// <param name="e">当前键盘输入。</param>
     void HandleTerminalKey(object sender, KeyEventArgs e)
     {
+        if (QuickPane.IsKeyboardFocusWithin) return;
         ICommand? command;
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.C)
         {

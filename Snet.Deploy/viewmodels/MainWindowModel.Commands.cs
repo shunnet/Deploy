@@ -35,9 +35,9 @@ internal sealed partial class MainWindowModel
     public IAsyncRelayCommand ImportCommand => importCommand ??= new AsyncRelayCommand(() => ImportAsync());
     private IAsyncRelayCommand? importCommand;
 
-    /// <summary>导出全部目标。</summary>
-    public IAsyncRelayCommand ExportCommand => exportCommand ??= new AsyncRelayCommand(() => ExportAsync());
-    private IAsyncRelayCommand? exportCommand;
+    /// <summary>切换导出菜单，根据用户选择备份本机设置或分享清单。</summary>
+    public IAsyncRelayCommand<string> ExportCommand => exportCommand ??= new AsyncRelayCommand<string>(ExportAsync);
+    private IAsyncRelayCommand<string>? exportCommand;
 
     /// <summary>清空界面日志。</summary>
     public IAsyncRelayCommand ClearCommand => clearCommand ??= new AsyncRelayCommand(ClearLogAsync);
@@ -68,6 +68,11 @@ internal sealed partial class MainWindowModel
     public IRelayCommand<string> TabCommand => tabCommand ??= new RelayCommand<string>(value =>
     {
         int index = int.Parse(value!);
+        if (preferredTab != index)
+        {
+            preferredTab = index;
+            QueuePreferences();
+        }
         if (index != Tab || index is not (3 or 5 or 6) || Files == null && Network == null && Terminal == null && networkSource == null)
             ShowTab(index);
     });
@@ -80,7 +85,7 @@ internal sealed partial class MainWindowModel
     {
         this.dialogs = dialogs;
         uiMessage.OnInfoEventAsync += ReceiveLogAsync;
-        _ = uiMessage.StartAsync(intervalMs: 120, maxLength: 24000);
+        _ = uiMessage.StartAsync(intervalMs: 120, maxLength: ActivityLog.MaximumLength);
         preview = options.Preview;
         ParallelLimit = 2;
         StopAfterFailure = true;
@@ -103,7 +108,7 @@ internal sealed partial class MainWindowModel
         if (preview)
             Log(Translate("离线演示 · 不连接服务器", "Offline demonstration"));
         else
-            _ = LoadWorkspaceAsync();
+            WorkspaceReady = LoadWorkspaceAsync();
     }
 
     bool loading;
@@ -117,12 +122,14 @@ internal sealed partial class MainWindowModel
         try
         {
             var workspace = await Task.Run(Config.LoadWorkspace, lifetime.Token);
+            await LoadGroupsAsync(workspace);
+            var selected = await LoadPreferencesAsync(workspace);
             if (closing)
                 return;
             items.AddRange(workspace.Servers);
             packages = workspace.Packages;
             readOnly = false;
-            Current = items.FirstOrDefault();
+            Current = selected;
             Refresh();
             Log(Translate("就绪。首次连接请核对 SSH 主机指纹。", "Ready. Verify the SSH fingerprint on first connection."));
         }

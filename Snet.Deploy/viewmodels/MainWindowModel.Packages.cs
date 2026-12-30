@@ -5,6 +5,7 @@ internal sealed partial class MainWindowModel
 {
     List<PackageProfile> packages = [];
     IRelayCommand? addPackageCommand;
+    IRelayCommand<PackageChoice>? packageMenuCommand;
     IRelayCommand<PackageChoice>? editPackageCommand;
     IRelayCommand<PackageChoice>? activatePackageCommand;
     IAsyncRelayCommand<PackageChoice>? visitPackageCommand;
@@ -51,6 +52,9 @@ internal sealed partial class MainWindowModel
     {
         if (closing || !PackageRows.Contains(row))
             return false;
+        // 先收起当前菜单，避免编辑器和删除确认弹窗被浮层遮挡。
+        if (selectedPackageRow?.MenuOpen == true)
+            selectedPackageRow.MenuOpen = false;
         if (!ReferenceEquals(selectedPackageRow, row))
         {
             selectedPackageRow = row;
@@ -67,6 +71,13 @@ internal sealed partial class MainWindowModel
 
     /// <summary>新增共享包。</summary>
     public IRelayCommand AddPackageCommand => addPackageCommand ??= new RelayCommand(() => EditPackage(null));
+
+    /// <summary>先选中菜单所在行，打开更多操作时保持当前服务器和服务不变。</summary>
+    public IRelayCommand<PackageChoice> PackageMenuCommand => packageMenuCommand ??= new RelayCommand<PackageChoice>(row =>
+    {
+        if (row != null && SelectPackageRow(row))
+            row.MenuOpen = true;
+    });
 
     /// <summary>编辑共享包，保存时检查所有绑定主机。</summary>
     public IRelayCommand<PackageChoice> EditPackageCommand => editPackageCommand ??= new RelayCommand<PackageChoice>(row =>
@@ -86,7 +97,7 @@ internal sealed partial class MainWindowModel
     {
         var server = Current;
         if (server == null || server.State == "离线" || row == null || !server.PackageIds.Contains(row.Package.Id) ||
-            row.Package.GetVisitAddress(server.Host) is not { } address || !SelectPackageRow(row))
+            row.EffectivePackage.GetVisitAddress(server.Host) is not { } address || !SelectPackageRow(row))
             return;
         if (preview)
         {
@@ -110,7 +121,7 @@ internal sealed partial class MainWindowModel
             return;
         if (row.Package.Id == Current.ActivePackageId || !row.Selected && FilesVisible)
         {
-            LocatePackage(row.Package);
+            LocatePackage(row.EffectivePackage);
             return;
         }
         if (!row.Selected)
@@ -132,7 +143,7 @@ internal sealed partial class MainWindowModel
         SyncConnections();
         Current = server;
         RefreshRows(forceSelection: true);
-        LocatePackage(row.Package);
+        LocatePackage(row.EffectivePackage);
     });
 
     /// <summary>仅删除未使用的包，保留远程文件和服务。</summary>
@@ -153,6 +164,8 @@ internal sealed partial class MainWindowModel
     /// <summary>选择服务器后同步所有勾选标记。</summary>
     void SyncPackages()
     {
+        if (selectedPackageRow?.MenuOpen == true)
+            selectedPackageRow.MenuOpen = false;
         // 保存编辑会重建行实例。只在同一服务器按包标识恢复选择，换服或已删除时跟随当前服务。
         var selectedId = packageSelectionSession == Current?.SessionId ? selectedPackageRow?.Package.Id : null;
         packageSelectionSession = Current?.SessionId;
@@ -167,6 +180,7 @@ internal sealed partial class MainWindowModel
                 row.Selected = linked.Contains(row.Package.Id);
         foreach (var row in PackageRows)
         {
+            row.Override = row.Selected ? Current?.PackageOverrides.GetValueOrDefault(row.Package.Id) : null;
             row.IsActive = row.Package.Id == Current?.ActivePackageId;
             row.RefreshVisitAddress(Current?.Host);
         }

@@ -9,11 +9,45 @@ internal sealed class PackageChoice : BindNotify
     public PackageChoice(PackageProfile package, bool selected)
     {
         Package = package;
+        EffectivePackage = package;
         Selected = selected;
     }
 
     /// <summary>共享包的只读快照。</summary>
     public PackageProfile Package { get; }
+
+    /// <summary>与工作台行尾菜单双向同步，点击菜单外部时也会复位。</summary>
+    public bool MenuOpen
+    {
+        get => GetProperty(() => MenuOpen);
+        set => SetProperty(() => MenuOpen, value);
+    }
+
+    PackageOverride? custom;
+
+    /// <summary>当前服务器上此包的独立覆盖快照。更换服务器时同步清除前一台的显示值。</summary>
+    public PackageOverride? Override
+    {
+        get => custom;
+        set
+        {
+            if (value is { IsEmpty: true })
+                value = null;
+            if (custom == value)
+                return;
+            EffectivePackage = value == null ? Package : Package with { Settings = value.Apply(Package.Settings) };
+            custom = value;
+            OnPropertyChanged(nameof(Override));
+            OnPropertyChanged(nameof(HasOverride));
+            OnPropertyChanged(nameof(EffectivePackage));
+        }
+    }
+
+    /// <summary>标识此关联有独立启动设置，即使当前值恰好与默认相同也保留标记。</summary>
+    public bool HasOverride => custom != null;
+
+    /// <summary>列表、搜索与浏览器使用的生效副本。编辑共享设置始终使用原始 Package。</summary>
+    public PackageProfile EffectivePackage { get; private set; }
 
     /// <summary>本机来源最近一次检查的异常原因，空值表示没有发现问题。该状态不参与配置保存。</summary>
     public string SourceProblem
@@ -50,7 +84,7 @@ internal sealed class PackageChoice : BindNotify
     /// <param name="host">当前服务器的地址，未选择服务器时为空。</param>
     internal void RefreshVisitAddress(string? host)
     {
-        VisitAddress = Selected ? Package.GetVisitAddress(host) : null;
+        VisitAddress = Selected ? EffectivePackage.GetVisitAddress(host) : null;
         OnPropertyChanged(nameof(VisitHint));
     }
 

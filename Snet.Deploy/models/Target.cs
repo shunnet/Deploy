@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
@@ -11,6 +12,9 @@ public sealed record Target
     /// <summary>服务器关联的部署包，按绑定顺序部署，不随当前操作目标变化。</summary>
     public Guid[] PackageIds { get; set; } = [];
 
+    /// <summary>仅保存本机对各关联包显式选择的字段。不可变快照可安全用于编辑副本及后台导出。</summary>
+    public ImmutableDictionary<Guid, PackageOverride> PackageOverrides { get; set; } = ImmutableDictionary<Guid, PackageOverride>.Empty;
+
     /// <summary>
     /// 列表中用于识别服务器的名称。
     /// </summary>
@@ -20,6 +24,12 @@ public sealed record Target
     /// 项目分组，限定批量部署的目标集合。
     /// </summary>
     public string Project { get; set; } = "";
+
+    /// <summary>项目内以斜杠分隔的分组路径，留空表示未分组，不影响项目发布范围。</summary>
+    public string GroupPath { get; set; } = "";
+
+    /// <summary>用户维护的服务器标签。运行中检测到的硬件信息不进入清单。</summary>
+    public string[] Tags { get; set; } = [];
 
     /// <summary>
     /// SSH 主机名或 IP 地址。
@@ -221,6 +231,17 @@ public sealed record Target
     /// <returns>满足上述条件时返回真。</returns>
     public bool SameHost(Target b) => Port == b.Port && Host.Equals(b.Host, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>在认证前明确显示登录目标，避免将表单中的凭据用于未经确认的新端点。</summary>
+    /// <param name="fingerprint">本次握手读取的 SSH 主机指纹。</param>
+    /// <returns>编辑器和服务器列表共用的确认文案，不包含密码、口令或密钥路径。</returns>
+    internal string HostKeyPrompt(string fingerprint)
+    {
+        string host = Host.Contains(':') ? $"[{Host}]" : Host;
+        return $"{User}@{host}:{Port}\nSHA256:{fingerprint}\n\n" +
+            Translate("请与管理员核对指纹。确认后将使用当前凭据登录上述服务器。",
+                "Verify the fingerprint with the administrator. Confirm to sign in to this server with the current credentials.");
+    }
+
     /// <summary>
     /// 判断同一 SSH 目标上是否存在同名服务、相同目录或父子目录冲突。
     /// </summary>
@@ -250,6 +271,7 @@ public sealed record Target
     public void Validate()
     {
         ValidateConnection();
+        ServerGroups.Validate(this);
         if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Project) || string.IsNullOrWhiteSpace(Source))
             throw new InvalidDataException(Translate("请填写服务器、项目、路径、主机、有效端口和非 root 部署用户", "Enter name, project, source, host, valid port and non-root deploy user"));
         if (!Match(Service, "[A-Za-z0-9][A-Za-z0-9_-]{0,120}") || !Match(Entry, @"[A-Za-z0-9_][A-Za-z0-9_.-]*\.dll"))

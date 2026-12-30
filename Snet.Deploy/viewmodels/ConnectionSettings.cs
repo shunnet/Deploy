@@ -5,12 +5,24 @@ namespace Snet.Deploy;
 /// <summary>服务器连接及服务属性，修改只作用于编辑副本。</summary>
 internal sealed class ConnectionSettings : BindNotify
 {
+    readonly Dictionary<string, string[]> groups;
+    readonly Dictionary<string, string> groupDrafts = new(StringComparer.Ordinal);
+
     /// <summary>载入服务器快照，面板编辑不会修改原记录。</summary>
     /// <param name="draft">已隔离复制操作的身份和登录配置。</param>
-    public ConnectionSettings(Target draft)
+    /// <param name="locations">项目及分组来源，在打开编辑器时建立独立的候选索引。</param>
+    public ConnectionSettings(Target draft, IEnumerable<ServerGroupPath>? locations = null)
     {
+        groups = (locations ?? []).Append(new ServerGroupPath(draft.Project, draft.GroupPath))
+            .Where(item => !string.IsNullOrWhiteSpace(item.Project))
+            .GroupBy(item => item.Project, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.SelectMany(item => Paths(item.Path))
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(), StringComparer.Ordinal);
+        Projects = groups.Keys.Order(StringComparer.Ordinal).ToArray();
         Name = draft.Name;
         Project = draft.Project;
+        GroupPath = draft.GroupPath;
+        Tags = string.Join(", ", draft.Tags);
         Host = draft.Host;
         PortText = draft.Port.ToString();
         User = draft.User;
@@ -22,6 +34,29 @@ internal sealed class ConnectionSettings : BindNotify
             Secret = draft.Secret;
         SudoPassword = draft.SudoPassword;
     }
+
+    /// <summary>包含所有父级，即使只有最末一级关联了服务器。</summary>
+    /// <param name="path">已规范化的分组路径，空串表示未分组。</param>
+    /// <returns>从最深一级到项目根下的首级分组。</returns>
+    static IEnumerable<string> Paths(string path)
+    {
+        while (path.Length > 0)
+        {
+            yield return path;
+            int slash = path.LastIndexOf('/');
+            if (slash < 0)
+                break;
+            path = path[..slash];
+        }
+    }
+
+    /// <summary>所有已登记的项目名称，不包含项目范围筛选器的虚拟选项。</summary>
+    [System.ComponentModel.Browsable(false)]
+    public string[] Projects { get; }
+
+    /// <summary>当前项目的分组候选。无匹配时仍允许手动输入。</summary>
+    [System.ComponentModel.Browsable(false)]
+    public string[] GroupPaths => groups.GetValueOrDefault(Project.Trim()) ?? [];
 
     /// <summary>将当前属性合并到新记录，供预览和校验使用。</summary>
     /// <param name="source">接收连接设置的副本。</param>
@@ -37,6 +72,8 @@ internal sealed class ConnectionSettings : BindNotify
         {
             Name = Name.Trim(),
             Project = Project.Trim(),
+            GroupPath = ServerGroups.Normalize(GroupPath),
+            Tags = ServerGroups.ParseTags(Tags),
             Host = Host.Trim(),
             Port = port,
             User = User.Trim(),
@@ -56,10 +93,42 @@ internal sealed class ConnectionSettings : BindNotify
 
     /// <summary>所属项目。</summary>
     [Description("所属项目"), DisplayName("Project")]
+    [ItemsSourceProperty(nameof(Projects)), Editable(true)]
     public string Project
     {
         get => GetProperty(() => Project) ?? "";
-        set => SetProperty(() => Project, value ?? "");
+        set
+        {
+            string previous = Project.Trim();
+            SetProperty(() => Project, value ?? "");
+            string current = Project.Trim();
+            if (previous == current)
+                return;
+            // 保存每个项目在本次编辑中的草稿，切换时不会误把旧组建到新项目下。
+            if (GroupPath.Length == 0)
+                groupDrafts.Remove(previous);
+            else
+                groupDrafts[previous] = GroupPath;
+            OnPropertyChanged(nameof(GroupPaths));
+            GroupPath = groupDrafts.GetValueOrDefault(current, "");
+        }
+    }
+
+    /// <summary>支持按斜杠划分子组，留空将归入未分组。</summary>
+    [Description("分组路径 (/)"), DisplayName("Group path (/)")]
+    [ItemsSourceProperty(nameof(GroupPaths)), Editable(true)]
+    public string GroupPath
+    {
+        get => GetProperty(() => GroupPath) ?? "";
+        set => SetProperty(() => GroupPath, value ?? "");
+    }
+
+    /// <summary>使用中英文逗号分隔自定义标签。</summary>
+    [Description("标签 (逗号分隔)"), DisplayName("Tags (comma)")]
+    public string Tags
+    {
+        get => GetProperty(() => Tags) ?? "";
+        set => SetProperty(() => Tags, value ?? "");
     }
 
     /// <summary>SSH 主机。</summary>

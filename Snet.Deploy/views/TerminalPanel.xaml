@@ -14,28 +14,48 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="50"/>
         </Grid.RowDefinitions>
         <Border x:Name="TerminalBar" Style="{StaticResource PanelBar}" BorderThickness="0,0,0,1">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <ui:Button x:Name="ReconnectButton" Style="{StaticResource PanelTool}" Command="{Binding ReconnectCommand}"
-                               ToolTip="{local:Text '重新连接命令台','Reconnect terminal'}">
-                        <md:PackIcon Kind="Refresh"/>
+                    <ui:Button x:Name="QuickButton" Click="ToggleQuick"
+                               ToolTip="{local:Text '快捷命令 (Ctrl+K)','Quick commands (Ctrl+K)'}">
+                        <ui:Button.Style>
+                            <Style TargetType="ui:Button" BasedOn="{StaticResource PanelTool}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ElementName=QuickPane,Path=IsVisible}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ui:Button.Style>
+                        <md:PackIcon Kind="Flash"/>
                     </ui:Button>
-                    <ui:Button x:Name="InterruptButton" Style="{StaticResource PanelTool}" Command="{Binding InterruptCommand}"
-                               ToolTip="{local:Text '中断当前命令 (Ctrl+C)','Interrupt current command (Ctrl+C)'}">
-                        <md:PackIcon Kind="StopCircleOutline"/>
-                    </ui:Button>
-                    <ui:Button x:Name="CopyButton" Style="{StaticResource PanelTool}" Command="{Binding CopyCommand}"
-                               ToolTip="{local:Text '复制全部输出','Copy all output'}">
-                        <md:PackIcon Kind="ContentCopy"/>
-                    </ui:Button>
-                    <ui:Button x:Name="ClearButton" Margin="1,0,0,0" Style="{StaticResource PanelTool}" Command="{Binding ClearCommand}"
-                               ToolTip="{local:Text '清空输出','Clear output'}">
-                        <md:PackIcon Kind="Eraser"/>
-                    </ui:Button>
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <ui:Button x:Name="ReconnectButton" Style="{StaticResource PanelTool}" Command="{Binding ReconnectCommand}"
+                                   ToolTip="{local:Text '重新连接命令台','Reconnect terminal'}">
+                            <md:PackIcon Kind="Refresh"/>
+                        </ui:Button>
+                        <ui:Button x:Name="InterruptButton" Style="{StaticResource PanelTool}" Command="{Binding InterruptCommand}"
+                                   ToolTip="{local:Text '中断当前命令 (Ctrl+C)','Interrupt current command (Ctrl+C)'}">
+                            <md:PackIcon Kind="StopCircleOutline"/>
+                        </ui:Button>
+                        <ui:Button x:Name="CopyButton" Style="{StaticResource PanelTool}" Command="{Binding CopyCommand}"
+                                   ToolTip="{local:Text '复制全部输出','Copy all output'}">
+                            <md:PackIcon Kind="ContentCopy"/>
+                        </ui:Button>
+                        <ui:Button x:Name="ClearButton" Margin="1,0,0,0" Style="{StaticResource PanelTool}" Command="{Binding ClearCommand}"
+                                   ToolTip="{local:Text '清空输出','Clear output'}">
+                            <md:PackIcon Kind="Eraser"/>
+                        </ui:Button>
+                    </StackPanel>
                 </StackPanel>
                 <md:PackIcon Kind="Console" Margin="5,0,8,0"/>
                 <snet:TextBlockEx Text="{local:Text '仅当前服务器','Current server only'}" FontWeight="SemiBold" Margin="0,0,12,0"/>
@@ -43,114 +63,140 @@
                                   TextTrimming="CharacterEllipsis" Margin="0,0,6,0"/>
             </DockPanel>
         </Border>
-        <Border Grid.Row="1" Margin="8,8,8,0" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,0,6,0">
-            <snet:TextBoxEx x:Name="TerminalOutput" Style="{StaticResource Readout}"
-                            FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
-                            Text="{Binding Output,Mode=OneWay}" IsUndoEnabled="False"
-                            AutomationProperties.Name="{local:Text '命令输出','Command output'}"
-                            TextChanged="HandleOutputChanged" ScrollViewer.ScrollChanged="HandleOutputScroll"/>
-        </Border>
-        <Border x:Name="InstallBar" Grid.Row="2" Margin="8,8,8,0" Padding="8" CornerRadius="6"
-                Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-            <Border.ToolTip>
-                <snet:TextBlockEx MaxWidth="500" TextWrapping="Wrap" Text="{Binding InstallPreview}"/>
-            </Border.ToolTip>
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Installer,FallbackValue={x:Null}}" Value="{x:Null}">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <DockPanel>
-                <snet:TextBlockEx DockPanel.Dock="Right" Text="{Binding Installer.Method}" Margin="8,0,0,0" FontWeight="SemiBold"/>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0"
-                            Visibility="{Binding Installer.CanElevate,Converter={StaticResource Visible},FallbackValue=Collapsed}">
-                    <snet:TextBlockEx Text="{local:Text '管理员 (sudo)','Admin (sudo)'}" Margin="0,0,8,0"/>
-                    <ui:ToggleSwitch x:Name="InstallAdmin" VerticalAlignment="Center" IsChecked="{Binding InstallAsAdmin,Mode=TwoWay}"
-                                     Click="FocusCommandLine"
-                                     ToolTip="{local:Text '以管理员身份运行安装器','Run installer with sudo'}"/>
-                </StackPanel>
-                <md:PackIcon Kind="PackageDown" Margin="0,0,8,0"/>
-                <StackPanel>
-                    <snet:TextBlockEx Text="{Binding Installer.File.Name}"
-                                      FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                      Text="{local:Text '确认来源和命令后按 Enter 安装。','Verify the source and command, then press Enter.'}"/>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-        <Border x:Name="RetryInstallBar" Grid.Row="2" Margin="8,8,8,0" Padding="8" CornerRadius="6"
-                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                Visibility="{Binding CanRetryInstall,Converter={StaticResource Visible},FallbackValue=Collapsed}">
-            <DockPanel>
-                <ui:Button x:Name="RetryInstallButton" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}"
-                           Command="{Binding RetryInstallCommand}" Click="FocusCommandLine" Margin="8,0,0,0"
-                           ToolTip="{local:Text '准备 sudo 安装命令，按 Enter 才执行','Prepare the sudo command. Press Enter to run it.'}">
-                    <md:PackIcon Kind="Refresh"/>
-                </ui:Button>
-                <md:PackIcon Kind="ShieldAccountOutline" Margin="0,0,8,0"/>
-                <StackPanel VerticalAlignment="Center">
-                    <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '安装器要求管理员权限','Installer requires administrator privileges'}"/>
-                    <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                      Text="{local:Text '点击右侧重试按钮准备 sudo 命令，核对后按 Enter。','Use Retry to prepare the sudo command. Review it and press Enter.'}"/>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-        <DockPanel Grid.Row="3" Margin="8,0" VerticalAlignment="Center"
-                   Visibility="{Binding CanEnterCommand,Converter={StaticResource Visible},FallbackValue=Collapsed}">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <ui:Button x:Name="PreviousButton" Style="{StaticResource ToolbarButton}" Command="{Binding PreviousCommand}"
-                           Click="FocusCommandLine" ToolTip="{local:Text '上一条命令 (↑)','Previous command (↑)'}">
-                    <md:PackIcon Kind="ChevronUp"/>
-                </ui:Button>
-                <ui:Button x:Name="NextButton" Style="{StaticResource ToolbarButton}" Command="{Binding NextCommand}"
-                           Click="FocusCommandLine" ToolTip="{local:Text '下一条命令 (↓)','Next command (↓)'}">
-                    <md:PackIcon Kind="ChevronDown"/>
-                </ui:Button>
-                <ui:Button x:Name="SendButton" Style="{StaticResource ToolbarButton}" Margin="3,0,0,0" Command="{Binding SendCommand}"
-                           IsEnabled="{Binding Connected,FallbackValue=False}" Click="FocusCommandLine"
-                           ToolTip="{local:Text '发送命令 (Enter)','Send command (Enter)'}">
-                    <md:PackIcon Kind="Send"/>
-                </ui:Button>
-            </StackPanel>
-            <md:PackIcon Kind="ChevronRight" Margin="0,0,8,0"/>
-            <snet:TextBoxEx x:Name="TerminalInput" Style="{StaticResource ToolInput}" Height="34"
-                            Margin="0,0,3,0"
-                            FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
-                            Text="{Binding Input,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
-                            IsEnabled="{Binding CanEnterCommand,FallbackValue=False}" AcceptsReturn="False" MaxLength="4096"
-                            AutomationProperties.Name="{local:Text '输入命令','Command input'}"
-                            ToolTip="{local:Text 'Enter 发送命令，↑ / ↓ 查看历史。密码仅在专用框中输入。','Enter sends a command. ↑ / ↓ browse history. Use only the dedicated field for passwords.'}"/>
+        <DockPanel Grid.Row="1">
+            <local:QuickPanel DockPanel.Dock="Right" x:Name="QuickPane" MinWidth="220" MaxWidth="360" Width="260"
+                              DataContext="{Binding DataContext.QuickCommands,RelativeSource={RelativeSource AncestorType=local:Workbench}}"
+                              Visibility="{Binding IsOpen,Converter={StaticResource Visible},FallbackValue=Collapsed}"/>
+            <snet:DockPanelSplitter DockPanel.Dock="Right" x:Name="QuickSplitter" Thickness="4" ProportionalResize="False"
+                                    Visibility="{Binding ElementName=QuickPane,Path=Visibility}"/>
+            <Grid>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Margin" Value="8,8,8,0"/>
+                        <Style.Triggers>
+                            <!-- 展开时拖动条占右侧 8 DIP 留白中的 4 DIP。 -->
+                            <DataTrigger Binding="{Binding ElementName=QuickPane,Path=Visibility}" Value="Visible">
+                                <Setter Property="Margin" Value="8,8,4,0"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.RowDefinitions>
+                    <RowDefinition/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="50"/>
+                </Grid.RowDefinitions>
+                <Border x:Name="OutputFrame" Grid.Row="0" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,0,6,0">
+                    <snet:TextBoxEx x:Name="TerminalOutput" Style="{StaticResource Readout}"
+                                    FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+                                    Text="{Binding Output,Mode=OneWay}" IsUndoEnabled="False"
+                                    AutomationProperties.Name="{local:Text '命令输出','Command output'}"
+                                    TextChanged="HandleOutputChanged" ScrollViewer.ScrollChanged="HandleOutputScroll"/>
+                </Border>
+                <Border x:Name="InstallBar" Grid.Row="1" Margin="0,8,0,0" Padding="8" CornerRadius="6"
+                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                    <Border.ToolTip>
+                        <snet:TextBlockEx MaxWidth="500" TextWrapping="Wrap" Text="{Binding InstallPreview}"/>
+                    </Border.ToolTip>
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Installer,FallbackValue={x:Null}}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <snet:TextBlockEx DockPanel.Dock="Right" Text="{Binding Installer.Method}" Margin="8,0,0,0" FontWeight="SemiBold"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0"
+                                    Visibility="{Binding Installer.CanElevate,Converter={StaticResource Visible},FallbackValue=Collapsed}">
+                            <snet:TextBlockEx Text="{local:Text '管理员 (sudo)','Admin (sudo)'}" Margin="0,0,8,0"/>
+                            <ui:ToggleSwitch x:Name="InstallAdmin" VerticalAlignment="Center" IsChecked="{Binding InstallAsAdmin,Mode=TwoWay}"
+                                             Click="FocusCommandLine"
+                                             ToolTip="{local:Text '以管理员身份运行安装器','Run installer with sudo'}"/>
+                        </StackPanel>
+                        <md:PackIcon Kind="PackageDown" Margin="0,0,8,0"/>
+                        <StackPanel>
+                            <snet:TextBlockEx Text="{Binding Installer.File.Name}"
+                                              FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                              Text="{local:Text '确认来源和命令后按 Enter 安装。','Verify the source and command, then press Enter.'}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border x:Name="RetryInstallBar" Grid.Row="1" Margin="0,8,0,0" Padding="8" CornerRadius="6"
+                        Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                        Visibility="{Binding CanRetryInstall,Converter={StaticResource Visible},FallbackValue=Collapsed}">
+                    <DockPanel>
+                        <ui:Button x:Name="RetryInstallButton" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}"
+                                   Command="{Binding RetryInstallCommand}" Click="FocusCommandLine" Margin="8,0,0,0"
+                                   ToolTip="{local:Text '准备 sudo 安装命令，按 Enter 才执行','Prepare the sudo command. Press Enter to run it.'}">
+                            <md:PackIcon Kind="Refresh"/>
+                        </ui:Button>
+                        <md:PackIcon Kind="ShieldAccountOutline" Margin="0,0,8,0"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '安装器要求管理员权限','Installer requires administrator privileges'}"/>
+                            <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                              Text="{local:Text '点击右侧重试按钮准备 sudo 命令，核对后按 Enter。','Use Retry to prepare the sudo command. Review it and press Enter.'}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <DockPanel Grid.Row="2" VerticalAlignment="Center"
+                           Visibility="{Binding CanEnterCommand,Converter={StaticResource Visible},FallbackValue=Collapsed}">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <ui:Button x:Name="PreviousButton" Style="{StaticResource ToolbarButton}" Command="{Binding PreviousCommand}"
+                                   Click="FocusCommandLine" ToolTip="{local:Text '上一条命令 (↑)','Previous command (↑)'}">
+                            <md:PackIcon Kind="ChevronUp"/>
+                        </ui:Button>
+                        <ui:Button x:Name="NextButton" Style="{StaticResource ToolbarButton}" Command="{Binding NextCommand}"
+                                   Click="FocusCommandLine" ToolTip="{local:Text '下一条命令 (↓)','Next command (↓)'}">
+                            <md:PackIcon Kind="ChevronDown"/>
+                        </ui:Button>
+                        <ui:Button x:Name="SendButton" Style="{StaticResource ToolbarButton}" Margin="3,0,0,0" Command="{Binding SendCommand}"
+                                   IsEnabled="{Binding Connected,FallbackValue=False}" Click="FocusCommandLine"
+                                   ToolTip="{local:Text '发送命令 (Enter)','Send command (Enter)'}">
+                            <md:PackIcon Kind="Send"/>
+                        </ui:Button>
+                    </StackPanel>
+                    <md:PackIcon Kind="ChevronRight" Margin="0,0,8,0"/>
+                    <snet:TextBoxEx x:Name="TerminalInput" Style="{StaticResource ToolInput}" Height="34"
+                                    Margin="0,0,3,0"
+                                    FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+                                    Text="{Binding Input,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
+                                    IsEnabled="{Binding CanEnterCommand,FallbackValue=False}" AcceptsReturn="False" MaxLength="4096"
+                                    AutomationProperties.Name="{local:Text '输入命令','Command input'}"
+                                    ToolTip="{local:Text 'Enter 发送命令，↑ / ↓ 查看历史。密码仅在专用框中输入。','Enter sends a command. ↑ / ↓ browse history. Use only the dedicated field for passwords.'}"/>
+                </DockPanel>
+                <DockPanel Grid.Row="2" VerticalAlignment="Center"
+                           Visibility="{Binding SudoPrompt,Converter={StaticResource Visible},FallbackValue=Collapsed}">
+                    <ui:Button x:Name="SubmitPasswordButton" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="3,0,0,0"
+                               Click="SendPassword" ToolTip="{local:Text '提交本次 sudo 密码 (Enter)','Submit sudo password once (Enter)'}">
+                        <md:PackIcon Kind="Send"/>
+                    </ui:Button>
+                    <md:PackIcon Kind="LockOutline" Margin="0,0,8,0"/>
+                    <snet:TextBlockEx Text="{local:Text 'sudo 密码','sudo password'}" Margin="0,0,10,0"/>
+                    <ui:PasswordBox x:Name="SudoInput" Height="34" Margin="0,0,3,0" Padding="8,0" VerticalContentAlignment="Center"
+                                    Style="{StaticResource ToolInput}" IsUndoEnabled="False" AllowDrop="False"
+                                    RevealButtonEnabled="False" ClearButtonEnabled="False" PasswordChar="●" MaxLength="4096"
+                                    AcceptsReturn="False" InputMethod.IsInputMethodEnabled="False"
+                                    AutomationProperties.Name="{local:Text 'sudo 密码','sudo password'}"
+                                    ToolTip="{local:Text '仅在确认本次 sudo 请求后输入。Enter 提交，Ctrl+C 取消。','Verify the sudo request. Enter submits once. Ctrl+C cancels.'}"/>
+                </DockPanel>
+                <snet:TextBlockEx x:Name="InputNotice" Grid.Row="2" Focusable="True"
+                                  Text="{local:Text '按 Ctrl+C 中断当前操作。','Press Ctrl+C to interrupt.'}">
+                    <snet:TextBlockEx.Style>
+                        <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Connected,FallbackValue=False}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding CanEnterCommand}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding SudoPrompt}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </snet:TextBlockEx.Style>
+                </snet:TextBlockEx>
+            </Grid>
         </DockPanel>
-        <DockPanel Grid.Row="3" Margin="8,0" VerticalAlignment="Center"
-                   Visibility="{Binding SudoPrompt,Converter={StaticResource Visible},FallbackValue=Collapsed}">
-            <ui:Button x:Name="SubmitPasswordButton" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="3,0,0,0"
-                       Click="SendPassword" ToolTip="{local:Text '提交本次 sudo 密码 (Enter)','Submit sudo password once (Enter)'}">
-                <md:PackIcon Kind="Send"/>
-            </ui:Button>
-            <md:PackIcon Kind="LockOutline" Margin="0,0,8,0"/>
-            <snet:TextBlockEx Text="{local:Text 'sudo 密码','sudo password'}" Margin="0,0,10,0"/>
-            <ui:PasswordBox x:Name="SudoInput" Height="34" Margin="0,0,3,0" Padding="8,0" VerticalContentAlignment="Center"
-                            Style="{StaticResource ToolInput}" IsUndoEnabled="False" AllowDrop="False"
-                            RevealButtonEnabled="False" ClearButtonEnabled="False" PasswordChar="●" MaxLength="4096"
-                            AcceptsReturn="False" InputMethod.IsInputMethodEnabled="False"
-                            AutomationProperties.Name="{local:Text 'sudo 密码','sudo password'}"
-                            ToolTip="{local:Text '仅在确认本次 sudo 请求后输入。Enter 提交，Ctrl+C 取消。','Verify the sudo request. Enter submits once. Ctrl+C cancels.'}"/>
-        </DockPanel>
-        <snet:TextBlockEx x:Name="InputNotice" Grid.Row="3" Margin="10,0" Focusable="True"
-                          Text="{local:Text '按 Ctrl+C 中断当前操作。','Press Ctrl+C to interrupt.'}">
-            <snet:TextBlockEx.Style>
-                <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Connected,FallbackValue=False}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                        <DataTrigger Binding="{Binding CanEnterCommand}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                        <DataTrigger Binding="{Binding SudoPrompt}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </snet:TextBlockEx.Style>
-        </snet:TextBlockEx>
     </Grid>
 </UserControl>

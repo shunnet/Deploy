@@ -28,6 +28,7 @@ bld/
 #wwwroot/
 
 # Local workspace and WpfMUI settings
+*.snetbackup
 /Snet.Deploy/config/*
 !/Snet.Deploy/config/registrie.ini
 *.pubxml.user

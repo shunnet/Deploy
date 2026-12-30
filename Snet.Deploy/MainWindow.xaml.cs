@@ -1,6 +1,7 @@
 using MaterialDesignThemes.Wpf;
 using Snet.Windows.Core.handler;
 using Snet.Windows.Core.@enum;
+using System.ComponentModel;
 using System.Windows.Media.Imaging;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -10,6 +11,8 @@ namespace Snet.Deploy;
 /// <summary>工作台宿主，仅处理 WpfMUI 生命周期、主题和语言。</summary>
 public partial class MainWindow : WindowBase
 {
+    bool waitingForViewSave;
+
     /// <summary>由 InjectionWpf 自动绑定的主窗口模型。</summary>
     MainWindowModel Model => (MainWindowModel)DataContext;
 
@@ -49,8 +52,64 @@ public partial class MainWindow : WindowBase
             Content = new Workbench();
             Model.Relocalize();
         });
-        Closing += (_, e) => e.Cancel = !Model.CanClose();
+        Closing += OnWindowClosing;
         Closed += (_, _) => Model.Dispose();
+        if (!options.Preview)
+            Loaded += RestoreLayout;
+    }
+
+    /// <summary>恢复正常尺寸及最大化状态。屏幕变化时将窗口约束在当前工作区内。</summary>
+    /// <param name="sender">首次加载的工作台窗口。</param>
+    /// <param name="e">窗口加载事件。</param>
+    async void RestoreLayout(object sender, RoutedEventArgs e)
+    {
+        Loaded -= RestoreLayout;
+        await Model.WorkspaceReady;
+        if (!IsLoaded)
+            return;
+        var layout = Model.WindowLayout;
+        var area = SystemParameters.WorkArea;
+        if (layout.Width > 0 && layout.Height > 0)
+        {
+            Width = Math.Clamp(layout.Width, MinWidth, Math.Max(area.Width, MinWidth));
+            Height = Math.Clamp(layout.Height, MinHeight, Math.Max(area.Height, MinHeight));
+            Left = area.Left + Math.Max(0, (area.Width - Width) / 2);
+            Top = area.Top + Math.Max(0, (area.Height - Height) / 2);
+        }
+        if (layout.Maximized)
+            WindowState = WindowState.Maximized;
+        SizeChanged += RememberLayout;
+        StateChanged += RememberLayout;
+    }
+
+    /// <summary>最大化时保留还原尺寸，不将最小化状态写入下次启动偏好。</summary>
+    /// <param name="sender">工作台窗口。</param>
+    /// <param name="e">尺寸或窗口状态变化。</param>
+    void RememberLayout(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized || !IsLoaded)
+            return;
+        if (WindowState == WindowState.Maximized)
+            Model.RememberLayout(RestoreBounds.Width, RestoreBounds.Height, true);
+        else
+            Model.RememberLayout(ActualWidth, ActualHeight, false);
+    }
+
+    /// <summary>切换列表后立即退出时异步等待最后一次偏好写入，再走正常关闭检查。</summary>
+    /// <param name="sender">请求关闭的工作台。</param>
+    /// <param name="e">在偏好写入期间取消本次关闭，避免释放会话时中断保存。</param>
+    async void OnWindowClosing(object? sender, CancelEventArgs e)
+    {
+        if (e.Cancel || Model.CanClose(out var pendingViewSave))
+            return;
+        e.Cancel = true;
+        if (pendingViewSave == null || waitingForViewSave)
+            return;
+        waitingForViewSave = true;
+        bool saved = await pendingViewSave;
+        waitingForViewSave = false;
+        if (saved && IsLoaded && !Dispatcher.HasShutdownStarted)
+            Close();
     }
 
     /// <summary>切换 32 位客户端主题，在主题资源更新后同步合成层颜色。</summary>

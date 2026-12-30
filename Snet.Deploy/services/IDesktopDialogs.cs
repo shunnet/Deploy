@@ -37,10 +37,16 @@ internal interface IDesktopDialogs
     /// <returns>用户确认导入时返回真。</returns>
     bool Review(ImportViewModel review);
 
-    /// <summary>选择 JSON 的导入或导出路径。</summary>
+    /// <summary>选择交换清单或加密备份的导入、导出路径。</summary>
     /// <param name="save">导出时为真，导入时为假。</param>
-    /// <returns>选中的 JSON 文件名，取消时为空。</returns>
-    string? ChooseJson(bool save);
+    /// <param name="backup">是否导出完整配置备份。</param>
+    /// <returns>选中的配置文件名，取消时为空。</returns>
+    string? ChooseConfiguration(bool save, bool backup = false);
+
+    /// <summary>恢复期间禁止修改工作台，成功后提示备份位置并结束本次会话。</summary>
+    /// <param name="restore">用户已确认的恢复操作，返回被替换配置的备份目录。</param>
+    /// <returns>工作台关闭或恢复失败的任务。</returns>
+    Task RestoreAndCloseAsync(Func<Task<string?>> restore);
 
     /// <summary>选择当前可见日志的纯文本导出文件。</summary>
     /// <returns>用户选中的文件路径，取消时为空。</returns>

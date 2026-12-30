@@ -82,13 +82,20 @@ internal sealed class ImportPlan
         bool selectByDefault = true;
         bool missingSource = false;
         var report = new List<string>();
+        if (!string.IsNullOrEmpty(server.GroupPath))
+            report.Add(Translate("分组", "Group") + " · " + server.Project + " / " + server.GroupPath);
+        if (server.Tags.Length > 0)
+            report.Add(Translate("标签", "Tags") + " · " + string.Join(", ", server.Tags));
         trusted.TryGetValue((server.Host.ToUpperInvariant(), server.Port, server.User), out var account);
         Guid[] ids = packageId.HasValue ? [packageId.Value] : server.PackageIds;
         foreach (var id in ids)
         {
             token.ThrowIfCancellationRequested();
             var package = profiles[id];
-            report.Add(package.Name + " / " + package.Settings.Unit);
+            var effective = package.Bind(server);
+            report.Add(package.Name + " / " + effective.Unit);
+            if (server.PackageOverrides.TryGetValue(id, out var settings))
+                report.Add(DescribeOverride(settings, effective));
             bool web = false;
             try
             {
@@ -110,7 +117,7 @@ internal sealed class ImportPlan
                 continue;
             try
             {
-                var target = package.Bind(server) with
+                var target = effective with
                 {
                     Pin = account.Pin, Key = account.Key, Secret = account.Secret, SudoPassword = account.SudoPassword
                 };
@@ -138,5 +145,31 @@ internal sealed class ImportPlan
         if (missingSource)
             report.Add(Translate("勾选导入可保留配置和关联，部署前请重新定位文件。", "Select to keep settings and links. Locate the file before deploying."));
         return (string.Join("   ·   ", report), selectByDefault, missingSource);
+    }
+
+    /// <summary>向审核人说明当前包使用的专属字段；启动参数和环境变量只标明存在，避免明文进入报告。</summary>
+    /// <param name="settings">仅此绑定保存的差异。</param>
+    /// <param name="target">套用差异后的实际发布目标。</param>
+    /// <returns>供导入自检行显示的简短摘要。</returns>
+    static string DescribeOverride(PackageOverride settings, Target target)
+    {
+        var values = new List<string>();
+        if (settings.Service != null)
+            values.Add(Translate("服务名", "Service"));
+        if (settings.Folder != null)
+            values.Add(target.Folder);
+        if (settings.ListenHost != null || settings.ListenPort != null)
+            values.Add(target.ListenUrl);
+        if (settings.HealthUrl != null)
+            values.Add(Translate("健康检查", "Health check"));
+        if (settings.Enable != null)
+            values.Add(target.Enable ? Translate("开机自启", "Autostart on") : Translate("关闭自启", "Autostart off"));
+        if (settings.RestartOnFailure != null)
+            values.Add(target.RestartOnFailure ? Translate("异常重启", "Restart on failure") : Translate("关闭异常重启", "Restart off"));
+        if (settings.EnvironmentLines != null)
+            values.Add(Translate("环境变量", "Environment"));
+        if (settings.Arguments != null)
+            values.Add(Translate("启动参数", "Arguments"));
+        return Translate("服务器专属配置 · ", "Server overrides · ") + string.Join(", ", values);
     }
 }

@@ -25,6 +25,9 @@
             <DataTemplate DataType="{x:Type local:ServerEditorViewModel}">
                 <local:ServerEditor/>
             </DataTemplate>
+            <DataTemplate DataType="{x:Type local:PackageOverrideEditorViewModel}">
+                <local:PackageOverrideEditor/>
+            </DataTemplate>
             <DataTemplate DataType="{x:Type local:RemoteNameViewModel}">
                 <ui:Card Style="{StaticResource Surface}" Margin="0">
                     <ui:DynamicScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -42,7 +45,7 @@
                             <snet:TextBoxEx x:Name="RemoteName" Style="{StaticResource ToolInput}" Loaded="OnRemoteNameLoaded"
                                             AutomationProperties.Name="{local:Text '名称','Name'}"
                                             Text="{Binding Name,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"/>
-                            <snet:TextBlockEx Style="{StaticResource EditorError}" Margin="0,6,0,0" Text="{Binding Error}"/>
+                            <ContentPresenter Style="{StaticResource EditorError}" Margin="0,6,0,0" Content="{Binding Error}"/>
                         </StackPanel>
                     </ui:DynamicScrollViewer>
                 </ui:Card>
@@ -300,10 +303,9 @@
                                 </DataTemplate>
                             </ui:ListView.ItemTemplate>
                         </ui:ListView>
-                        <snet:TextBlockEx HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Text="{local:Text '正在准备导入自检…', 'Preparing import checks…'}">
-                            <snet:TextBlockEx.Style>
-                                <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
+                        <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding HasItems, ElementName=ReviewRows}" Value="False">
@@ -311,8 +313,10 @@
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </snet:TextBlockEx.Style>
-                        </snet:TextBlockEx>
+                            </DockPanel.Style>
+                            <md:PackIcon Kind="FileImportOutline" Style="{StaticResource FieldIcon}"/>
+                            <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '正在准备导入自检…', 'Preparing import checks…'}"/>
+                        </DockPanel>
                     </Grid>
                 </ui:Card>
             </DataTemplate>
@@ -369,23 +373,27 @@
                                     Text="{local:Text 'SSH 和 sudo 凭据由当前 Windows 账户加密保存。', 'SSH and sudo credentials are encrypted for this Windows account.'}"/>
                             </DockPanel>
                         </DataTemplate>
+                        <DataTemplate DataType="{x:Type local:PackageOverrideEditorViewModel}">
+                            <DockPanel>
+                                <md:PackIcon Kind="ShieldLockOutline" Margin="0,0,8,0"/>
+                                <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    Text="{local:Text '应用后请保存服务器。环境变量和启动参数会随清单导出，请勿填写机密。','Save the server after applying. Export includes variables and arguments. Keep secrets out.'}"/>
+                            </DockPanel>
+                        </DataTemplate>
                         <DataTemplate DataType="{x:Type local:RolloutEditorViewModel}">
                             <DockPanel>
-                                <md:PackIcon Kind="Tune" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <snet:TextBlockEx TextWrapping="Wrap">
-                                    <snet:TextBlockEx.Style>
-                                        <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
-                                            <Setter Property="Text" Value="{local:Text '本次会话所有项目共用，备份策略适用于单台和批量部署。', 'Shared across projects this session. Cleanup applies to single and batch deployments.'}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding CanApply}" Value="False">
-                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
-                                                    <Setter Property="Text" Value="{local:Text '请输入 1 至 100 之间的整数作为备份保留数量。', 'Enter a whole number from 1 to 100 for backup retention.'}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </snet:TextBlockEx.Style>
-                                </snet:TextBlockEx>
+                                <md:PackIcon x:Name="PolicyIcon" Kind="Tune" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <snet:TextBlockEx x:Name="PolicyNote" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    Text="{local:Text '所有项目共用，重启后保留。备份策略适用于单台和批量部署。', 'All projects share these saved settings. Cleanup applies to single and batch deployments.'}"/>
                             </DockPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding CanApply}" Value="False">
+                                    <Setter TargetName="PolicyIcon" Property="Kind" Value="AlertCircleOutline"/>
+                                    <Setter TargetName="PolicyIcon" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                    <Setter TargetName="PolicyNote" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                    <Setter TargetName="PolicyNote" Property="Text" Value="{local:Text '请输入 1 至 100 之间的整数作为备份保留数量。', 'Enter a whole number from 1 to 100 for backup retention.'}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type local:ImportViewModel}">
                             <DockPanel>
@@ -397,7 +405,10 @@
                     </ContentPresenter.Resources>
                 </ContentPresenter>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <snet:TextBlockEx x:Name="SavingNote" Style="{StaticResource Muted}" Margin="0,0,8,0" Visibility="Collapsed" Text="{local:Text '正在保存…','Saving…'}"/>
+                    <DockPanel x:Name="SavingNote" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed">
+                        <md:PackIcon Kind="ContentSaveOutline" Style="{StaticResource FieldIcon}"/>
+                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '正在保存…','Saving…'}"/>
+                    </DockPanel>
                     <ui:Button x:Name="CancelButton" Style="{StaticResource ToolbarButton}" Margin="0,0,6,0" IsCancel="True" ToolTip="{local:Text '取消', 'Cancel'}">
                         <md:PackIcon Kind="Close"/>
                     </ui:Button>

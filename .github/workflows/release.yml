@@ -23,6 +23,7 @@ jobs:
       - run: |
           for file in Snet.Deploy/services/*.sh; do bash -n "$file"; done
           bash tests/monitor.sh
+          bash tests/maintenance.sh
           bash tests/rollout.sh
           /usr/bin/python3 -B tests/netplan_test.py
           /usr/bin/python3 -B tests/file_extract_test.py

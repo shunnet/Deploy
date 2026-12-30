@@ -92,17 +92,23 @@ public static class Config
         bool legacy = text.TrimStart().StartsWith('[');
         var data = legacy ? new LocalWorkspace([], text.ToJsonEntity<List<LocalTarget>>()!)
             : text.ToJsonEntity<LocalWorkspace>() ?? throw new InvalidDataException();
-        if (data.Servers == null || data.Packages == null || data.Servers.Any(s => s?.Server == null)
-            || data.Packages.Any(p => p?.Settings == null || string.IsNullOrWhiteSpace(p.Name)))
+        if (data.Servers == null || data.Packages == null || data.Servers.Any(s => s?.Server?.PackageOverrides == null
+            || legacy && !s.Server.PackageOverrides.IsEmpty)
+            || data.Packages.Any(p => p?.Settings?.PackageOverrides is not { IsEmpty: true } || string.IsNullOrWhiteSpace(p.Name)))
             throw new InvalidDataException(Translate("本机配置缺少有效的服务器或部署包。", "Invalid local servers or packages."));
         var servers = data.Servers.Select(Restore).ToList();
+        foreach (var server in servers)
+            ServerGroups.Validate(server);
         if (legacy)
         {
             foreach (var server in servers)
                 server.PackageIds = [];
             PackageCatalog.Migrate(servers, data.Packages);
         }
-        return new(data.Packages, legacy ? servers : PackageCatalog.Materialize(servers, data.Packages));
+        return new(data.Packages, legacy ? servers : PackageCatalog.Materialize(servers, data.Packages))
+        {
+            Groups = ServerGroups.ValidateDirectory(data.Groups)
+        };
     }
 
     /// <summary>仅解析和重建交换标识，单行的校验错误交给导入审核界面。</summary>
@@ -117,9 +123,10 @@ public static class Config
 
     /// <summary>判断导出清单是否包含需用户检查的明文启动字段。</summary>
     /// <param name="data">即将导出的快照。</param>
-    /// <returns>任一服务器或部署包带有环境变量或参数时为真。</returns>
+    /// <returns>共享包、服务器及非当前包的专属配置中任一项带有环境变量或参数时为真。</returns>
     internal static bool HasStartupValues(PortableWorkspace data) => data.Packages.Select(p => p.Settings).Concat(data.Servers)
-        .Any(target => !string.IsNullOrEmpty(target.EnvironmentLines) || !string.IsNullOrEmpty(target.Arguments));
+        .Any(target => !string.IsNullOrEmpty(target.EnvironmentLines) || !string.IsNullOrEmpty(target.Arguments) ||
+            target.PackageOverrides.Values.Any(value => !string.IsNullOrEmpty(value.EnvironmentLines) || !string.IsNullOrEmpty(value.Arguments)));
 
     /// <summary>在后台输出交换文件，取消或失败时保留原件，禁止覆盖本机配置及备份。</summary>
     /// <param name="file">用户选择的导出路径。</param>
@@ -132,9 +139,8 @@ public static class Config
         await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         token.ThrowIfCancellationRequested();
         var destination = Path.GetFullPath(file);
-        if (destination.Equals(FileName, StringComparison.OrdinalIgnoreCase)
-            || destination.Equals(FileName + ".bak", StringComparison.OrdinalIgnoreCase))
-            throw new IOException(Translate("不能覆盖本机配置或备份", "Cannot overwrite local settings or backup"));
+        if (destination.StartsWith(Path.GetFullPath(Root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new IOException(Translate("请导出到程序 config 目录以外的位置。", "Export outside the application config directory."));
         var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -210,12 +216,23 @@ public static class Config
     public static Task SaveAsync(IEnumerable<Target> list, List<PackageProfile> packages, CancellationToken token) =>
         store.SaveAsync(list, packages, token);
 
+    /// <summary>分组目录与服务器记录在同一临界区保存，保证重命名和移动操作原子生效。</summary>
+    /// <param name="servers">待保存的服务器记录。</param>
+    /// <param name="packages">完整部署包清单。</param>
+    /// <param name="groups">显式分组目录。</param>
+    /// <param name="token">保存取消令牌。</param>
+    /// <returns>原子替换操作。</returns>
+    internal static Task SaveGroupedAsync(IEnumerable<Target> servers, List<PackageProfile> packages, ServerGroupPath[] groups, CancellationToken token) =>
+        store.SaveAsync(servers, packages, token, groups);
+
     /// <summary>使用临时文件原子替换配置，保留上一次成功保存的数据。调用方负责文件锁。</summary>
     /// <param name="destination">本机配置路径。</param>
     /// <param name="list">要保存的目标快照。</param>
     /// <param name="packages">部署包清单。</param>
     /// <param name="token">在原子替换前取消写入。</param>
-    internal static void SaveWorkspace(string destination, IEnumerable<Target> list, List<PackageProfile> packages, CancellationToken token = default)
+    /// <param name="groups">一并保存的分组目录，旧调用默认为空。</param>
+    internal static void SaveWorkspace(string destination, IEnumerable<Target> list, List<PackageProfile> packages, CancellationToken token = default,
+        ServerGroupPath[]? groups = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         var tmp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -229,7 +246,7 @@ public static class Config
             }
             using (var output = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                JsonSerializer.Serialize(output, new LocalWorkspace(packages, records), options);
+                JsonSerializer.Serialize(output, new LocalWorkspace(packages, records) { Groups = ServerGroups.ValidateDirectory(groups ?? []) }, options);
                 output.Flush(true);
             }
             token.ThrowIfCancellationRequested();

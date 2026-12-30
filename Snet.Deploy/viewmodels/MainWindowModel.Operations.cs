@@ -241,7 +241,7 @@ internal sealed partial class MainWindowModel
             await using var probe = new Remote(t);
             var hash = await probe.ProbeAsync(ct);
             ct.ThrowIfCancellationRequested();
-            if (!await dialogs.ConfirmAsync(Translate("核对 SSH 主机指纹", "Verify SSH host key"), Translate($"{t.Host}:{t.Port}\nSHA256:{hash}\n\n请与服务器管理员提供的指纹核对，仅在一致时确认信任。", $"{t.Host}:{t.Port}\nSHA256:{hash}\n\nCompare with a fingerprint supplied by the administrator. Trust only if they match.")))
+            if (!await dialogs.ConfirmAsync(Translate("核对 SSH 主机指纹", "Verify SSH host key"), t.HostKeyPrompt(hash)))
                 throw new Exception(Translate("未信任主机", "Host not trusted"));
             ct.ThrowIfCancellationRequested();
             await SaveAsync(items.Select(item => ReferenceEquals(item, t) ? t with { Pin = hash } : item).ToList(), packages);
@@ -368,7 +368,7 @@ internal sealed partial class MainWindowModel
         if (preview)
         {
             target.CheckResults = PackageCatalog.Resolve(target, packages).Select(profile =>
-                new PreflightResult(profile.Name, profile.Settings.Unit, profile.Settings.IsZip, false, $".NET {profile.Settings.Net}.0")).ToArray();
+                new PreflightResult(profile.Name, profile.EffectiveSettings(target).Unit, profile.Settings.IsZip, false, $".NET {profile.Settings.Net}.0")).ToArray();
             NotifyPreflight();
             return;
         }

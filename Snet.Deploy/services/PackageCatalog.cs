@@ -38,8 +38,14 @@ public static class PackageCatalog
     /// <returns>按绑定顺序排列的部署包。</returns>
     internal static PackageProfile[] ResolveIndexed(Target server, IReadOnlyDictionary<Guid, PackageProfile> profiles)
     {
-        if (server.PackageIds is not { Length: > 0 } || server.PackageIds.Distinct().Count() != server.PackageIds.Length)
+        if (server.PackageIds is not { Length: > 0 })
             throw new InvalidDataException(Translate("请至少选择一个部署包，且不能重复", "Select at least one distinct package"));
+        var linked = server.PackageIds.ToHashSet();
+        if (linked.Count != server.PackageIds.Length)
+            throw new InvalidDataException(Translate("请至少选择一个部署包，且不能重复", "Select at least one distinct package"));
+        if (server.PackageOverrides == null || server.PackageOverrides.Any(pair =>
+            !linked.Contains(pair.Key) || pair.Value is not { IsEmpty: false }))
+            throw new InvalidDataException(Translate("服务器专属配置为空或未关联对应部署包", "Empty override or package not assigned to this server"));
         return server.PackageIds.Select(id => profiles.TryGetValue(id, out var profile) ? profile
             : throw new InvalidDataException(Translate("关联的部署包不存在", "Linked package missing"))).ToArray();
     }

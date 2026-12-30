@@ -8,6 +8,7 @@ internal sealed class WorkspaceStore(string destination)
 {
     string? revision;
     int writing;
+    ServerGroupPath[] groups = [];
 
     /// <summary>在同一文件锁内加载配置与版本，避免迁移与另一实例的写入交错。</summary>
     /// <param name="legacy">首次启动时的旧配置路径。</param>
@@ -16,6 +17,7 @@ internal sealed class WorkspaceStore(string destination)
     {
         using var lease = Acquire();
         var data = Config.LoadOrMigrate(destination, legacy);
+        groups = [.. data.Groups];
         revision = Revision();
         return data;
     }
@@ -24,22 +26,25 @@ internal sealed class WorkspaceStore(string destination)
     /// <param name="servers">当前服务器列表。</param>
     /// <param name="packages">当前部署包清单。</param>
     /// <param name="token">提交原子替换前可取消。</param>
+    /// <param name="directory">指定新分组目录，未指定时沿用已加载的目录。</param>
     /// <returns>凭据加密、配置备份与写入完成的任务。</returns>
-    public async Task SaveAsync(IEnumerable<Target> servers, List<PackageProfile> packages, CancellationToken token)
+    public async Task SaveAsync(IEnumerable<Target> servers, List<PackageProfile> packages, CancellationToken token, ServerGroupPath[]? directory = null)
     {
         if (Interlocked.Exchange(ref writing, 1) != 0)
             throw new InvalidOperationException(Translate("正在保存配置，请稍后重试。", "Configuration is being saved. Please retry."));
         try
         {
             token.ThrowIfCancellationRequested();
-            var snapshot = servers.Select(server => server with { PackageIds = [.. server.PackageIds] }).ToList();
+            var snapshot = servers.Select(server => server with { PackageIds = [.. server.PackageIds], Tags = [.. server.Tags] }).ToList();
             var catalog = packages.ToList();
+            var nextGroups = directory?.ToArray() ?? groups;
             await Task.Run(() =>
             {
                 using var lease = Acquire();
                 if (revision == null || revision != Revision())
                     throw new InvalidOperationException(Translate("本机配置已更改，请重新打开程序后再保存。", "Configuration changed. Reopen the application before saving."));
-                Config.SaveWorkspace(destination, snapshot, catalog, token);
+                Config.SaveWorkspace(destination, snapshot, catalog, token, nextGroups);
+                groups = nextGroups;
                 revision = Revision();
             }, token).ConfigureAwait(false);
         }

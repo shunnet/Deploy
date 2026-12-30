@@ -30,6 +30,8 @@ public sealed class PropertyIconConverter : IValueConverter
             nameof(PackageSettings.StartPort) or nameof(ConnectionSettings.PortText) => PackIconKind.Ethernet,
             nameof(ConnectionSettings.Name) => PackIconKind.Server,
             nameof(ConnectionSettings.Project) => PackIconKind.FolderMultipleOutline,
+            nameof(ConnectionSettings.GroupPath) => PackIconKind.FileTree,
+            nameof(ConnectionSettings.Tags) => PackIconKind.TagMultipleOutline,
             nameof(ConnectionSettings.Host) => PackIconKind.LanConnect,
             nameof(ConnectionSettings.User) => PackIconKind.AccountOutline,
             nameof(ConnectionSettings.UsePrivateKey) => PackIconKind.KeyOutline,

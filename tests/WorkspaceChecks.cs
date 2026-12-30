@@ -84,6 +84,7 @@ internal static class WorkspaceChecks
         await duplicate.CheckAsync();
         Require(!duplicate.Completed && !duplicate.Rows.Single().Allowed, "package names checked against existing workspace");
         await CheckMissingSourcesAsync(root, server, web);
+        await CheckServerOverridesAsync(root, server);
 
         var conflict = PackageProfile.From(server with { Service = "next", Folder = server.Folder + "/nested", ListenUrl = "" }, "Nested");
         var incoming = new PortableWorkspace([profile, conflict],
@@ -124,6 +125,8 @@ internal static class WorkspaceChecks
         listener.Start();
         var endpoint = (System.Net.IPEndPoint)listener.LocalEndpoint;
         var offline = server with { Host = endpoint.Address.ToString(), Port = endpoint.Port, PackageIds = [zip.Id, web.Id] };
+        var custom = new PackageOverride { ListenPort = 9081, Service = "custom-worker", EnvironmentLines = "MODE=private-demo" };
+        offline.PackageOverrides = offline.PackageOverrides.Add(zip.Id, custom);
         var incoming = Config.ParseWorkspace(Config.ExportWorkspace(new PortableWorkspace([web, zip], [offline])));
         using var review = new ImportViewModel(incoming, new PortableWorkspace([], []));
         var checking = review.CheckAsync();
@@ -134,6 +137,8 @@ internal static class WorkspaceChecks
         Require(review.Completed && row is { MissingSource: true, Allowed: true, Selected: false }
             && row.Report.Contains(source) && row.Report.Contains(web.Name) && review.Selection().Servers.Count == 0,
             "a missing source never auto-selects an unverified server or hides the other package");
+        Require(row.Report.Contains("custom-worker.service") && row.Report.Contains("127.0.0.1:9081")
+            && !row.Report.Contains("private-demo"), "override review shows the effective service and endpoint but no environment values");
         row.Selected = true;
         var selected = review.Selection();
         var store = new WorkspaceStore(Path.Combine(root, "imported", "servers.json"));
@@ -149,5 +154,67 @@ internal static class WorkspaceChecks
             && packages[0].Settings.Folder == zip.Settings.Folder && packages[0].Settings.ReleaseVersion == zip.Settings.ReleaseVersion
             && packages[0].Settings.ListenUrl == zip.Settings.ListenUrl && packages[0].Settings.EnvironmentLines == zip.Settings.EnvironmentLines,
             "manual import keeps missing ZIP settings and binding order across restart without granting SSH trust");
+        Require(host.PackageOverrides[packages[0].Id] == custom && host.Service == custom.Service &&
+            host.ListenUrl == "http://127.0.0.1:9081" && host.EnvironmentLines == custom.EnvironmentLines,
+            "missing ZIP retains its remapped server override after import and restart");
+    }
+
+    /// <summary>验证非当前包的覆盖项、明文导出警告、旧格式兼容性及导入异常隔离。</summary>
+    /// <param name="root">测试专用目录。</param>
+    /// <param name="server">仅带测试口令的本机样例。</param>
+    /// <returns>导出、重新导入与本机保存回归任务。</returns>
+    static async Task CheckServerOverridesAsync(string root, Target server)
+    {
+        var clean = server with { Arguments = "", EnvironmentLines = "" };
+        var web = PackageProfile.From(clean, "Portal");
+        var worker = PackageProfile.From(clean with { Service = "worker", Folder = "/opt/snet/worker", ListenUrl = "http://0.0.0.0:7100" }, "Agent");
+        var linked = clean with { PackageIds = [web.Id, worker.Id] };
+        var custom = new PackageOverride { ListenPort = 7200, Arguments = "--mode sample", Enable = false, HealthUrl = "" };
+        var edited = linked with { PackageOverrides = linked.PackageOverrides.Add(worker.Id, custom) };
+        var other = linked with { Host = "second-host" };
+        var workspace = new PortableWorkspace([worker, web], [edited, other]);
+        Require(!Config.HasStartupValues(new([worker, web], [linked, other])) && Config.HasStartupValues(workspace),
+            "non-active package arguments trigger export warning only when present");
+        var path = Path.Combine(root, "override-exchange.json");
+        await Config.WriteExportAsync(path, workspace, CancellationToken.None);
+        var text = await File.ReadAllTextAsync(path);
+        var imported = Config.ParseWorkspace(text);
+        var target = imported.Servers[0];
+        var profiles = PackageCatalog.Resolve(target, imported.Packages);
+        Require(!text.Contains("secret-") && target.PackageOverrides.Count == 1 && !target.PackageOverrides.ContainsKey(worker.Id)
+            && profiles[0].Name == web.Name && profiles[1].Name == worker.Name && target.PackageOverrides[profiles[1].Id] == custom
+            && profiles[1].Bind(target).ListenUrl == "http://0.0.0.0:7200" && profiles[1].Bind(imported.Servers[1]).ListenUrl == worker.Settings.ListenUrl,
+            "portable overrides follow remapped IDs independently of catalog order and other hosts");
+
+        var store = new WorkspaceStore(Path.Combine(root, "overrides", "servers.json"));
+        store.Load();
+        await store.SaveAsync(workspace.Servers, workspace.Packages, CancellationToken.None);
+        var saved = store.Load();
+        Require(saved.Servers[0].PackageOverrides[worker.Id] == custom && saved.Servers[0].Secret == server.Secret &&
+            saved.Servers[1].PackageOverrides.IsEmpty && saved.Packages.All(p => p.Settings.PackageOverrides.IsEmpty),
+            "local overrides preserve explicit false, empty values and protected credentials without leaking to shared profiles");
+
+        var document = JsonNode.Parse(text)!;
+        var rows = document["Servers"]!.AsArray();
+        rows[1]!.AsObject().Remove("PackageOverrides");
+        foreach (var node in new JsonNode?[]
+        {
+            new JsonObject { [Guid.NewGuid().ToString()] = new JsonObject { ["ListenPort"] = 7201 } },
+            new JsonObject { [worker.Id.ToString()] = null },
+            new JsonObject { [worker.Id.ToString()] = new JsonObject() },
+            new JsonObject { [worker.Id.ToString()] = new JsonObject { ["ListenPort"] = "bad" } },
+            null
+        })
+        {
+            var malformed = rows[0]!.DeepClone();
+            malformed["PackageOverrides"] = node;
+            rows.Add(malformed);
+        }
+        var isolated = Config.ParseWorkspace(document.ToJsonString());
+        Require(isolated.Issues.Count == 5 && isolated.Servers.Count == 2 && isolated.Servers[1].PackageOverrides.IsEmpty,
+            "malformed or orphan overrides cannot affect other rows or older manifests without overrides");
+        var conflicting = edited with { PackageOverrides = edited.PackageOverrides.SetItem(worker.Id, custom with { ListenPort = 7000 }) };
+        var plan = new ImportPlan(new([web, worker], [conflicting, edited]), [], [], CancellationToken.None);
+        Require(plan.Rows[0].Error != "" && plan.Rows[1].Error == "", "conflicting effective endpoints block only the affected server before SSH");
     }
 }

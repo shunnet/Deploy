@@ -104,14 +104,46 @@ internal sealed class DesktopDialogs : IDesktopDialogs
         return dialog.ShowDialog() == true;
     }
 
-    /// <summary>选择本地 JSON 文件。</summary>
+    /// <summary>区分本机加密备份和跨设备清单，导入时两种格式均可选择。</summary>
     /// <param name="save">导出时为真，导入时为假。</param>
-    /// <returns>选中的 JSON 文件名，取消时为空。</returns>
-    public string? ChooseJson(bool save)
+    /// <param name="backup">完整配置使用独立扩展名，避免误当成可公开的清单。</param>
+    /// <returns>选中的路径，取消时为空。</returns>
+    public string? ChooseConfiguration(bool save, bool backup = false)
     {
-        FileDialog picker = save ? new SaveFileDialog { FileName = "snet-servers.json" } : new OpenFileDialog();
-        picker.Filter = "JSON|*.json";
+        string local = Translate("完整配置备份（当前 Windows 账户）", "Full backup (current Windows account)") + "|*.snetbackup";
+        string shared = Translate("服务器与部署包清单", "Server and package manifest") + "|*.json";
+        FileDialog picker = save ? new SaveFileDialog
+        {
+            FileName = backup ? $"Snet.Deploy-{DateTime.Now:yyyyMMdd-HHmmss}.snetbackup" : "snet-servers.json",
+            DefaultExt = backup ? ".snetbackup" : ".json",
+            Filter = backup ? local : shared
+        } : new OpenFileDialog
+        {
+            Filter = Translate("服务器清单或本机配置备份", "Server manifest or local backup") +
+                "|*.json;*.snetbackup|" + shared + "|" + local
+        };
         return picker.ShowDialog(Owner) == true ? picker.FileName : null;
+    }
+
+    /// <summary>写回文件期间锁定工作台，避免旧会话重新保存设置。失败时恢复交互。</summary>
+    /// <param name="restore">返回原文件备份位置的异步恢复操作。</param>
+    /// <returns>本次恢复和退出提示的任务。</returns>
+    public async Task RestoreAndCloseAsync(Func<Task<string?>> restore)
+    {
+        var owner = Owner;
+        owner.IsEnabled = false;
+        string? previous;
+        try { previous = await restore(); }
+        finally { owner.IsEnabled = true; }
+        var message = Translate("配置已恢复。关闭后请重新打开 Snet.Deploy。", "Settings restored. Reopen Snet.Deploy after it closes.");
+        if (previous != null)
+            message += "\n\n" + Translate("原配置已备份至 ", "Previous settings saved in ") + Path.Combine(Config.Root, previous);
+        try
+        {
+            await SnetMessageBox.Show(message, Translate("恢复完成", "Restore complete"),
+                SnetMessageButton.OK, SnetMessageImage.Information, owner);
+        }
+        finally { Application.Current.Shutdown(); }
     }
 
     /// <summary>选择日志副本位置，不把日志自动写入服务器配置目录。</summary>

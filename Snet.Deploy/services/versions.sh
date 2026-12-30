@@ -24,3 +24,11 @@ for slot in current previous; do
     fi
     printf '%s\n%s\n' "$link" "$version" | sed 's/^$/-/'
 done
+if [ -n "${digestEntry:-}" ]; then
+    digest=-
+    release=$(readlink -- current || true)
+    if [ -n "$release" ] && [ -f "$release/$digestEntry" ] && [ ! -L "$release/$digestEntry" ]; then
+        digest=$(sha256sum -- "$release/$digestEntry" | cut -d ' ' -f 1)
+    fi
+    printf '%s\n' "$digest"
+fi

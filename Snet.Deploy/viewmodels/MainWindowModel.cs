@@ -19,7 +19,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     IReadOnlyList<ServerRowViewModel> rows = [];
     int resultCount;
 
-    /// <summary>按项目过滤的服务器页，仅保留当前页二十个行模型。</summary>
+    /// <summary>普通列表最多二十行，树形模式按虚拟化视图生成节点。</summary>
     public IReadOnlyList<ServerRowViewModel> Rows => rows;
 
     /// <summary>当前页选中项，通过引用匹配，避免记录值发生变化时失选。</summary>
@@ -42,11 +42,13 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         get => Projects.First(scope => scope.Key == project);
         set
         {
-            if (value == null || value.Key == project || !Projects.Contains(value))
+            // 初次替换下拉选项时忽略控件回传的默认首行，保留读取到的项目范围。
+            if (loading || value == null || value.Key == project || !Projects.Contains(value))
                 return;
             project = value.Key;
             page = 0;
             RefreshRows();
+            QueuePreferences();
             OnPropertyChanged(nameof(Project));
         }
     }
@@ -69,7 +71,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     public string Output
     {
         get => GetProperty(() => Output) ?? "";
-        private set => SetProperty(() => Output, value[^Math.Min(value.Length, 24000)..]);
+        private set => SetProperty(() => Output, value[^Math.Min(value.Length, ActivityLog.MaximumLength)..]);
     }
 
     /// <summary>每批同时部署的服务器数。</summary>
@@ -86,14 +88,14 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         private set => SetProperty(() => StopAfterFailure, value);
     }
 
-    /// <summary>本次会话是否在部署成功后清理该服务的过期备份，默认关闭。</summary>
+    /// <summary>是否在部署成功后清理该服务的过期备份，默认关闭。</summary>
     public bool AutoCleanBackups
     {
         get => GetProperty(() => AutoCleanBackups);
         private set => SetProperty(() => AutoCleanBackups, value);
     }
 
-    /// <summary>每个服务目录保留的最新备份份数，关闭清理时仍保留本次会话的选择。</summary>
+    /// <summary>每个服务目录保留的最新备份份数，关闭清理时仍保留上次选择。</summary>
     public int BackupRetentionCount
     {
         get => GetProperty(() => BackupRetentionCount);
@@ -117,6 +119,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
             if (ReferenceEquals(current, value))
                 return;
             current = value;
+            QueuePreferences();
             OnPropertyChanged(nameof(Current));
         }
     }
@@ -186,10 +189,11 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     public bool CanAct => Current != null;
 
     /// <summary>是否没有匹配服务器。</summary>
-    public bool Empty => resultCount == 0;
+    public bool Empty => resultCount == 0 && ServerEntries.Count == 0;
 
     /// <summary>页码和筛选数量。</summary>
-    public string PageText => Translate($"共 {resultCount} 台    ·    {page + 1} / {Math.Max(1, (resultCount + 19) / 20)} 页", $"{resultCount} servers    ·    {page + 1} / {Math.Max(1, (resultCount + 19) / 20)}");
+    public string PageText => TreeMode ? Translate($"共 {resultCount} 台    ·    {roots.Count} 个项目", $"{resultCount} servers    ·    {roots.Count} projects")
+        : Translate($"共 {resultCount} 台    ·    {page + 1} / {Math.Max(1, (resultCount + 19) / 20)} 页", $"{resultCount} servers    ·    {page + 1} / {Math.Max(1, (resultCount + 19) / 20)}");
 
     /// <summary>是否正在实时查看。</summary>
     public bool Watching => watching.Count > 0;
@@ -215,9 +219,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     private IEnumerable<Target> Filter()
     {
         string term = Query;
-        return term.Length == 0 ? Visible() : Visible().Where(target =>
-            target.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-            target.Host.Contains(term, StringComparison.OrdinalIgnoreCase));
+        return term.Length == 0 ? Visible() : Visible().Where(target => ServerGroups.Matches(target, term));
     }
 
     /// <summary>语言切换后重新生成本地化文本，保留运行任务。</summary>
@@ -255,7 +257,8 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         var filtered = Filter().ToArray();
         resultCount = filtered.Length;
         page = Math.Clamp(page, 0, Math.Max(0, (resultCount - 1) / 20));
-        rows = filtered.Skip(page * 20).Take(20).Select(t => new ServerRowViewModel(t, this)).ToArray();
+        rows = (TreeMode ? filtered : filtered.Skip(page * 20).Take(20)).Select(t => new ServerRowViewModel(t, this)).ToArray();
+        RebuildGroups();
         // 过滤或翻页后只允许操作当前页可见的服务器，空结果不保留隐形目标。
         var visibleTarget = SelectedRow?.Server ?? rows.FirstOrDefault()?.Server;
         if (forceSelection || !ReferenceEquals(Current, visibleTarget))
@@ -271,13 +274,17 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <param name="delta">相对当前页的偏移量。</param>
     void ChangePage(int delta)
     {
+        if (TreeMode)
+            return;
         page += delta;
         RefreshRows();
     }
 
-    /// <summary>编辑本次会话的共享发布策略，取消时保留原值和当前服务器页签。</summary>
+    /// <summary>编辑共享发布策略，确认后保存，取消时保留原值和当前服务器页签。</summary>
     void EditRollout()
     {
+        if (!preview && !Writable())
+            return;
         var editor = new RolloutEditorViewModel(Visible().Count(), ParallelLimit, StopAfterFailure,
             AutoCleanBackups, BackupRetentionCount);
         if (!dialogs.EditRollout(editor))
@@ -286,6 +293,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         StopAfterFailure = editor.StopAfterFailure;
         AutoCleanBackups = editor.AutoCleanBackups;
         BackupRetentionCount = editor.BackupRetentionCount;
+        QueuePreferences();
     }
 
     /// <summary>仅更新对应行的状态绑定。</summary>
@@ -309,7 +317,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <returns>当前行仍有效且可以继续派发命令时返回真。</returns>
     internal bool SelectActionRow(ServerRowViewModel row, bool testConnection = false)
     {
-        if (closing || !rows.Contains(row))
+        if (closing || !rows.Contains(row) || TreeMode && !ServerEntries.Contains(row))
             return false;
         if (!ReferenceEquals(Current, row.Server))
         {
@@ -331,6 +339,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
             RefreshActivity();
         SyncPackages();
         OnPropertyChanged(nameof(SelectedRow));
+        OnPropertyChanged(nameof(ServerIndex));
         ShowTab(tab ?? Tab, deferLoad: deferLoad);
     }
 
@@ -431,15 +440,27 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     }
 
     /// <summary>关闭前等待部署和管理命令完成取消。</summary>
+    /// <param name="pendingViewSave">仅剩工作台、分组或快捷命令偏好正在写入时，返回可等待的保存任务。</param>
     /// <returns>没有待保存数据及执行中任务时返回真。</returns>
-    public bool CanClose()
+    public bool CanClose(out Task<bool>? pendingViewSave)
     {
+        pendingViewSave = null;
         if (active.Count == 0 && batch == null && reservations.Count == 0)
         {
             // 上传互斥已释放时，文件页可能还在回收未使用的断点并写入目录历史。
-            if (!saving && !loading && exportCommand?.IsRunning != true && saveLogCommand?.IsRunning != true &&
+            if (!saving && !loading && importCommand?.IsRunning != true &&
+                exportCommand?.IsRunning != true && saveLogCommand?.IsRunning != true &&
                 !browsers.Any(pair => pair.Value.Running || pair.Value.SavingFiles))
-                return true;
+            {
+                var preferences = FlushPreferencesAsync();
+                if (!preferences.IsCompleted)
+                    pendingViewSave = preferences;
+                else if (!savingServerView.IsCompleted)
+                    pendingViewSave = savingServerView;
+                else if (quickCommands?.Saving == true)
+                    pendingViewSave = quickCommands.FlushAsync();
+                return pendingViewSave == null;
+            }
             Log(Translate("正在读写本地文件，请稍后关闭。", "Local file operations are in progress. Close again shortly."));
             return false;
         }
@@ -457,6 +478,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         if (closing)
             return;
         closing = true;
+        preferenceTimer?.Stop();
         UiCancellation.Request(sourceWatch);
         foreach (var watch in heartbeats.Values.ToArray())
             StopHeartbeat(watch.Server);

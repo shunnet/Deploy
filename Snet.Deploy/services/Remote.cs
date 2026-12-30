@@ -32,14 +32,17 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     /// 在后台创建本次登录独享的参数。所有 SSH、交互终端和 SFTP 均使用相同的路由判断。
     /// </summary>
     /// <param name="token">取消密钥读取前的准备工作或后续连接。</param>
+    /// <param name="probeOnly">仅探测主机指纹，不读取私钥，也不将凭据交给 SSH 客户端。</param>
     /// <returns>具有连接超时设置的 SSH 配置。</returns>
-    async Task<ConnectionInfo> InfoAsync(CancellationToken token)
+    async Task<ConnectionInfo> InfoAsync(CancellationToken token, bool probeOnly = false)
     {
         if (SynchronizationContext.Current != null)
             await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         token.ThrowIfCancellationRequested();
         AuthenticationMethod auth;
-        if (t.Key.Length > 0)
+        if (probeOnly)
+            auth = new NoneAuthenticationMethod(t.User);
+        else if (t.Key.Length > 0)
         {
             var key = new PrivateKeyFile(t.Key, t.Secret.Length == 0 ? null : t.Secret);
             resources.Add(key);
@@ -89,7 +92,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     {
         try
         {
-            await ConnectAsync(new SshClient(await InfoAsync(token).ConfigureAwait(false)), token).ConfigureAwait(false);
+            await ConnectAsync(new SshClient(await InfoAsync(token, probeOnly: true).ConfigureAwait(false)), token).ConfigureAwait(false);
         }
         catch when (!token.IsCancellationRequested && received != null && t.Pin == "") { return received; }
         return received ?? throw new Exception(Translate("未读取到主机指纹", "No host fingerprint received"));
@@ -210,6 +213,9 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
                 error = error.Replace(password, "***", StringComparison.Ordinal);
             }
         }
+        if (cmd.ExitStatus is null)
+            throw new IOException(Translate("SSH 通道没有返回退出码，请核对远端执行结果。",
+                "No exit status received on the SSH channel. Check the remote outcome."));
         if (cmd.ExitStatus != 0)
             throw new Exception(Translate($"远程命令退出 {cmd.ExitStatus}  {error} {output}", $"Remote exit {cmd.ExitStatus}  {error} {output}"));
         return output;
@@ -236,8 +242,10 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     }
 
     /// <summary>部署与服务操作共用的归属字段，须先通过目标校验。</summary>
+    /// <param name="target">当前步骤显式绑定的部署包和主机。</param>
     /// <returns>带有用户、目录、服务名和 systemd 范围的 Bash 变量。</returns>
-    string ServiceVariables() => $"user='{t.User}'\nbase='{t.Folder}'\nservice='{t.Service}'\nscope={(t.UserService ? "user" : "system")}\n";
+    internal static string ServiceVariables(Target target) =>
+        $"user='{target.User}'\nbase='{target.Folder}'\nservice='{target.Service}'\nscope={(target.UserService ? "user" : "system")}\n";
 
     /// <summary>
     /// 仅允许预检、部署及回滚操作，校验参数后执行内嵌脚本。
@@ -279,7 +287,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         int backupLimit = action == "deploy" ? BackupRetentionLimit : 0;
         return $"runtime='{t.DotnetPath}'\nargs='{t.Arguments}'\nlisten='{t.ListenUrl}'\nenvironment='{t.EnvironmentLines}'\n" +
             $"description='{t.UnitDescription}'\nrestartSec={t.RestartSeconds}\nrestart={t.RestartPolicy}\npreserve={(t.PreserveProduction ? 1 : 0)}\nversion='{version}'\n" +
-            ServiceVariables() + $"entry='{t.Entry}'\nnet={t.Net}\n" +
+            ServiceVariables(t) + $"entry='{t.Entry}'\nnet={t.Net}\n" +
             $"machine={(t.Arch == "x64" ? "x86_64" : "aarch64")}\nhealth='{t.HealthUrl}'\nenable={(t.Enable ? "enable" : "disable")}\n" +
             $"backupLimit={backupLimit}\nrestoreConfiguration={(restoreConfiguration ? 1 : 0)}\naction={action}\nid={id}\narchive='/tmp/snet-{id}.zip'\n";
     }
@@ -341,7 +349,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         t.Validate();
         if (action is not ("daemon-reload" or "start" or "stop" or "restart" or "reload" or "enable" or "disable"))
             throw new InvalidDataException();
-        string vars = ServiceVariables() + $"action=manage\ncommand={action}\n";
+        string vars = ServiceVariables(t) + $"action=manage\ncommand={action}\n";
         return RunAsync(Script("deploy", vars + AdminPrefix()), token, admin: !t.UserService);
     }
 

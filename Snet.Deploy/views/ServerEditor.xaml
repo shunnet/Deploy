@@ -12,6 +12,21 @@
     <Grid>
         <Grid.Resources>
             <Style TargetType="Label" BasedOn="{StaticResource PropertyLabel}"/>
+            <!-- 保留 Snet 属性工厂生成的可编辑下拉，输入项目简称或父级路径时不自动补全。 -->
+            <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
+                <Setter Property="IsTextSearchEnabled" Value="False"/>
+                <Setter Property="IsSynchronizedWithCurrentItem" Value="False"/>
+                <Setter Property="MaxDropDownHeight" Value="240"/>
+                <Setter Property="Height" Value="30"/>
+                <Setter Property="Padding" Value="8,0,6,0"/>
+                <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+                <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+                <Setter Property="ItemsPanel">
+                    <Setter.Value>
+                        <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </Grid.Resources>
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -55,7 +70,7 @@
         <DockPanel Grid.Row="1" Grid.Column="2" Margin="8,8,8,0">
             <md:PackIcon Kind="SortVariant" Style="{StaticResource FieldIcon}"/>
             <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                Text="{local:Text '按列表顺序部署。勾选多个包并清空搜索后，可用箭头排序。','Deploy in list order. Select multiple packages and clear search to reorder.'}"/>
+                Text="{local:Text '勾选后点齿轮设置专属配置。清空搜索后可用箭头排序。','Select a package and use the gear to customize it. Clear search to reorder.'}"/>
         </DockPanel>
         <!-- 与 Snet PropertyControl 的 31 DIP 分组标题对齐，保留右侧添加按钮。 -->
         <GroupBox x:Name="SelectionGroup" Grid.Column="2" IsEnabled="{Binding CanEdit}" Margin="0,1,0,0" Style="{StaticResource WorkspaceGroup}"
@@ -148,6 +163,11 @@
                             <DockPanel>
                                 <ui:ToggleSwitch DockPanel.Dock="Right" Margin="8,0,0,0" ToolTip="{Binding Package.Name}" AutomationProperties.Name="{Binding Package.Name}"
                                     IsChecked="{Binding Selected,Mode=TwoWay}" VerticalAlignment="Center"/>
+                                <ui:Button x:Name="OverrideButton" DockPanel.Dock="Right" Style="{StaticResource VisitPackageAction}" Width="32" Height="32"
+                                           Command="{Binding DataContext.EditOverrideCommand,RelativeSource={RelativeSource AncestorType={x:Type local:ServerEditor}}}"
+                                           CommandParameter="{Binding}" ToolTip="{local:Text '当前服务器专属配置','Server-specific settings'}">
+                                    <md:PackIcon Kind="CogOutline"/>
+                                </ui:Button>
                                 <!-- 固定排序列宽度，避免勾选或移动时版本号和开关左右跳动。 -->
                                 <StackPanel DockPanel.Dock="Right" Width="32" VerticalAlignment="Center" Margin="6,0,0,0">
                                     <StackPanel.Resources>
@@ -180,6 +200,8 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <DockPanel>
                                         <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,8,0"/>
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Margin="0,0,6,0" Text="{local:Text '自定义','Custom'}"
+                                                          Visibility="{Binding HasOverride,Converter={StaticResource Visible}}"/>
                                         <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Package.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Name}"/>
                                     </DockPanel>
                                     <DockPanel Margin="0,4,0,0">
@@ -190,14 +212,14 @@
                                         <DockPanel.Style>
                                             <Style TargetType="DockPanel">
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Package.Settings.ListenUrl}" Value="">
+                                                    <DataTrigger Binding="{Binding EffectivePackage.Settings.ListenUrl}" Value="">
                                                         <Setter Property="Visibility" Value="Collapsed"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </DockPanel.Style>
                                         <md:PackIcon Kind="Web" Style="{StaticResource FieldIcon}" Margin="1,0,9,0"/>
-                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Package.Settings.ListenUrl}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Settings.ListenUrl}"/>
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding EffectivePackage.Settings.ListenUrl}" TextTrimming="CharacterEllipsis" ToolTip="{Binding EffectivePackage.Settings.ListenUrl}"/>
                                     </DockPanel>
                                 </StackPanel>
                             </DockPanel>
@@ -206,6 +228,6 @@
                 </ui:ListView>
             </DockPanel>
         </GroupBox>
-        <snet:TextBlockEx Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource EditorError}" Text="{Binding Error}"/>
+        <ContentPresenter Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource EditorError}" Content="{Binding Error}"/>
     </Grid>
 </UserControl>

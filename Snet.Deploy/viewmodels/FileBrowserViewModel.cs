@@ -31,9 +31,10 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     RemoteFiles? idleBrowser;
     string? home;
     Guid viewedPackage;
-    string group = "disks";
+    string? pendingSidebarMode;
     bool visible;
     bool changing;
+    bool loadingHistory;
     bool historyWritable;
 
     /// <summary>创建与已核验连接绑定的浏览器。</summary>
@@ -162,14 +163,14 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     public bool Starred => history.Stars.Contains(CurrentPath);
 
     /// <summary>侧栏当前模式。</summary>
-    public string Group => group;
+    public string Group => history.SidebarMode;
 
     /// <summary>未核验连接、未提交地址、请求中或离开页面时禁止写入。</summary>
     public bool Ready => visible && target.SshVerified && !changing && read == null && filter == null &&
         listing != null && Address == CurrentPath && !Running;
 
     /// <summary>关闭窗口前等待已提交的本地记录写入或清理完成。</summary>
-    internal bool SavingFiles => pendingSaves != 0 || removing;
+    internal bool SavingFiles => pendingSaves != 0 || pendingSidebarMode != null || removing;
 
     /// <summary>当前选择能否重命名或删除。</summary>
     public bool CanChangeSelected => Ready && MenuEntry is { IsLink: false } entry && RemotePath.CanModify(entry.Path);
@@ -231,12 +232,24 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <returns>队列可供本次浏览使用时完成。</returns>
     async Task RestoreAsync()
     {
+        loadingHistory = true;
         try
         {
             history = await DirectoryHistory.LoadAsync(historyFile);
             historyWritable = true;
+            // 读取期间的手动切换优先，先合并原收藏和上传记录，再保存最终选择。
+            if (pendingSidebarMode != null && pendingSidebarMode != history.SidebarMode)
+            {
+                history.SidebarMode = pendingSidebarMode;
+                _ = SaveHistoryAsync();
+            }
         }
         catch (Exception ex) { log(target, ex.Message); }
+        finally
+        {
+            loadingHistory = false;
+            pendingSidebarMode = null;
+        }
         if (transferOwner == null)
             await LoadPausedAsync();
         else
@@ -301,9 +314,15 @@ internal sealed partial class FileBrowserViewModel : BindNotify
                 if (read == null && index >= 0 && index < visitedDirectories.Count)
                     await ReadAsync(visitedDirectories[index], visitIndex: index);
                 return;
-            case "disks" or "tree" or "stars" or "recent":
-                group = action;
-                RefreshShortcuts();
+            case string mode when DirectoryHistory.IsSidebarMode(mode):
+                if (loadingHistory)
+                    pendingSidebarMode = mode;
+                if (Group != mode)
+                {
+                    history.SidebarMode = mode;
+                    RefreshShortcuts();
+                    await SaveHistoryAsync();
+                }
                 return;
             case "refresh":
                 RefreshDisks();
@@ -565,7 +584,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     void RefreshShortcuts()
     {
         var rows = new List<DirectoryShortcut>();
-        if (group == "tree")
+        if (Group == "tree")
         {
             var path = "/";
             var depth = 0;
@@ -579,10 +598,10 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             foreach (var child in Entries.TakeWhile(entry => entry.IsDirectory).Where(entry => !entry.IsLink).Take(50))
                 rows.Add(new(child.Path, child.Name, PackIconKind.FolderOutline, new(Math.Min(5, depth + 1) * 10, 0, 0, 0), false));
         }
-        else if (group != "disks")
+        else if (Group != "disks")
         {
-            foreach (var path in group == "stars" ? history.Stars : history.Recent)
-                rows.Add(new(path, path, group == "stars" ? PackIconKind.StarOutline : PackIconKind.History, new(), path == CurrentPath));
+            foreach (var path in Group == "stars" ? history.Stars : history.Recent)
+                rows.Add(new(path, path, Group == "stars" ? PackIconKind.StarOutline : PackIconKind.History, new(), path == CurrentPath));
         }
         Shortcuts = rows.ToArray();
         OnPropertyChanged(nameof(Shortcuts));

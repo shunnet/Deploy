@@ -197,7 +197,7 @@ internal static class PreviewChecks
             if (dialog.DataContext is ServerEditorViewModel)
             {
                 var view = Descendants(dialog).OfType<ServerEditor>().Single();
-                CheckFieldIcons(view.ConnectionPanel, 8);
+                CheckFieldIcons(view.ConnectionPanel, 10);
                 var title = Descendants(view.ConnectionPanel).OfType<FrameworkElement>().Single(item => item.Name == "SectionHeader" && item.IsVisible);
                 var left = (FrameworkElement)VisualTreeHelper.GetParent(title);
                 var right = view.PackagesHeader;
@@ -296,7 +296,7 @@ internal static class PreviewChecks
         CheckHeaderEdges(view.UnitGroup, 6);
         if (view.EnvironmentGroup.IsVisible)
             CheckHeaderEdges(view.EnvironmentGroup, 3);
-        var group = new[] { view.EntryGroup, view.EnvironmentGroup, view.HealthGroup }.Single(item => item.IsVisible);
+        var group = new[] { view.EntryGroup, view.EnvironmentGroup }.Single(item => item.IsVisible);
         if (view.SettingsGroup.Style != view.UnitGroup.Style || !view.SectionTabs.IsVisible)
             throw new InvalidOperationException("Package group header");
         var buttons = view.SectionTabs.Children.OfType<Ui.Button>().ToArray();
@@ -311,14 +311,25 @@ internal static class PreviewChecks
                 throw new InvalidOperationException($"Package tab spacing: {origin.X - previous}, {origin.Y}, {headerHeight - origin.Y - button.ActualHeight}");
             previous = origin.X + button.ActualWidth;
         }
-        if (buttons.Length != 3 || Math.Abs(settings.ActualWidth - previous - 6) > 1 ||
+        if (buttons.Length != 2 || Math.Abs(settings.ActualWidth - previous - 6) > 1 ||
             Math.Abs(view.SettingsBody.TranslatePoint(new Point(), view.UnitBody).Y) > 1)
             throw new InvalidOperationException("Package tabs or panel alignment");
         if (view.ConnectionPanel.IsVisible)
+        {
             CheckFieldIcons(view.ConnectionPanel, 6);
-        if (view.EntryHint.IsVisible && dialog.ActualHeight >= 610 &&
-            view.EntryHint.TranslatePoint(new Point(0, view.EntryHint.ActualHeight), settings).Y > settings.ActualHeight + 1)
-            throw new InvalidOperationException("Entry hint clipped");
+            var health = view.HealthField;
+            var entry = view.EntryField;
+            double gap = health.TranslatePoint(new Point(), view.NetPicker).Y - view.NetPicker.ActualHeight;
+            double fieldBottom = health.TranslatePoint(new Point(0, health.ActualHeight), settings).Y;
+            if (!health.IsVisible || health.IsReadOnly || Math.Abs(health.TranslatePoint(new Point(), entry).X) > 1 ||
+                Math.Abs(health.ActualWidth - entry.ActualWidth) > 1 || Math.Abs(health.ActualHeight - entry.ActualHeight) > 1 ||
+                Math.Abs(gap - 4) > 1 || dialog.ActualHeight >= 610 && fieldBottom > settings.ActualHeight + 1)
+                throw new InvalidOperationException($"Health URL alignment: gap {gap}, bottom {fieldBottom}/{settings.ActualHeight}");
+            double hintBottom = view.HealthHint.TranslatePoint(new Point(0, view.HealthHint.ActualHeight), settings).Y;
+            if (view.HealthExample.IsVisible != (health.Text.Length == 0) ||
+                dialog.ActualHeight >= 610 && settings.ActualHeight - hintBottom < 10)
+                throw new InvalidOperationException($"Health hint or placeholder: {hintBottom}/{settings.ActualHeight}");
+        }
         if (view.PublishPanel.IsVisible)
         {
             CheckFieldIcons(view.PublishPanel, 5);
@@ -363,8 +374,7 @@ internal static class PreviewChecks
     static async Task CheckMessageBoxAsync(MainWindow window, IDesktopDialogs dialogs, bool confirm)
     {
         var title = Translate("核对 SSH 主机指纹", "Verify SSH host key");
-        var message = "192.0.2.1:22\nSHA256:DEMO000000000000000000000000000000000000000\n\n" +
-            Translate("请与服务器管理员提供的指纹核对，仅在一致时确认信任。", "Compare with the fingerprint supplied by the administrator. Trust only if they match.");
+        var message = new Target { Host = "192.0.2.1" }.HostKeyPrompt("DEMO000000000000000000000000000000000000000");
         if (confirm)
         {
             title = Translate("确认批量部署", "Confirm batch deployment");
@@ -429,8 +439,8 @@ internal static class PreviewChecks
         foreach (var key in new[] { "PaletteLightBlueBrush", "PaletteCyanBrush", "SystemFillColorSuccessBrush", "SystemFillColorCriticalBrush", "SystemFillColorCautionBrush" })
         {
             var raw = ((SolidColorBrush)workbench.FindResource(key)).Color;
-            var ink = workbench.AccessibleInk(raw, background.Color);
-            if (Workbench.Contrast(ink, background.Color) < 4.5)
+            var ink = workbench.LogTheme.AccessibleInk(raw, background.Color);
+            if (LogEditorTheme.Contrast(ink, background.Color) < 4.5)
                 throw new InvalidOperationException("Log contrast " + key);
         }
         var editor = workbench.OutputBox;
@@ -501,6 +511,30 @@ internal static class PreviewChecks
             Math.Abs(end.Left - Bounds(actions[^2]).Right - 6) > 1 || Math.Abs(top.Right - end.Right - 6) > 1 ||
             Math.Abs(end.Top - top.Top - 6) > 1 || Math.Abs(top.Bottom - end.Bottom - 6) > 1 || Bounds(view.ProjectPicker).Height != end.Height)
             throw new InvalidOperationException("Command bar alignment");
+    }
+
+    /// <summary>打开实际导出菜单，检查备份和共享清单的独立入口。离线测试不访问本机配置。</summary>
+    /// <param name="view">当前工作台。</param>
+    /// <param name="model">演示会话的命令源。</param>
+    /// <returns>菜单完成打开及关闭的任务。</returns>
+    static async Task CheckExportMenuAsync(Workbench view, MainWindowModel model)
+    {
+        var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(view.ExportButton);
+        ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
+        await Task.Delay(250);
+        var menu = view.ExportMenu;
+        if (!menu.IsOpen || menu.Content is not FrameworkElement { IsVisible: true } body)
+            throw new InvalidOperationException("Export menu did not open");
+        var actions = Descendants(body).OfType<Ui.Button>().ToArray();
+        if (actions.Length != 2 || actions.Any(action => action.Command != model.ExportCommand || !action.IsVisible) ||
+            !actions.Select(action => action.CommandParameter).SequenceEqual(["backup", "manifest"]))
+            throw new InvalidOperationException("Missing encrypted backup or portable JSON action");
+        var popup = (System.Windows.Controls.Primitives.Popup)menu.Template.FindName("PART_Popup", menu);
+        Capture((FrameworkElement)popup.Child, "export-menu.png");
+        model.ExportMenuOpen = false;
+        await Task.Delay(180);
+        if (menu.IsOpen)
+            throw new InvalidOperationException("Export menu stayed open");
     }
 
     /// <summary>从工具栏打开共享策略，确认或取消后必须保留服务器选择和当前页。</summary>
@@ -814,6 +848,8 @@ internal static class PreviewChecks
                         => (SolidColorBrush)root.FindResource("SystemFillColorSuccessBrush"),
                     MaterialDesignThemes.Wpf.PackIconKind.AlertCircleOutline when icon.DataContext is ServerRowViewModel { Failure: true } or PreflightResult { Failed: true } or PackageChoice { HasSourceProblem: true }
                         => (SolidColorBrush)root.FindResource("SystemFillColorCriticalBrush"),
+                    MaterialDesignThemes.Wpf.PackIconKind.DeleteOutline when icon.DataContext is PackageChoice
+                        => (SolidColorBrush)root.FindResource("SystemFillColorCriticalBrush"),
                     _ => primary
                 };
                 var source = DependencyPropertyHelper.GetValueSource(icon, System.Windows.Controls.Control.ForegroundProperty);
@@ -878,29 +914,102 @@ internal static class PreviewChecks
         }
     }
 
-    /// <summary>核对工作台实际显示的访问按钮与当前服务器勾选的部署包完全一致。</summary>
+    /// <summary>核对行尾只保留一个更多按钮，菜单中的访问入口与服务器关联保持一致。</summary>
     /// <param name="window">已加载部署包列表的工作台。</param>
     /// <param name="model">提供当前服务器和包关联的离线模型。</param>
     static void CheckVisitButtons(MainWindow window, MainWindowModel model)
     {
         window.UpdateLayout();
         var list = Descendants(window).OfType<Ui.ListView>().Single(item => item.ItemsSource == model.PackageRows);
-        var buttons = Descendants(list).OfType<Ui.Button>().Where(item => item.Command == model.VisitPackageCommand).ToArray();
-        var visible = buttons.Where(item => item.IsVisible).Select(item => ((PackageChoice)item.CommandParameter).Package.Id).ToHashSet();
-        if (buttons.Length != model.PackageRows.Count || !visible.SetEquals(model.Current?.PackageIds ?? []))
-            throw new InvalidOperationException("Package visit icons do not match the selected server's assignments");
         var linked = (SolidColorBrush)list.FindResource("SubtleFillColorSecondaryBrush");
         var selected = (SolidColorBrush)list.FindResource("SubtleFillColorTertiaryBrush");
         foreach (var package in model.PackageRows)
         {
             var row = (System.Windows.Controls.ListViewItem)list.ItemContainerGenerator.ContainerFromItem(package);
             bool assigned = model.Current?.PackageIds.Contains(package.Package.Id) == true;
+            var buttons = Descendants(row).OfType<Ui.Button>().ToArray();
+            var more = buttons.Single(button => button.Command == model.PackageMenuCommand);
+            if (buttons.Length != 3 || !more.IsVisible || more.CommandParameter != package ||
+                more.Content is not MaterialDesignThemes.Wpf.PackIcon { Kind: MaterialDesignThemes.Wpf.PackIconKind.DotsHorizontal } ||
+                !buttons.Any(button => button.Command == model.ActivatePackageCommand) ||
+                !buttons.Any(button => button.Command == model.RelocatePackageCommand))
+                throw new InvalidOperationException("Package row must keep only its name, source warning and more actions");
+            var flyout = Descendants(row).OfType<Ui.Flyout>().Single();
+            var visit = Descendants((FrameworkElement)flyout.Content).OfType<Ui.Button>().Single(item => item.Command == model.VisitPackageCommand);
+            if (visit.CommandParameter != package || visit.Visibility != (assigned ? Visibility.Visible : Visibility.Collapsed))
+                throw new InvalidOperationException("Package visit action does not match the current server");
             bool focused = ReferenceEquals(model.SelectedPackageRow, package);
             CheckSelectionMarker(row, "PackageSelection");
             var expected = focused ? selected.Color : assigned ? linked.Color : Colors.Transparent;
             if (assigned != package.Selected || row.IsSelected != focused ||
                 (row.Background as SolidColorBrush)?.Color != expected)
                 throw new InvalidOperationException($"Package assignment or selection mismatch: {package.Package.Name}");
+        }
+    }
+
+    /// <summary>通过省略号打开实际菜单，核对目标、操作、主题以及未激活的服务。</summary>
+    /// <param name="list">工作台部署包列表。</param>
+    /// <param name="model">离线工作台模型。</param>
+    /// <param name="package">应选中但不激活的包。</param>
+    /// <param name="command">即将验证的菜单操作。</param>
+    /// <returns>弹层内属于该行的真实按钮。</returns>
+    static async Task<Ui.Button> OpenPackageMenuAsync(Ui.ListView list, MainWindowModel model, PackageChoice package, ICommand command)
+    {
+        var server = model.Current;
+        var active = model.ActiveChoice;
+        var row = (FrameworkElement)list.ItemContainerGenerator.ContainerFromItem(package);
+        var more = Descendants(row).OfType<Ui.Button>().Single(item => item.Command == model.PackageMenuCommand);
+        more.Focus();
+        var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(more);
+        ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
+        await Task.Delay(250);
+        var flyout = Descendants(row).OfType<Ui.Flyout>().Single();
+        if (!flyout.IsOpen || flyout.Content is not FrameworkElement { IsVisible: true } menu ||
+            list.SelectedItem != package || !ReferenceEquals(model.Current, server) || model.ActiveChoice != active ||
+            model.PackageRows.Count(item => item.MenuOpen) != 1)
+            throw new InvalidOperationException("Opening the package menu changed the service or lost the row selection");
+        var actions = Descendants(menu).OfType<Ui.Button>().ToArray();
+        if (actions.Length != 3 || actions.Any(button => button.CommandParameter != package) ||
+            !actions.Select(button => button.Command).ToHashSet().SetEquals([model.EditPackageCommand, model.RemovePackageCommand, model.VisitPackageCommand]) ||
+            actions.Any(button => button.IsVisible != (button.Command != model.VisitPackageCommand || package.Selected)))
+            throw new InvalidOperationException("Incorrect package menu commands, assignments or parameters");
+        CheckSelectionColors(menu);
+        var popup = (System.Windows.Controls.Primitives.Popup)flyout.Template.FindName("PART_Popup", flyout);
+        Capture((FrameworkElement)popup.Child, package.Selected ? "package-menu.png" : "package-menu-unassigned.png");
+        return actions.Single(button => button.Command == command && button.IsVisible && button.IsEnabled);
+    }
+
+    /// <summary>用两个共享 Gateway 的演示主机验证列表和访问地址随服务器切换，编辑共享包仍能取到原值。</summary>
+    /// <param name="window">离线预览窗口。</param>
+    /// <param name="model">已选中第一台演示主机的工作台。</param>
+    static void CheckOverrideSelection(MainWindow window, MainWindowModel model)
+    {
+        var host = model.Current ?? throw new InvalidOperationException("Missing preview server");
+        var gateway = model.PackageRows[1];
+        var before = host.PackageOverrides;
+        var query = model.Query;
+        try
+        {
+            host.PackageOverrides = before.Add(gateway.Package.Id, new PackageOverride { ListenPort = 9010, Folder = "/srv/gateway" });
+            model.Query = "192.168.10.12";
+            model.Query = query;
+            CheckVisitButtons(window, model);
+            if (!ReferenceEquals(model.Current, host) || !gateway.HasOverride || gateway.IsActive ||
+                gateway.VisitAddress?.AbsoluteUri != "http://192.168.10.11:9010/" ||
+                gateway.EffectivePackage.Settings.Folder != "/srv/gateway" || gateway.Package.Settings.Folder != "/opt/snet/gateway" ||
+                !Descendants(window).OfType<TextBlockEx>().Any(text => text.IsVisible && text.Text == gateway.EffectivePackage.Detail))
+                throw new InvalidOperationException("Server-specific inactive package label, visit address or folder");
+            Capture(window, "package-override.png");
+            model.Query = "192.168.10.12";
+            CheckVisitButtons(window, model);
+            if (gateway.HasOverride || !ReferenceEquals(gateway.EffectivePackage, gateway.Package) ||
+                gateway.VisitAddress?.AbsoluteUri != "http://192.168.10.12:7010/")
+                throw new InvalidOperationException("Server override leaked to the second host");
+        }
+        finally
+        {
+            host.PackageOverrides = before;
+            model.Query = query;
         }
     }
 
@@ -970,9 +1079,6 @@ internal static class PreviewChecks
         foreach (var package in model.PackageRows)
             CheckPackageRow((FrameworkElement)list.ItemContainerGenerator.ContainerFromItem(package), highlight);
         CheckServerIcon(window);
-        if (!Descendants(row).OfType<Ui.Button>().Select(item => item.Command).ToHashSet()
-                .SetEquals([model.ActivatePackageCommand, model.EditPackageCommand, model.RemovePackageCommand, model.VisitPackageCommand, model.RelocatePackageCommand]))
-            throw new InvalidOperationException("Package commands must remain independent");
         var title = Descendants(button).OfType<TextBlockEx>().Single(text => text.Text == model.PackageRows[0].Package.Name);
         var expected = (SolidColorBrush)window.FindResource("TextFillColorPrimaryBrush");
         // 模拟按钮交互时前景色改变，名称仍应从主题取色。
@@ -992,7 +1098,7 @@ internal static class PreviewChecks
         CheckVisitButtons(window, model);
         var server = model.Current;
         var gateway = model.PackageRows[1];
-        var visit = Descendants(list).OfType<Ui.Button>().Single(item => item.Command == model.VisitPackageCommand && item.CommandParameter == gateway);
+        var visit = await OpenPackageMenuAsync(list, model, gateway, model.VisitPackageCommand);
         if (!visit.IsEnabled || !visit.IsVisible || visit.ToolTip is not string hint || !hint.Contains("http://192.168.10.11:7010/") ||
             model.PackageRows[0].VisitAddress?.AbsoluteUri != "http://192.168.10.11:7000/" || model.VisitPackageCommand.CanExecute(model.PackageRows[2]))
             throw new InvalidOperationException("Incorrect per-package browser action");
@@ -1000,16 +1106,16 @@ internal static class PreviewChecks
         var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(visit);
         ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
         await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        if (!ReferenceEquals(model.Current, server) || list.SelectedItem != gateway || model.ActiveChoice != model.PackageRows[0])
+        if (gateway.MenuOpen || !ReferenceEquals(model.Current, server) || list.SelectedItem != gateway || model.ActiveChoice != model.PackageRows[0])
             throw new InvalidOperationException("Visit must select Gateway without changing the active Monitor service");
         CheckVisitButtons(window, model);
         Capture(window, "package-row-visit.png");
         var worker = model.PackageRows[2];
-        var delete = Descendants(list).OfType<Ui.Button>().Single(item => item.Command == model.RemovePackageCommand && item.CommandParameter == worker);
+        var delete = await OpenPackageMenuAsync(list, model, worker, model.RemovePackageCommand);
         var deletePeer = new System.Windows.Automation.Peers.ButtonAutomationPeer(delete);
         ((System.Windows.Automation.Provider.IInvokeProvider)deletePeer).Invoke();
         await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        if (list.SelectedItem != worker || worker.Selected || worker.IsActive || !ReferenceEquals(model.Current, server) ||
+        if (worker.MenuOpen || list.SelectedItem != worker || worker.Selected || worker.IsActive || !ReferenceEquals(model.Current, server) ||
             model.ActiveChoice != model.PackageRows[0] || model.PackageCount != 3)
             throw new InvalidOperationException("A read-only delete must select the unassigned row without assigning or activating it");
         CheckVisitButtons(window, model);
@@ -1655,13 +1761,16 @@ internal static class PreviewChecks
         if (model.Files != files || model.Terminal != null)
             throw new InvalidOperationException("Stale installer item opened a shell");
         view.ShowMenu(view.RemoteList, entry);
-        await Task.Delay(120);
+        // 等待弹窗加载、命令重新求值及绑定布局完成，避免用固定延迟猜测渲染速度。
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
         var popup = (FrameworkElement)view.EntryMenu.Child;
+        popup.UpdateLayout();
         var install = Descendants(popup).OfType<Ui.Button>().Single(button => Equals(button.CommandParameter, "install"));
         var admin = Descendants(popup).OfType<Ui.Button>().Single(button => Equals(button.CommandParameter, "install-admin"));
         if (!install.IsVisible || !install.IsEnabled || install.Command != files.MenuCommand ||
             !admin.IsVisible || !admin.IsEnabled || admin.Command != files.MenuCommand)
-            throw new InvalidOperationException("Installer action unavailable");
+            throw new InvalidOperationException($"Installer action unavailable: open={view.EntryMenu.IsOpen}, ready={files.Ready}, " +
+                $"install={install.IsVisible}/{install.IsEnabled}, admin={admin.IsVisible}/{admin.IsEnabled}");
         if (!small) Capture(popup, "files-install-menu.png");
         view.EntryMenu.IsOpen = false;
         await files.MenuCommand.ExecuteAsync(small ? "install-admin" : "install");
@@ -2059,6 +2168,7 @@ internal static class PreviewChecks
             shell.TryRebind(server with { Approved = !server.Approved }) || !ReferenceEquals(server, shell.Server))
             throw new InvalidOperationException("Terminal accepted a different server identity or changed credentials");
         shell.Input = "";
+        await QuickPreviewChecks.RunAsync(window, view.TerminalPane, shell, small);
         await CheckSudoInputAsync(window, view.TerminalPane, shell, small);
         shell.Input = "unsent";
         model.TabCommand.Execute("5");
@@ -2240,6 +2350,7 @@ internal static class PreviewChecks
                 throw new InvalidOperationException("Project icon");
             if (model.AutoCleanBackups || model.BackupRetentionCount != 3 || model.BackupRetentionLimit != 0)
                 throw new InvalidOperationException("Backup cleanup defaults");
+            await CheckExportMenuAsync(workspace, model);
             await CheckRolloutAsync(window, model, false);
             var addPackageDialog = CaptureDialogAsync(window, "add-package.png");
             model.AddPackageCommand.Execute(null);
@@ -2262,6 +2373,8 @@ internal static class PreviewChecks
                 window.Close();
                 return;
             }
+            await ServerGroupChecks.RunAsync(window, model);
+            await MaintenancePreviewChecks.RunAsync(window, model, workspace);
             // 离线节点也保留了演示历史，未连接时禁止呈现旧数据。
             model.SelectedRow = model.Rows[^1];
             await Task.Delay(150);
@@ -2286,6 +2399,17 @@ internal static class PreviewChecks
                     Descendants(window).OfType<Ui.Button>().Any(item => item.IsVisible && item.Command == model.RollbackCommand))
                     throw new InvalidOperationException("Offline details exposed " + tab);
                 Capture(window, tab switch { "0" => "offline-info.png", "2" => "offline-check.png", "3" => "offline-network.png", "5" => "offline-terminal.png", "6" => "offline-files.png", _ => "offline-versions.png" });
+                if (tab == "5")
+                {
+                    var panel = workspace.TerminalPane;
+                    panel.QuickButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    await Task.Delay(120);
+                    if (!panel.QuickPane.IsVisible || panel.PromptMargin.Right < 220 || panel.TerminalInput.IsVisible ||
+                        panel.ReconnectButton.IsVisible || model.Terminal != null || !model.CanTestConnection)
+                        throw new InvalidOperationException("Offline quick library must not start an SSH session or expose the shell");
+                    Capture(window, "quick-offline.png");
+                    panel.QuickButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                }
                 model.Current.State = "连接中";
                 model.TabCommand.Execute(tab);
                 if (model.CanTestConnection || model.ConnectionPrompt.Length == 0)
@@ -2320,8 +2444,9 @@ internal static class PreviewChecks
             if (model.PackageRows.Count(row => row.Selected) != 2)
                 throw new InvalidOperationException("Multiple packages");
             await CheckMetricLayoutAsync(window, model, compact);
-            var search = Descendants(window).OfType<TextBoxEx>().First(x => x.Name == "Search");
+            var search = workspace.ServerPane.Search;
             await CheckSearchAsync(search, model, "192.168.10.11", 1);
+            CheckOverrideSelection(window, model);
             if (workspace.ProjectTotals.DataContext is not DeploymentSummary(8, 1, 1))
                 throw new InvalidOperationException("Search changed project totals");
             await CheckRolloutAsync(window, model, true);
@@ -2368,7 +2493,7 @@ internal static class PreviewChecks
             servers.SelectedIndex = 1;
             await CheckRowActionAsync(servers, model, model.Rows[0], model.Rows[0].MenuCommand);
             await Task.Delay(250);
-            var popup = Descendants(window).OfType<Ui.Flyout>().First();
+            var popup = Descendants(servers).OfType<Ui.Flyout>().Single(item => item.IsOpen);
             if (!popup.IsOpen || popup.Content is not FrameworkElement { IsVisible: true } ||
                 !Descendants((FrameworkElement)popup.Content).OfType<TextBlockEx>().Any(label => label.Text.Contains(model.Current!.Unit)))
                 throw new InvalidOperationException("Menu");
@@ -2442,6 +2567,7 @@ internal static class PreviewChecks
             var packageList = Descendants(window).OfType<Ui.ListView>().Single(item => item.ItemsSource == model.PackageRows);
             if (packageList.SelectedItem != model.PackageRows[1] || model.ActiveChoice != model.PackageRows[0])
                 throw new InvalidOperationException("The delete command lost its row or changed the active service");
+            var editPackage = await OpenPackageMenuAsync(packageList, model, model.PackageRows[0], model.EditPackageCommand);
             var capture = window.Dispatcher.InvokeAsync(async () =>
             {
                 await Task.Delay(650);
@@ -2449,7 +2575,7 @@ internal static class PreviewChecks
                 try
                 {
                     var editor = (PackageEditorViewModel)dialog.DataContext;
-                    if (packageList.SelectedItem != model.PackageRows[0])
+                    if (model.PackageRows[0].MenuOpen || packageList.SelectedItem != model.PackageRows[0])
                         throw new InvalidOperationException("The editor opened before its row was selected");
                     var panel = Descendants(dialog).OfType<PackageEditor>().Single().ConnectionPanel;
                     if (editor.Section != 0 || !panel.IsVisible || editor.Connection.Source != editor.Publish.Source)
@@ -2489,13 +2615,20 @@ internal static class PreviewChecks
                     await Task.Delay(150);
                     CheckPackageEdges(dialog);
                     dialog.Height = originalHeight;
-                    editor.SectionCommand.Execute("2");
+                    var health = controls.Single(field => field.Name == "HealthField");
+                    health.Focus();
+                    health.SelectAll();
+                    health.SelectedText = "http://127.0.0.1:7000/health";
                     await Task.Delay(150);
                     CheckPackageEdges(dialog);
+                    if (editor.Section != 0 || editor.Publish.HealthUrl != health.Text || !health.IsKeyboardFocusWithin)
+                        throw new InvalidOperationException("Health URL must be editable in publish settings");
                     Capture(dialog, "health.png");
                     await Task.Delay(100);
                     editor.SectionCommand.Execute("1");
                     await Task.Delay(100);
+                    if (health.IsVisible || editor.Publish.HealthUrl != "http://127.0.0.1:7000/health")
+                        throw new InvalidOperationException("Switching sections lost the health URL");
                     var url = controls.Single(field => field.Name == "EnvironmentEditor");
                     url.Clear();
                     editor.AddEnvironmentCommand.Execute(null);
@@ -2530,8 +2663,6 @@ internal static class PreviewChecks
                 }
                 finally { dialog.Close(); }
             });
-            var editPackage = Descendants(packageList).OfType<Ui.Button>().Single(item =>
-                item.Command == model.EditPackageCommand && item.CommandParameter == model.PackageRows[0]);
             var editPeer = new System.Windows.Automation.Peers.ButtonAutomationPeer(editPackage);
             ((System.Windows.Automation.Provider.IInvokeProvider)editPeer).Invoke();
             await capture.Task.Unwrap();
@@ -2578,12 +2709,14 @@ internal static class PreviewChecks
             if (saved != null || snapshot.Error == "")
                 throw new InvalidOperationException("Validation");
             snapshot.Publish.EnvironmentText = "NO_PROXY=localhost,127.0.0.1,0.0.0.0\nASPNETCORE_URLS=http://0.0.0.0:7022";
+            snapshot.Publish.HealthUrl = "http://127.0.0.1:7022/health";
             await snapshot.SaveCommand.ExecuteAsync(null);
             if (saved is not { UserService: true, ListenUrl: "http://0.0.0.0:7022" } ||
                 Config.Export([saved]).Contains("preview-only") || model.Current.UserService)
                 throw new InvalidOperationException("Settings round trip");
             var reopened = new PackageEditorViewModel(PackageProfile.From(saved, "Demo"), _ => Task.CompletedTask);
-            if (!reopened.Publish.EnvironmentText.Contains("NO_PROXY=localhost,127.0.0.1,0.0.0.0") ||
+            if (reopened.Publish.HealthUrl != "http://127.0.0.1:7022/health" ||
+                !reopened.Publish.EnvironmentText.Contains("NO_PROXY=localhost,127.0.0.1,0.0.0.0") ||
                 !reopened.Publish.EnvironmentText.Contains("ASPNETCORE_URLS=http://0.0.0.0:7022"))
                 throw new InvalidOperationException("Reopen environment");
             await EditorChecks.RunAsync(window, model);

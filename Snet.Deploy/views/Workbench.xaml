@@ -41,6 +41,10 @@
                                Command="{Binding RetryCommand}">
                         <md:PackIcon Kind="Refresh"/>
                     </ui:Button>
+                    <ui:Button x:Name="MaintenanceButton" Style="{StaticResource ToolbarButton}"
+                               ToolTip="{local:Text '批量运维', 'Batch maintenance'}" Command="{Binding MaintenanceCommand}">
+                        <md:PackIcon Kind="LightningBoltOutline"/>
+                    </ui:Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <md:PackIcon x:Name="ProjectScopeIcon" Kind="FolderOpenOutline" Margin="0,0,8,0"/>
@@ -49,12 +53,42 @@
                         Icon="{DynamicResource ObjectsFolder}" ToolTip="{local:Text '项目范围', 'Project scope'}"
                         DisplayMemberPath="Label" ItemsSource="{Binding Projects}" SelectedItem="{Binding Project,Mode=TwoWay}"/>
                     <Border Style="{StaticResource BarSeparator}" Margin="14,0,10,0"/>
-                    <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding ImportCommand}" ToolTip="{local:Text '导入并自检','Import and check'}">
+                    <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding ImportCommand}" ToolTip="{local:Text '导入并自检或恢复完整配置','Import and check or restore a backup'}">
                         <md:PackIcon Kind="FileImportOutline"/>
                     </ui:Button>
-                    <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding ExportCommand}" ToolTip="{local:Text '导出','Export'}">
-                        <md:PackIcon Kind="FileExportOutline"/>
-                    </ui:Button>
+                    <Grid>
+                        <ui:Flyout x:Name="ExportMenu" IsOpen="{Binding ExportMenuOpen,Mode=TwoWay}" Padding="0"
+                                   Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                            <StackPanel MinWidth="230" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
+                                <Border Style="{StaticResource Section}" Background="Transparent">
+                                    <StackPanel Orientation="Horizontal">
+                                        <md:PackIcon Kind="FileExportOutline" Margin="0,0,10,0"/>
+                                        <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '导出配置','Export configuration'}"/>
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel Margin="0,3">
+                                    <ui:Button Style="{StaticResource WorkspaceMenuItem}" Command="{Binding ExportCommand}" CommandParameter="backup"
+                                               ToolTip="{local:Text '包含本机加密凭据，仅当前 Windows 账户可恢复。','Includes protected credentials. Restore with this Windows account only.'}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <md:PackIcon Kind="ShieldLockOutline" Margin="0,0,12,0"/>
+                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '完整配置备份（本机加密）','Full backup (encrypted locally)'}"/>
+                                        </StackPanel>
+                                    </ui:Button>
+                                    <ui:Button Style="{StaticResource WorkspaceMenuItem}" Command="{Binding ExportCommand}" CommandParameter="manifest"
+                                               ToolTip="{local:Text '可跨设备导入，不含 SSH 和 sudo 凭据。','Share across devices without SSH or sudo credentials.'}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <md:PackIcon Kind="ServerNetwork" Margin="0,0,12,0"/>
+                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '服务器与部署包清单（JSON）','Server and package list (JSON)'}"/>
+                                        </StackPanel>
+                                    </ui:Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </ui:Flyout>
+                        <ui:Button x:Name="ExportButton" Style="{StaticResource ToolbarButton}" Command="{Binding ExportCommand}"
+                                   ToolTip="{local:Text '导出完整配置或服务器清单','Export a full backup or server list'}">
+                            <md:PackIcon Kind="FileExportOutline"/>
+                        </ui:Button>
+                    </Grid>
                     <ui:Button x:Name="RolloutButton" Style="{StaticResource ToolbarButton}" Command="{Binding RolloutCommand}"
                                ToolTip="{local:Text '发布策略设置','Rollout settings'}"
                                AutomationProperties.Name="{local:Text '发布策略设置','Rollout settings'}">
@@ -252,7 +286,17 @@
                     </Grid>
                     <local:NetworkPanel x:Name="NetworkPane" Grid.Row="1" Visibility="{Binding NetworkVisible,Converter={StaticResource Visible}}"/>
                     <local:DeploymentResults x:Name="ResultPane" Grid.Row="1"/>
-                    <Grid Grid.Row="1" Visibility="{Binding TerminalVisible,Converter={StaticResource Visible}}">
+                    <Grid Grid.Row="1">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Tab}" Value="5">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
                         <local:TerminalPanel x:Name="TerminalPane" DataContext="{Binding Terminal}"/>
                     </Grid>
                     <Grid Grid.Row="1">
@@ -581,7 +625,8 @@
                                 </ui:ListView.ItemTemplate>
                             </ui:ListView>
                         </Grid>
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440"
+                                    Margin="{Binding ElementName=TerminalPane,Path=PromptMargin}">
                             <StackPanel.Style>
                                 <Style TargetType="StackPanel">
                                     <Style.Triggers>
@@ -741,13 +786,57 @@
                             <DataTemplate>
                                 <DockPanel>
                                     <Border x:Name="PackageSelection" Style="{StaticResource SummarySelectionMarker}"/>
-                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource VisitPackageAction}" Width="34"
-                                               Command="{Binding DataContext.VisitPackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}"
-                                               ToolTip="{Binding VisitHint}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{local:Text '访问部署包','Open in browser'}">
-                                        <md:PackIcon Kind="OpenInNew"/>
-                                    </ui:Button>
-                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource PackageAction}" Width="34" Command="{Binding DataContext.RemovePackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{local:Text '删除部署包','Delete package'}"><md:PackIcon Kind="DeleteOutline"/></ui:Button>
-                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource PackageAction}" Width="34" Command="{Binding DataContext.EditPackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{local:Text '编辑部署包','Edit package'}"><md:PackIcon Kind="PencilOutline"/></ui:Button>
+                                    <Grid DockPanel.Dock="Right" Width="34">
+                                        <!-- 浮层脱离列表的可视树，通过锚点取工作台命令，参数始终为本行。 -->
+                                        <ui:Flyout x:Name="PackageFlyout" IsOpen="{Binding MenuOpen,Mode=TwoWay}" Padding="0"
+                                                   Tag="{Binding DataContext,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
+                                                   Background="{DynamicResource WindowBackgroundBrush}"
+                                                   BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                            <DockPanel MinWidth="198" MaxWidth="300">
+                                                <Border DockPanel.Dock="Top" Style="{StaticResource Section}" Background="Transparent">
+                                                    <DockPanel>
+                                                        <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,10,0"/>
+                                                        <snet:TextBlockEx Text="{Binding Package.Name}" FontWeight="SemiBold"
+                                                                          TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Name}"/>
+                                                    </DockPanel>
+                                                </Border>
+                                                <StackPanel Margin="0,3" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
+                                                    <ui:Button Style="{StaticResource WorkspaceMenuItem}"
+                                                               Command="{Binding Tag.EditPackageCommand,ElementName=PackageFlyout}"
+                                                               AutomationProperties.Name="{local:Text '编辑部署包','Edit package'}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <md:PackIcon Kind="PencilOutline" Margin="0,0,12,0"/>
+                                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '编辑部署包','Edit package'}"/>
+                                                        </StackPanel>
+                                                    </ui:Button>
+                                                    <ui:Button Style="{StaticResource WorkspaceMenuItem}"
+                                                               Command="{Binding Tag.VisitPackageCommand,ElementName=PackageFlyout}"
+                                                               Visibility="{Binding Selected,Converter={StaticResource Visible}}"
+                                                               ToolTip="{Binding VisitHint}" ToolTipService.ShowOnDisabled="True"
+                                                               AutomationProperties.Name="{local:Text '在浏览器中访问','Open in browser'}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <md:PackIcon Kind="OpenInNew" Margin="0,0,12,0"/>
+                                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '在浏览器中访问','Open in browser'}"/>
+                                                        </StackPanel>
+                                                    </ui:Button>
+                                                    <ui:Button Style="{StaticResource WorkspaceMenuItem}"
+                                                               Command="{Binding Tag.RemovePackageCommand,ElementName=PackageFlyout}"
+                                                               AutomationProperties.Name="{local:Text '删除部署包','Delete package'}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <md:PackIcon Kind="DeleteOutline" Margin="0,0,12,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                            <snet:TextBlockEx Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{local:Text '删除部署包','Delete package'}"/>
+                                                        </StackPanel>
+                                                    </ui:Button>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </ui:Flyout>
+                                        <ui:Button Style="{StaticResource PackageAction}" HorizontalAlignment="Stretch"
+                                                   ToolTip="{local:Text '更多操作','More actions'}"
+                                                   Command="{Binding DataContext.PackageMenuCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
+                                                   CommandParameter="{Binding}">
+                                            <md:PackIcon Kind="DotsHorizontal"/>
+                                        </ui:Button>
+                                    </Grid>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0" ToolTip="{Binding Version}">
                                         <md:PackIcon Kind="TagOutline" Style="{StaticResource FieldIcon}"/>
                                         <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding Version}" MaxWidth="90" TextTrimming="CharacterEllipsis"/>
@@ -776,9 +865,11 @@
                                             <StackPanel>
                                                 <DockPanel>
                                                     <snet:TextBlockEx DockPanel.Dock="Left" Style="{StaticResource Muted}" Margin="0,0,6,0" Visibility="{Binding IsActive,Converter={StaticResource Visible}}" Text="{local:Text '当前','Active'}"/>
+                                                    <md:PackIcon Kind="Tune" Style="{StaticResource FieldIcon}" Visibility="{Binding HasOverride,Converter={StaticResource Visible}}"
+                                                                 ToolTip="{local:Text '此服务器使用专属配置，在编辑服务器中修改','Server overrides active. Change them in Edit server.'}"/>
                                                     <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Package.Name}" ToolTip="{Binding Package.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                 </DockPanel>
-                                                <snet:TextBlockEx Text="{Binding Package.Detail}" ToolTip="{Binding Package.Detail}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                                <snet:TextBlockEx Text="{Binding EffectivePackage.Detail}" ToolTip="{Binding EffectivePackage.Detail}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </DockPanel>
                                     </ui:Button>

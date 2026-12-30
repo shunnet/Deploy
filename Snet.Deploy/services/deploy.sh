@@ -26,6 +26,76 @@ declare -F elevate >/dev/null || elevate() { sudo -n "$@"; }
 manage() { if [ "$scope" = user ]; then ctl "$@"; else elevate systemctl "$@"; fi; }
 admin() { if [ "$scope" = user ]; then "$@"; else elevate "$@"; fi; }
 
+verify_running() {
+# A 200 response from a stale listener or a crash loop must not be considered success.
+local restart_count=0
+if [ "$action" = diagnose ]; then
+    # A stable service may have recovered before this read-only observation began.
+    restart_count=$(ctl show -p NRestarts --value "$service.service")
+    [[ "$restart_count" =~ ^[0-9]+$ ]] || die "无法读取重启次数 / Missing restart count"
+fi
+pid=$(ctl show -p MainPID --value "$service.service")
+[[ "$pid" =~ ^[1-9][0-9]*$ ]] || die "无法读取服务进程 / Missing service PID"
+check_running() {
+    ctl is-active --quiet "$service.service" &&
+        [ "$(ctl show -p MainPID --value "$service.service")" = "$pid" ] &&
+        [ "$(ctl show -p NRestarts --value "$service.service")" = "$restart_count" ] ||
+        die "服务未稳定运行或发生重启 / Service failed or restarted"
+}
+sleep 3
+check_running
+if [ -n "$health" ]; then
+    python3 - "$health" "$pid" <<'PY'
+import http.client,sys,time,urllib.parse,os,pathlib
+u=urllib.parse.urlsplit(sys.argv[1])
+if u.scheme not in ('http','https') or u.hostname not in ('localhost','127.0.0.1') or u.port == 0:
+    sys.exit('Invalid loopback health URL')
+proc=pathlib.Path('/proc')/sys.argv[2]
+def owns_connection(conn):
+    # Check the exact server endpoint of this loopback connection against
+    # the dotnet process. A different service on the same host cannot satisfy the probe.
+    client_port=conn.sock.getsockname()[1]
+    server_port=conn.sock.getpeername()[1]
+    sockets=set()
+    for fd in (proc/'fd').iterdir():
+        try: sockets.add(os.readlink(fd))
+        except FileNotFoundError: pass
+    for table in ('tcp','tcp6'):
+        path=proc/'net'/table
+        if not path.exists(): continue
+        for row in path.read_text().splitlines()[1:]:
+            fields=row.split()
+            if (int(fields[1].split(':')[-1],16)==server_port and int(fields[2].split(':')[-1],16)==client_port
+                    and 'socket:['+fields[9]+']' in sockets):
+                return True
+    return False
+last_status=None
+for i in range(5):
+    conn=(http.client.HTTPSConnection if u.scheme=="https" else http.client.HTTPConnection)(u.hostname,u.port,timeout=5)
+    try:
+        conn.connect()
+        for attempt in range(10):
+            if owns_connection(conn): break
+            time.sleep(0.05)
+        else:
+            sys.exit('HTTP listener does not belong to the service process')
+        conn.request('GET',u.path or '/')
+        last_status=conn.getresponse().status
+        if 200 <= last_status < 300:
+            print(f'本机健康检查通过 / Loopback health check passed: HTTP {last_status}')
+            break
+    except (OSError,http.client.HTTPException): pass
+    finally: conn.close()
+    if i < 4: time.sleep(1)
+else:
+    result=f'HTTP {last_status}' if last_status else '无响应 / No response'
+    hint='请检查健康接口的访问策略 / Check health endpoint access policy' if last_status in (401,403) else '需要返回 2xx / Expected 2xx'
+    sys.exit(f'HTTP 健康检查失败 / HTTP health check failed: {result} · {hint}')
+PY
+fi
+check_running
+}
+
 # Preflight must not create directories, ownership files or systemd units.
 check_parent() {
     local parent=$1
@@ -63,7 +133,7 @@ check_ownership() {
         owned_unit "$unit" || die "已有非本项目服务 / Unit owner mismatch"
         active=$(ctl show -p FragmentPath --value "$service.service")
         [ "$active" = "$unit" ] || die "systemd 已载入其他单元 / Unexpected systemd fragment"
-    elif [ "$action" = manage ] || [ "$action" = rollback ]; then
+    elif [ "$action" = manage ] || [ "$action" = rollback ] || [ "$action" = diagnose ]; then
         die "尚无本工具部署的服务 / No managed unit"
     else
         [ "$(ctl show -p LoadState --value "$service.service")" = not-found ] ||
@@ -98,6 +168,12 @@ check_ownership() {
 }
 
 for x in systemctl flock; do command -v "$x" >/dev/null || die "缺少 / Missing $x"; done
+if [ "$action" = diagnose ]; then
+    check_ownership
+    ctl show -p ActiveState -p SubState -p MainPID -p NRestarts -p Result "$service.service"
+    verify_running
+    exit 0
+fi
 if [ "$action" != manage ]; then
     [ "$(uname -m)" = "$machine" ] || die "CPU 架构不匹配 / Wrong CPU architecture"
     runtime=${runtime:-dotnet}
@@ -149,6 +225,14 @@ if [ "$action" = manage ]; then
         start|stop|restart|reload|enable|disable) manage "$command" "$service.service" ;;
         *) die "未知操作 / Unsupported service command" ;;
     esac
+    if [ "${verifyChange:-0}" = 1 ]; then
+        if [ "$command" = stop ]; then
+            [ "$(ctl show -p ActiveState --value "$service.service")" = inactive ] || die "服务未停止 / Service did not stop"
+        else
+            verify_running
+        fi
+        ctl show -p ActiveState -p SubState -p MainPID "$service.service"
+    fi
     exit 0
 fi
 [[ "$id" =~ ^[0-9a-f]{32}$ ]] || die "Invalid release ID"
@@ -646,67 +730,7 @@ admin install -m644 "$work/new" "$unit"
 manage daemon-reload
 if [ "$action" = deploy ] || [ "${restoreConfiguration:-0}" = 1 ]; then manage "$enable" "$service.service"; fi
 manage restart "$service.service"
-# A 200 response from a stale listener or a crash loop must not be considered success.
-pid=$(ctl show -p MainPID --value "$service.service")
-[[ "$pid" =~ ^[1-9][0-9]*$ ]] || die "无法读取服务进程 / Missing service PID"
-check_running() {
-    ctl is-active --quiet "$service.service" &&
-        [ "$(ctl show -p MainPID --value "$service.service")" = "$pid" ] &&
-        [ "$(ctl show -p NRestarts --value "$service.service")" = 0 ] ||
-        die "服务未稳定运行或发生重启 / Service failed or restarted"
-}
-sleep 3
-check_running
-if [ -n "$health" ]; then
-    python3 - "$health" "$pid" <<'PY'
-import http.client,sys,time,urllib.parse,os,pathlib
-u=urllib.parse.urlsplit(sys.argv[1])
-if u.scheme not in ('http','https') or u.hostname not in ('localhost','127.0.0.1') or u.port == 0:
-    sys.exit('Invalid loopback health URL')
-proc=pathlib.Path('/proc')/sys.argv[2]
-def owns_connection(conn):
-    # Check the exact server endpoint of this loopback connection against
-    # the dotnet process. A different service on the same host cannot satisfy the probe.
-    client_port=conn.sock.getsockname()[1]
-    server_port=conn.sock.getpeername()[1]
-    sockets=set()
-    for fd in (proc/'fd').iterdir():
-        try: sockets.add(os.readlink(fd))
-        except FileNotFoundError: pass
-    for table in ('tcp','tcp6'):
-        path=proc/'net'/table
-        if not path.exists(): continue
-        for row in path.read_text().splitlines()[1:]:
-            fields=row.split()
-            if (int(fields[1].split(':')[-1],16)==server_port and int(fields[2].split(':')[-1],16)==client_port
-                    and 'socket:['+fields[9]+']' in sockets):
-                return True
-    return False
-last_status=None
-for i in range(5):
-    conn=(http.client.HTTPSConnection if u.scheme=="https" else http.client.HTTPConnection)(u.hostname,u.port,timeout=5)
-    try:
-        conn.connect()
-        for attempt in range(10):
-            if owns_connection(conn): break
-            time.sleep(0.05)
-        else:
-            sys.exit('HTTP listener does not belong to the service process')
-        conn.request('GET',u.path or '/')
-        last_status=conn.getresponse().status
-        if 200 <= last_status < 300:
-            print(f'本机健康检查通过 / Loopback health check passed: HTTP {last_status}')
-            break
-    except (OSError,http.client.HTTPException): pass
-    finally: conn.close()
-    if i < 4: time.sleep(1)
-else:
-    result=f'HTTP {last_status}' if last_status else '无响应 / No response'
-    hint='请检查健康接口的访问策略 / Check health endpoint access policy' if last_status in (401,403) else '需要返回 2xx / Expected 2xx'
-    sys.exit(f'HTTP 健康检查失败 / HTTP health check failed: {result} · {hint}')
-PY
-fi
-check_running
+verify_running
 if [ "$same" != 1 ] && [ -n "$old" ]; then
     if [ -f "$work/old" ]; then
         startup=disable

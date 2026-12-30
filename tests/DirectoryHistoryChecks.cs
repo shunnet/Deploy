@@ -16,8 +16,9 @@ internal static class DirectoryHistoryChecks
         string source = Path.Combine(root, "PrivateFolder", "测试", "private-model.bin");
         File.WriteAllText(file, """{"Stars":["//opt//app/","/opt/app","/opt/../bad"],"Recent":["/home/user","relative"]}""");
         var history = await DirectoryHistory.LoadAsync(file);
-        Require(history.Stars.SequenceEqual(["/opt/app"]) && history.Recent.SequenceEqual(["/home/user"]) &&
+        Require(history.SidebarMode == "disks" && history.Stars.SequenceEqual(["/opt/app"]) && history.Recent.SequenceEqual(["/home/user"]) &&
             history.FindUpload(source) == null, "read legacy preferences");
+        await CheckSidebarAsync(file, history);
 
         history.RecordUpload(source, "/opt//one/");
         string alias = Path.Combine(root, "privatefolder", "nested", "..", "测试", "PRIVATE-MODEL.BIN");
@@ -29,7 +30,7 @@ internal static class DirectoryHistoryChecks
         history = await DirectoryHistory.LoadAsync(file);
         Require(history.FindUpload(source) == "/opt/Two/资料" &&
             history.FindUpload(Path.GetDirectoryName(source)!) == "/opt/folders" &&
-            history.Stars.SequenceEqual(["/opt/app"]) && history.Recent.SequenceEqual(["/home/user"]),
+            history.SidebarMode == "tree" && history.Stars.SequenceEqual(["/opt/app"]) && history.Recent.SequenceEqual(["/home/user"]),
             "persist last destination independently for files and folders");
 
         string saved = File.ReadAllText(file);
@@ -43,7 +44,8 @@ internal static class DirectoryHistoryChecks
             target with { User = "another" }, target with { Pin = "changed" } })
         {
             var otherFile = Path.Combine(folder, Path.GetFileName(DirectoryHistory.StorePath(other)));
-            Require(otherFile != file && (await DirectoryHistory.LoadAsync(otherFile)).FindUpload(source) == null, "isolate SSH identities");
+            var isolated = await DirectoryHistory.LoadAsync(otherFile);
+            Require(otherFile != file && isolated.SidebarMode == "disks" && isolated.FindUpload(source) == null, "isolate SSH identities");
         }
 
         foreach (var invalid in new[] { "", "relative", @"C:relative", @"C:\", @"\\host\share\file", source + ":stream", source + "\0", source + "*" })
@@ -84,6 +86,30 @@ internal static class DirectoryHistoryChecks
         Console.WriteLine("OK upload destination history, migration, privacy, isolation, eviction and ordered snapshots");
     }
 
+    /// <summary>四种侧栏模式应能准确恢复，无效或缺失模式不影响其它有效偏好。</summary>
+    /// <param name="file">当前测试身份的偏好文件。</param>
+    /// <param name="history">含旧格式目录记录的内存副本。</param>
+    /// <returns>所有模式的独立读写与回退检查任务。</returns>
+    static async Task CheckSidebarAsync(string file, DirectoryHistory history)
+    {
+        foreach (string mode in new[] { "stars", "recent", "disks", "tree" })
+        {
+            history.SidebarMode = mode;
+            await history.SaveAsync(file);
+            Require((await DirectoryHistory.LoadAsync(file)).SidebarMode == mode, "restore sidebar " + mode);
+        }
+        var data = JsonNode.Parse(await File.ReadAllTextAsync(file))!.AsObject();
+        foreach (string? mode in new string?[] { null, "", "TREE", "refresh", "/opt/app", "mount" })
+        {
+            data["SidebarMode"] = mode;
+            await File.WriteAllTextAsync(file, data.ToJsonString());
+            var restored = await DirectoryHistory.LoadAsync(file);
+            Require(!DirectoryHistory.IsSidebarMode(mode) && restored.SidebarMode == "disks" &&
+                restored.Stars.SequenceEqual(history.Stars) && restored.Recent.SequenceEqual(history.Recent), "invalid sidebar fallback");
+        }
+        Console.WriteLine("OK per-server disk sidebar preferences, legacy defaults and invalid mode fallback");
+    }
+
     /// <summary>模拟切换文件页、并行上传结束时的偏好更新，确认各次读取对应提交时的快照。</summary>
     /// <param name="file">临时目录内两个工作台共用的偏好文件。</param>
     /// <param name="source">记录上传目标用的本机路径。</param>
@@ -94,9 +120,11 @@ internal static class DirectoryHistoryChecks
         var second = new DirectoryHistory();
         var writes = new List<Task>();
         var reads = new List<Task<DirectoryHistory>>();
+        string[] modes = ["tree", "recent", "disks", "stars"];
         for (int index = 0; index < 16; index++)
         {
             var history = index % 2 == 0 ? first : second;
+            history.SidebarMode = modes[index % modes.Length];
             string path = "/srv/test-" + index;
             history.Recent.Clear();
             history.Recent.Add(path);
@@ -112,7 +140,7 @@ internal static class DirectoryHistoryChecks
         {
             var saved = snapshots[index];
             string expected = "/srv/test-" + index;
-            Require(saved.Recent.SequenceEqual([expected]) && saved.Stars.SequenceEqual([expected]) &&
+            Require(saved.SidebarMode == modes[index % modes.Length] && saved.Recent.SequenceEqual([expected]) && saved.Stars.SequenceEqual([expected]) &&
                 saved.FindUpload(source) == expected, "serialized snapshot " + index);
         }
         await File.WriteAllTextAsync(file, "{");

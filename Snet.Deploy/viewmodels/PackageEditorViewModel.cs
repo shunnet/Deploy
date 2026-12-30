@@ -108,7 +108,7 @@ internal sealed class PackageEditorViewModel : EditorViewModel
         private set => SetProperty(() => Section, value);
     }
 
-    /// <summary>切换编辑分区。</summary>
+    /// <summary>切换发布配置或服务与环境。健康检查随发布配置一同显示。</summary>
     public IRelayCommand<string> SectionCommand { get; }
 
     /// <summary>启动项变更时更新右侧单元预览，保留用户正在编辑的原文。</summary>
@@ -183,7 +183,7 @@ internal sealed class PackageEditorViewModel : EditorViewModel
         this.save = save;
         packageId = original?.Id;
         Section = 0;
-        SectionCommand = new RelayCommand<string>(index => Section = int.Parse(index!));
+        SectionCommand = new RelayCommand<string>(index => Section = index == "1" ? 1 : 0);
         Title = original == null ? Translate("添加部署包", "Add package") : Translate("编辑部署包", "Edit package");
         var draft = (original?.Settings ?? new Target { Service = "", Folder = "" }) with { Name = original?.Name ?? "" };
         description = draft.UnitDescription;

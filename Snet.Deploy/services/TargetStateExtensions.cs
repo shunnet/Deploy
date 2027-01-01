@@ -23,6 +23,8 @@ internal static class TargetStateExtensions
         TargetState.ConfiguringNetwork => App.Translate("设置网络"),
         TargetState.Connected => App.Translate("Online"),
         TargetState.Checking => App.Translate("预检中"),
+        TargetState.Comparing => App.Translate("ReleasePreview"),
+        TargetState.InspectingRelease => App.Translate("RecoveryCheck"),
         TargetState.Ready => App.Translate("TargetReady"),
         TargetState.Deployed => App.Translate("已部署"),
         TargetState.Restoring => App.Translate("回滚中"),

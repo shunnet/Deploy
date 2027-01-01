@@ -307,11 +307,12 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         if (!preview && !Writable())
             return;
         var editor = new RolloutEditorViewModel(Visible().Count(), ParallelLimit, StopAfterFailure,
-            AutoCleanBackups, BackupRetentionCount);
+            AutoCleanBackups, BackupRetentionCount) { TransferMode = releaseMode };
         if (!dialogs.EditRollout(editor))
             return;
         ParallelLimit = editor.ParallelLimit;
         StopAfterFailure = editor.StopAfterFailure;
+        releaseMode = editor.TransferMode;
         AutoCleanBackups = editor.AutoCleanBackups;
         BackupRetentionCount = editor.BackupRetentionCount;
         QueuePreferences();

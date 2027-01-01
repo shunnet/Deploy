@@ -17,6 +17,9 @@ internal sealed record WorkbenchPreferences
     /// <summary>批次内有部署失败时是否暂停后续批次。</summary>
     public bool StopAfterFailure { get; init; } = true;
 
+    /// <summary>新任务的传输模式，旧配置默认自动比较。</summary>
+    public DeploymentMode TransferMode { get; init; }
+
     /// <summary>是否在成功部署后清理已登记的过期备份。</summary>
     public bool AutoCleanBackups { get; init; }
 
@@ -59,7 +62,7 @@ internal sealed record WorkbenchPreferences
     /// <summary>检查发布策略、页签及定位键，损坏时不默认开启清理。</summary>
     internal void Validate()
     {
-        if (ParallelLimit is < 1 or > 12 || BackupRetentionCount is < 1 or > Remote.MaximumBackupRetention ||
+        if (!Enum.IsDefined(TransferMode) || ParallelLimit is < 1 or > 12 || BackupRetentionCount is < 1 or > Remote.MaximumBackupRetention ||
             Tab is < 0 or > 6 || TraySettings == null || Project == null || SelectedServer == null ||
             !double.IsFinite(WindowWidth) || !double.IsFinite(WindowHeight) || WindowWidth < 0 || WindowHeight < 0 ||
             SelectedServer.Length != 0 && !ValidKey(SelectedServer) ||

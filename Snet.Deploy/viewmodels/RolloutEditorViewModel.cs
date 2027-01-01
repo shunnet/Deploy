@@ -114,6 +114,40 @@ internal sealed class RolloutEditorViewModel : BindNotify
     /// <summary>当前项目范围及全部部署的批次预估。</summary>
     public string PolicyText => App.Format("TargetsBatchesFormat", targetCount, BatchCount);
 
+    /// <summary>当前编辑的传输策略，取消编辑不影响已生效设置。</summary>
+    public DeploymentMode TransferMode
+    {
+        get => field;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(ModeLabel));
+        }
+    }
+
+    /// <summary>当前模式按钮的本地化标题。</summary>
+    public string ModeLabel => ModeText(TransferMode);
+
+    /// <summary>发布单和设置窗口共用的模式名称。</summary>
+    /// <param name="mode">本次传输使用的模式。</param>
+    /// <returns>当前语言的模式标题。</returns>
+    internal static string ModeText(DeploymentMode mode) => mode switch
+    {
+        DeploymentMode.Full => App.Translate("ReleaseFull"),
+        DeploymentMode.Incremental => App.Translate("ReleaseDelta"),
+        _ => App.Translate("ReleaseAuto")
+    };
+
+    /// <summary>在自动、完整、增量模式间循环。</summary>
+    public IRelayCommand ModeCommand => modeCommand ??= new RelayCommand(() => TransferMode = TransferMode switch
+    {
+        DeploymentMode.Auto => DeploymentMode.Full,
+        DeploymentMode.Full => DeploymentMode.Incremental,
+        _ => DeploymentMode.Auto
+    });
+
+    private IRelayCommand? modeCommand;
+
     /// <summary>同步步进按钮状态和批次预估，不修改正在执行的任务。</summary>
     /// <param name="delta">本次并发数变化量。</param>
     void Adjust(int delta)

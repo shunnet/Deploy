@@ -21,6 +21,8 @@ unitDir=${unit%/*}
 marker="# Snet.Deploy $base $user"
 snapshot="$unitDir/.snet-$service.previous"
 serviceLock="$unitDir/.snet-$service.lock"
+journal="$unitDir/.snet-$service.transaction"
+receipt="$unitDir/.snet-$service.receipt"
 ctl() { if [ "$scope" = user ]; then systemctl --user "$@"; else systemctl "$@"; fi; }
 declare -F elevate >/dev/null || elevate() { sudo -n "$@"; }
 manage() { if [ "$scope" = user ]; then ctl "$@"; else elevate systemctl "$@"; fi; }
@@ -109,9 +111,10 @@ owned_unit() {
         { if [ "$scope" = system ]; then grep -Fxq "$user_line" "$1"; else ! grep -q '^User=' "$1"; fi; }
 }
 valid_release() {
-    local tag="$base/$1/.snet-version"
+    local path="$base/${2:-$1}"
+    local tag="$path/.snet-version"
     [[ "$1" =~ ^releases/[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$ ]] &&
-        [ -d "$base/$1" ] && [ ! -L "$base/$1" ] && [ ! -L "$tag" ] &&
+        [ -d "$path" ] && [ ! -L "$path" ] && [ ! -L "$tag" ] &&
         { [ ! -e "$tag" ] || [ -f "$tag" ]; } || return 1
     # Legacy GUID releases may have no metadata, or carry a separate version number.
     [[ "$1" =~ ^releases/[0-9a-f]{32}$ ]] || { [ -f "$tag" ] && [ "releases/$(head -c 256 "$tag")" = "$1" ]; }
@@ -119,10 +122,13 @@ valid_release() {
 check_ownership() {
     local owner active path
     [ "$(realpath -m "$base")" = "$base" ] || die "目录已改变 / Destination changed"
-    for path in "$unit" "$snapshot" "$serviceLock" "$base/.snet-service" "$base/.snet-lock"; do
+    for path in "$unit" "$snapshot" "$serviceLock" "$journal" "$receipt" "$base/.snet-service" "$base/.snet-lock"; do
         [ ! -L "$path" ] && { [ ! -e "$path" ] || [ -f "$path" ]; } ||
             die "控制文件必须是普通文件 / Invalid control file: $path"
     done
+    if [ -f "$journal" ] && [[ "$action" != inspect && "$action" != recover && "$action" != diagnose ]]; then
+        die "上次操作未完成，请先检查恢复 / Unfinished transaction, inspect before making changes"
+    fi
     if [ -f "$other" ] && [ "$(head -n 1 "$other")" = "$marker" ]; then
         die "服务属于另一 systemd 范围，请先迁移 / Service already belongs to another systemd scope"
     fi
@@ -138,6 +144,11 @@ check_ownership() {
     else
         [ "$(ctl show -p LoadState --value "$service.service")" = not-found ] ||
             die "存在同名服务或无法检查 / Unit exists or cannot be checked"
+    fi
+    # A malformed receipt must not be silently replaced by a direct write
+    # that skipped the UI's read-only inspection.
+    if [ ! -f "$journal" ] && [[ "$action" != inspect && "$action" != diagnose ]]; then
+        check_head
     fi
     if [ ! -d "$base" ]; then
         [ ! -e "$base" ] && [ ! -e "$unit" ] || die "服务目录缺失 / Missing service directory"
@@ -165,93 +176,15 @@ check_ownership() {
         [ ! -e "$unit" ] && [ -z "$(find "$base" -mindepth 1 -maxdepth 1 ! -name .snet-lock -print -quit)" ] ||
             die "请指定独立空目录 / Choose a dedicated empty directory"
     fi
-}
-
-for x in systemctl flock; do command -v "$x" >/dev/null || die "缺少 / Missing $x"; done
-if [ "$action" = diagnose ]; then
-    check_ownership
-    ctl show -p ActiveState -p SubState -p MainPID -p NRestarts -p Result "$service.service"
-    verify_running
-    exit 0
-fi
-if [ "$action" != manage ]; then
-    [ "$(uname -m)" = "$machine" ] || die "CPU 架构不匹配 / Wrong CPU architecture"
-    runtime=${runtime:-dotnet}
-    for x in "$runtime" python3; do command -v "$x" >/dev/null || die "缺少 / Missing $x"; done
-    runtime=$(command -v "$runtime")
-    "$runtime" --list-runtimes | grep "^Microsoft.NETCore.App $net\.0\." >/dev/null || die "缺少 / Missing .NET $net Runtime"
-    if [ "$scope" = user ]; then
-        check_parent "$base"
-        check_parent "$unitDir"
-    else
-        elevate -l systemctl restart "$service.service" >/dev/null ||
-            die "请检查 sudo 授权及本次会话密码，或使用用户级服务 / Check sudo rights and session password"
-    fi
-fi
-check_ownership
-if [ "$action" = check ]; then
-    echo "SNET_PREFLIGHT_OK"
-    exit 0
-fi
-if [ "$action" = rollback ]; then
-    [ -L "$base/previous" ] && [ -L "$base/current" ] || die "没有可回滚版本 / No previous release"
-fi
-
-# Lock the service as well as the directory. Other deploy clients can use
-# a different directory for the same unit, or a different scope for this base.
-if [ "$scope" = user ]; then mkdir -p "$unitDir"; fi
-if [ ! -f "$serviceLock" ]; then (umask 022; admin touch "$serviceLock"); fi
-exec 8<"$serviceLock"
-flock -n 8 || die "服务正在操作中 / Service is busy"
-check_ownership
-if [ ! -d "$base" ]; then
-    if [ "$scope" = user ]; then
-        mkdir -p -- "$base"
-    else
-        # A competing deployment must never chown a directory it did not create.
-        admin mkdir -p -- "$(dirname -- "$base")"
-        admin mkdir -m 755 -- "$base" || die "目标目录已变化 / Destination changed"
-        admin chown -- "$user" "$base"
-    fi
-fi
-cd -- "$base"
-exec 9>>.snet-lock
-flock -n 9 || die "目录正在部署中 / Directory is busy"
-[ "$base" -ef . ] || die "目标目录已变化 / Destination changed"
-check_ownership
-if [ "$action" = manage ]; then
-    case "$command" in
-        daemon-reload) manage daemon-reload ;;
-        start|stop|restart|reload|enable|disable) manage "$command" "$service.service" ;;
-        *) die "未知操作 / Unsupported service command" ;;
-    esac
-    if [ "${verifyChange:-0}" = 1 ]; then
-        if [ "$command" = stop ]; then
-            [ "$(ctl show -p ActiveState --value "$service.service")" = inactive ] || die "服务未停止 / Service did not stop"
-        else
-            verify_running
+    if [ ! -f "$journal" ]; then
+        if [ -L "$base/current" ]; then
+            [ -f "$unit" ] && [ "$(readlink "$base/current")" != "$(readlink "$base/previous" || true)" ] ||
+                die "服务和版本链接不一致 / Inconsistent unit or release links"
+        elif [ -f "$unit" ] || [ -L "$base/previous" ]; then
+            die "当前版本缺失 / Missing current release"
         fi
-        ctl show -p ActiveState -p SubState -p MainPID "$service.service"
     fi
-    exit 0
-fi
-[[ "$id" =~ ^[0-9a-f]{32}$ ]] || die "Invalid release ID"
-if [ "$action" = deploy ]; then
-    backupLimit=${backupLimit-0}
-    [[ "$backupLimit" =~ ^(0|[1-9][0-9]?|100)$ ]] || die "备份保留数量无效 / Invalid backup retention"
-    [[ -z "${version:-}" || "$version" =~ ^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$ ]] || die "Invalid release version"
-    [ ! -L backups ] && { [ ! -e backups ] || [ -d backups ]; } || die "Invalid backup directory"
-    (set -C; printf '%s\n%s %s\n' "$service" "$scope" "$user" > ".owner-$id")
-    mv -Tf ".owner-$id" .snet-service
-    mkdir -p releases
-    mkdir -p -m 700 backups
-fi
-same=0
-old=$(readlink current || true)
-previous=$(readlink previous || true)
-work=$(mktemp -d)
-archived=""
-wasEnabled=0; wasActive=0; phase=prepare; stage=""; candidate=""; replace=0
+}
 
 # A query failure must never be interpreted as "the old service was stopped".
 stopped() {
@@ -259,9 +192,8 @@ stopped() {
     state=$(ctl show -p ActiveState --value "$service.service") || return 1
     [[ "$state" = inactive || "$state" = failed ]]
 }
-stop_original() {
+read_original_state() {
     local state
-    [ -f "$unit" ] || return 0
     state=$(ctl show -p UnitFileState --value "$service.service") || die "无法确认原服务自启状态 / Cannot determine original startup state"
     case "$state" in
         enabled) wasEnabled=1 ;;
@@ -274,7 +206,17 @@ stop_original() {
         inactive|failed) wasActive=0 ;;
         *) die "原服务状态不稳定或无法读取 / Cannot determine original service state" ;;
     esac
-    phase=copying
+}
+stop_original() {
+    if [ -f "$unit" ]; then read_original_state; fi
+    if [ "$same" != 1 ] && [ -n "$old" ] && [ -f "$work/old" ]; then
+        local startup=disable
+        if [ "$wasEnabled" = 1 ]; then startup=enable; fi
+        sed '/^# Snet\.Release /d; /^# Snet\.Enable /d' "$work/old" > "$work/history"
+        printf '# Snet.Release %s\n# Snet.Enable %s\n' "$old" "$startup" >> "$work/history"
+    fi
+    begin_transaction
+    [ -f "$unit" ] || return 0
     manage stop "$service.service"
     stopped || die "服务未停止 / Service did not stop"
 }
@@ -288,7 +230,7 @@ switch_link() {
     fi
 }
 restore_file() {
-    if [ -f "$1" ]; then admin install -m 644 "$1" "$2"; else admin rm -f -- "$2"; fi
+    if [ -f "$1" ]; then install_atomic "$1" "$2"; else admin rm -f -- "$2"; fi
 }
 # A fixed version may still be current or previous. Exchange the two directories
 # in a single filesystem operation so either name remains valid at all times.
@@ -319,6 +261,11 @@ recover() {
     fi
     # Check the actual inode, including a signal arriving just after renameat2.
     if [ "$action" = deploy ]; then
+        if [ "$replace" = 0 ] && [ "$phase" = switching ] && [ "$(readlink current || true)" != "$old" ]; then
+            # Do not leave a dangling current if recovery itself is killed.
+            rm -f -- ".next-$id"
+            switch_link "$old" current || return 1
+        fi
         if [ "$(stat -c '%d:%i' -- "$dest" 2>/dev/null)" = "$candidate" ]; then
             move_release "$dest" "$stage" "$replace" || return 1
         elif [ "$(stat -c '%d:%i' -- "$stage" 2>/dev/null)" != "$candidate" ]; then
@@ -327,7 +274,7 @@ recover() {
         if [ "$phase" = publishing ]; then resume_original || return 1; return 0; fi
     fi
     rm -f -- ".next-$id"
-    switch_link "$old" current || return 1
+    if [ "$(readlink current || true)" != "$old" ]; then switch_link "$old" current || return 1; fi
     switch_link "$previous" previous || failed=1
     restore_file "$work/old" "$unit" || return 1
     restore_file "$work/previous" "$snapshot" || failed=1
@@ -522,8 +469,9 @@ finish() {
     trap - EXIT
     trap '' HUP INT TERM PIPE
     set +e
+    if [ "$committing" = 1 ] && [ ! -e "$journal" ] && [ -f "$receipt" ]; then phase=committed; fi
     if [[ "$phase" = copying || "$phase" = publishing || "$phase" = switching ]]; then
-        if recover; then
+        if recover && clear_transaction; then
             echo "已恢复原服务状态 / Previous state restored" >&2
         else
             echo "恢复未完成，已保留现场 / Recovery incomplete, verify service, links and backups: $base $stage $work" >&2
@@ -539,10 +487,329 @@ finish() {
             maintain_backups "$candidate" 0 || echo "备份登记失败 / Backup cleanup skipped" >&2
         fi
     fi
-    rm -f -- "$work/old" "$work/new" "$work/previous" "$work/history"
+    if [ -n "$saved" ]; then discard_saved; fi
+    rm -f -- "$work/record" "$work/old" "$work/new" "$work/previous" "$work/history"
     rmdir "$work"
     exit "$status"
 }
+# Persist only validated identifiers, file digests and the pre-operation state.
+# Unit copies live under the manager's own directory, never in a writable release.
+install_atomic() {
+    local next="$2.$id.next"
+    [ ! -L "$next" ] && { [ ! -e "$next" ] || [ -f "$next" ]; } &&
+        admin install -m 644 -- "$1" "$next" && sync "$next" &&
+        admin mv -Tf -- "$next" "$2"
+}
+digest() {
+    local value
+    if [ ! -e "$1" ] && [ ! -L "$1" ]; then echo -; return; fi
+    [ -f "$1" ] && [ ! -L "$1" ] && value=$(sha256sum < "$1") || return 1
+    echo "${value%% *}"
+}
+identity() {
+    if [ -z "$1" ] || { [ ! -e "$1" ] && [ ! -L "$1" ]; }; then echo -; return; fi
+    [ -d "$1" ] && [ ! -L "$1" ] && stat -c '%d:%i' -- "$1"
+}
+flush_state() {
+    # The unit directory and releases may be on different filesystems.
+    sync -f "$base" || return 1
+    if [ "$(stat -c %d "$base")" != "$(stat -c %d "$unitDir")" ]; then sync -f "$unitDir"; fi
+}
+write_record() {
+    local summary
+    {
+        printf '%s\n' "Snet.Deploy 1" "$marker" "$scope $service"
+        printf '%s\n' "$action|$id|$1|$wasEnabled|$wasActive|$same|$replace"
+        printf '%s\n' "$old|$previous|$dest|$entry|$oldEntry|$oldEntryHash"
+        printf '%s\n' "$baseIdentity|$oldIdentity|$previousIdentity|$candidate|$archived|$entryHash"
+        printf '%s\n' "$oldHash|$previousHash|$newHash|$historyHash"
+    } > "$work/record"
+    summary=$(digest "$work/record")
+    printf '%s\n' "$summary" >> "$work/record"
+    install_atomic "$work/record" "$journal"
+    sync "$unitDir"
+}
+begin_transaction() {
+    local source="$dest" assembly
+    oldEntry=-; oldEntryHash=-
+    if [ -f "$work/old" ]; then
+        read -r _ assembly _ < <(grep '^ExecStart=' "$work/old")
+        oldEntry=${assembly##*/}
+        [[ "$oldEntry" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.dll$ && "$assembly" = "$base/current/$oldEntry" ]] ||
+            die "原服务入口无法核对 / Cannot identify original entry"
+        oldEntryHash=$(digest "$old/$oldEntry")
+        [ "$oldEntryHash" != - ] || die "原服务入口缺失 / Missing original entry"
+    fi
+    baseIdentity=$(identity "$base")
+    oldIdentity=$(identity "$old")
+    previousIdentity=$(identity "$previous")
+    if [ "$action" = deploy ]; then
+        source="$stage"
+        candidate=$(identity "$stage")
+        archived=$(identity "$dest")
+    fi
+    entryHash=$(digest "$source/$entry")
+    [ "$entryHash" != - ] || die "缺少入口文件 / Missing entry"
+    oldHash=$(digest "$work/old")
+    previousHash=$(digest "$work/previous")
+    newHash=$(digest "$work/new")
+    historyHash=$(digest "$work/history")
+    [ "$(digest "$unit")" = "$oldHash" ] && [ "$(digest "$snapshot")" = "$previousHash" ] ||
+        die "服务配置已变化 / Unit changed"
+    admin mkdir -m 755 -- "$journal-$id"
+    saved="$journal-$id"
+    if [ -f "$unit" ]; then admin install -m 644 -- "$unit" "$saved/old"; sync "$saved/old"; fi
+    if [ -f "$snapshot" ]; then admin install -m 644 -- "$snapshot" "$saved/previous"; sync "$saved/previous"; fi
+    sync "$saved"
+    flush_state
+    phase=copying
+    write_record copying
+}
+clear_transaction() {
+    flush_state && admin rm -f -- "$journal" && sync "$unitDir"
+}
+discard_saved() {
+    admin rm -f -- "$saved/old" "$saved/previous" &&
+        admin rmdir -- "$saved" || echo "保留恢复快照 / Recovery copies retained: $saved" >&2
+}
+read_record() {
+    local -a fields
+    local sum
+    [ "$(stat -c %s -- "$1")" -le 16384 ] || return 1
+    mapfile -t fields < "$1" || return 1
+    [ "${#fields[@]}" = 8 ] && [ "${fields[0]}" = "Snet.Deploy 1" ] &&
+        [ "${fields[1]}" = "$marker" ] && [ "${fields[2]}" = "$scope $service" ] || return 1
+    sum=$(head -n 7 "$1" | sha256sum) || return 1
+    [ "${sum%% *}" = "${fields[7]}" ] || return 1
+    IFS='|' read -r kind recordId phase wasEnabled wasActive same replace <<< "${fields[3]}"
+    IFS='|' read -r old previous dest entry oldEntry oldEntryHash <<< "${fields[4]}"
+    IFS='|' read -r baseIdentity oldIdentity previousIdentity candidate archived entryHash <<< "${fields[5]}"
+    IFS='|' read -r oldHash previousHash newHash historyHash <<< "${fields[6]}"
+    local path
+    for path in "$old" "$previous" "$dest"; do
+        [[ -z "$path" || "$path" =~ ^releases/[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$ ]] || return 1
+    done
+    [[ -n "$dest" && "$recordId" =~ ^[0-9a-f]{32}$ && "$entry" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.dll$ &&
+        "$oldEntry" =~ ^(-|[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.dll)$ &&
+        "$kind" =~ ^(deploy|rollback)$ && "$phase" =~ ^(copying|switching)$ && "$wasEnabled$wasActive$same$replace" =~ ^[01]{4}$ ]]
+}
+# read_record also sets release paths and phase, so keep its assignments isolated.
+# Compare the last committed operation even when stopped or rolled back.
+check_head() (
+    recordId=-
+    if [ -f "$receipt" ]; then
+        read_record "$receipt" || die "成功记录无效，请人工核对 / Invalid deployment receipt"
+    fi
+    if [ "$action" = deploy ] && [[ -v expectedHead ]]; then
+        [[ "$expectedHead" = - || "$expectedHead" =~ ^[0-9a-f]{32}$ ]] ||
+            die "预期发布编号无效 / Invalid expected deployment head"
+        [ "$recordId" = "$expectedHead" ] ||
+            die "远端已有其他发布或回滚，请重新检查 / Deployment head changed"
+    fi
+)
+# Check both sides of renameat2. A kill can occur during the forward exchange,
+# or after its inverse while an earlier recovery was still in progress.
+verify_transaction() {
+    local original="$old" prior="$previous" source="$dest" liveHash snapshotHash
+    saved="$journal-$recordId"
+    [ -d "$saved" ] && [ ! -L "$saved" ] && [ "$(identity "$base")" = "$baseIdentity" ] &&
+        [ "$(digest "$saved/old")" = "$oldHash" ] && [ "$(digest "$saved/previous")" = "$previousHash" ] || return 1
+    if [ "$oldHash" != - ]; then owned_unit "$saved/old" || return 1; fi
+    if [ "$previousHash" != - ]; then owned_unit "$saved/previous" || return 1; fi
+    liveHash=$(digest "$unit") && snapshotHash=$(digest "$snapshot") || return 1
+    [[ "$currentLink" = "$old" || ( "$phase" = switching && "$currentLink" = "$dest" ) ]] &&
+        [[ "$previousLink" = "$previous" || ( "$phase" = switching && "$same" = 0 && "$previousLink" = "$old" ) ]] &&
+        [[ "$liveHash" = "$oldHash" || ( "$phase" = switching && "$liveHash" = "$newHash" ) ]] &&
+        [[ "$snapshotHash" = "$previousHash" || ( "$phase" = switching && "$historyHash" != - && "$snapshotHash" = "$historyHash" ) ]] || return 1
+    stage=""
+    if [ "$kind" = deploy ]; then
+        stage="backups/$recordId"
+        [ -d backups ] && [ ! -L backups ] || return 1
+        if [ "$(identity "$stage")" = "$candidate" ]; then
+            [ "$(identity "$dest")" = "$archived" ] || return 1
+            source="$stage"
+        else
+            [ "$phase" = switching ] && [ "$(identity "$dest")" = "$candidate" ] &&
+                [ "$(identity "$stage")" = "$archived" ] && valid_release "$dest" || return 1
+            if [ "$old" = "$dest" ]; then original="$stage"; fi
+            if [ "$previous" = "$dest" ]; then prior="$stage"; fi
+        fi
+    fi
+    [ "$(identity "$original")" = "$oldIdentity" ] && [ "$(identity "$prior")" = "$previousIdentity" ] &&
+        [ "$(digest "$source/$entry")" = "$entryHash" ] || return 1
+    if [ -n "$old" ]; then
+        valid_release "$old" "$original" && [ "$(digest "$original/$oldEntry")" = "$oldEntryHash" ] || return 1
+    fi
+    if [ -n "$previous" ]; then valid_release "$previous" "$prior" || return 1; fi
+    if [ "$phase" = copying ] && [ "$state" != absent ]; then
+        [[ "$wasEnabled:$startup" = 1:enabled || "$wasEnabled:$startup" = 0:disabled ]] || return 1
+    fi
+}
+inspect_locked() {
+    local lock currentLink previousLink state=absent startup=- pid confirmed=- rawHead=- backup=-
+    # Never create a lock, owner marker or directory during inspection.
+    for lock in "$serviceLock" "$base/.snet-lock"; do
+        [ ! -L "$lock" ] && { [ ! -e "$lock" ] || [ -f "$lock" ]; } || die "Invalid lock: $lock"
+        if [ -f "$lock" ]; then
+            if [ "$lock" = "$serviceLock" ]; then exec 8<"$lock"; flock -n 8 || return 75
+            else exec 9<"$lock"; flock -n 9 || return 75; fi
+        fi
+    done
+    check_ownership
+    if [ -d "$base" ]; then cd -- "$base"; [ "$base" -ef . ] || die "Destination changed"; fi
+    currentLink=$(readlink -- "$base/current" || true)
+    previousLink=$(readlink -- "$base/previous" || true)
+    if [ -f "$unit" ]; then
+        state=$(ctl show -p ActiveState --value "$service.service")
+        startup=$(ctl show -p UnitFileState --value "$service.service")
+        [[ "$state" =~ ^(active|inactive|failed)$ && "$startup" =~ ^(enabled|disabled)$ ]] ||
+            die "服务状态不稳定 / Unstable service state"
+    fi
+    if [ -f "$journal" ]; then
+        [ "$serviceLock" -ef /proc/self/fd/8 ] && [ "$base/.snet-lock" -ef /proc/self/fd/9 ] &&
+            [ -f "$base/.snet-service" ] &&
+            read_record "$journal" && verify_transaction ||
+            die "事务、版本、配置或备份不匹配 / Transaction, release, unit or backup mismatch"
+        if [ "$action" = recover ]; then
+            [ "${id:-}" = "$recordId" ] || die "待恢复的操作已变化 / Transaction changed"
+            work="$saved"
+            action="$kind"
+            if [ "$phase" = copying ] && [ "$state" = active ] && [ "$wasActive" = 0 ]; then phase=switching; fi
+            recover && clear_transaction || die "恢复未完成，已保留现场 / Recovery incomplete: $base $saved"
+            discard_saved
+            echo "已恢复原服务状态 / Previous state restored: $base"
+            if [ -d "$stage" ]; then echo "已保留待核对的数据 / Files retained for review: $base/$stage"; fi
+            return
+        fi
+        echo "SNET_INSPECT pending - $recordId"
+        echo "可恢复上次操作 / Interrupted: $kind ($phase), current → ${old:--}, previous → ${previous:--}, active=$wasActive, enabled=$wasEnabled"
+        echo "恢复记录 / Recovery record: $journal"
+        if [ -d "$stage" ]; then backup="$stage"; fi
+    else
+        [ "$action" != recover ] || die "没有待恢复的操作 / No pending transaction"
+        if [ -f "$receipt" ]; then
+            read_record "$receipt" || die "成功记录无效 / Invalid deployment receipt"
+            rawHead="$recordId"
+            if [ "$kind" = deploy ] && [ "$state" = active ] && [ "$currentLink" = "$dest" ] &&
+                [ "$(identity "$base")" = "$baseIdentity" ] && [ "$(identity "$dest")" = "$candidate" ] &&
+                [ "$(digest "$unit")" = "$newHash" ] && [ "$(digest "$dest/$entry")" = "$entryHash" ] &&
+                pid=$(ctl show -p MainPID --value "$service.service") && [[ "$pid" =~ ^[1-9][0-9]*$ ]] &&
+                [ "/proc/$pid/cwd" -ef "$base/current" ] && ctl is-active --quiet "$service.service"; then
+                confirmed="$recordId"
+            fi
+        fi
+        echo "SNET_INSPECT clean $confirmed - $rawHead"
+        echo "无中断记录 / No pending transaction"
+    fi
+    echo "current=${currentLink:--} · previous=${previousLink:--} · $service.service=$state ($startup) · backup=$backup"
+}
+
+for x in systemctl flock; do command -v "$x" >/dev/null || die "缺少 / Missing $x"; done
+if [ "$action" = inspect ]; then
+    # Return a stable first line even when an inner ownership check fails.
+    set +e
+    report=$(set -e; inspect_locked 2>&1)
+    result=$?
+    set -e
+    case "$result" in
+        0) printf '%s\n' "$report" ;;
+        75) echo "SNET_INSPECT busy - -"; echo "服务或目录正忙 / Service or directory is busy" ;;
+        *) echo "SNET_INSPECT manual - -"
+           echo "请人工核对版本链接、服务和备份 / Review release links, unit and backups: $base $unit $journal"
+           printf '%s\n' "$report" ;;
+    esac
+    exit 0
+fi
+if [ "$action" = recover ]; then
+    inspect_locked
+    exit 0
+fi
+if [ "$action" = diagnose ]; then
+    check_ownership
+    ctl show -p ActiveState -p SubState -p MainPID -p NRestarts -p Result "$service.service"
+    verify_running
+    exit 0
+fi
+if [ "$action" != manage ]; then
+    [ "$(uname -m)" = "$machine" ] || die "CPU 架构不匹配 / Wrong CPU architecture"
+    runtime=${runtime:-dotnet}
+    for x in "$runtime" python3; do command -v "$x" >/dev/null || die "缺少 / Missing $x"; done
+    runtime=$(command -v "$runtime")
+    "$runtime" --list-runtimes | grep "^Microsoft.NETCore.App $net\.0\." >/dev/null || die "缺少 / Missing .NET $net Runtime"
+    if [ "$scope" = user ]; then
+        check_parent "$base"
+        check_parent "$unitDir"
+    else
+        elevate -l systemctl restart "$service.service" >/dev/null ||
+            die "请检查 sudo 授权及本次会话密码，或使用用户级服务 / Check sudo rights and session password"
+    fi
+fi
+check_ownership
+if [ "$action" = check ]; then
+    echo "SNET_PREFLIGHT_OK"
+    exit 0
+fi
+if [ "$action" = rollback ]; then
+    [ -L "$base/previous" ] && [ -L "$base/current" ] || die "没有可回滚版本 / No previous release"
+fi
+
+# Lock the service as well as the directory. Other deploy clients can use
+# a different directory for the same unit, or a different scope for this base.
+if [ "$scope" = user ]; then mkdir -p "$unitDir"; fi
+if [ ! -f "$serviceLock" ]; then (umask 022; admin touch "$serviceLock"); fi
+exec 8<"$serviceLock"
+flock -n 8 || die "服务正在操作中 / Service is busy"
+check_ownership
+if [ ! -d "$base" ]; then
+    if [ "$scope" = user ]; then
+        mkdir -p -- "$base"
+    else
+        # A competing deployment must never chown a directory it did not create.
+        admin mkdir -p -- "$(dirname -- "$base")"
+        admin mkdir -m 755 -- "$base" || die "目标目录已变化 / Destination changed"
+        admin chown -- "$user" "$base"
+    fi
+fi
+cd -- "$base"
+exec 9>>.snet-lock
+flock -n 9 || die "目录正在部署中 / Directory is busy"
+[ "$base" -ef . ] || die "目标目录已变化 / Destination changed"
+# Recheck expectedHead under both locks before writing any deployment state.
+check_ownership
+if [ "$action" = manage ]; then
+    case "$command" in
+        daemon-reload) manage daemon-reload ;;
+        start|stop|restart|reload|enable|disable) manage "$command" "$service.service" ;;
+        *) die "未知操作 / Unsupported service command" ;;
+    esac
+    if [ "${verifyChange:-0}" = 1 ]; then
+        if [ "$command" = stop ]; then
+            [ "$(ctl show -p ActiveState --value "$service.service")" = inactive ] || die "服务未停止 / Service did not stop"
+        else
+            verify_running
+        fi
+        ctl show -p ActiveState -p SubState -p MainPID "$service.service"
+    fi
+    exit 0
+fi
+[[ "$id" =~ ^[0-9a-f]{32}$ ]] || die "Invalid release ID"
+if [ "$action" = deploy ]; then
+    backupLimit=${backupLimit-0}
+    [[ "$backupLimit" =~ ^(0|[1-9][0-9]?|100)$ ]] || die "备份保留数量无效 / Invalid backup retention"
+    [[ -z "${version:-}" || "$version" =~ ^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$ ]] || die "Invalid release version"
+    [ ! -L backups ] && { [ ! -e backups ] || [ -d backups ]; } || die "Invalid backup directory"
+    (set -C; printf '%s\n%s %s\n' "$service" "$scope" "$user" > ".owner-$id")
+    mv -Tf ".owner-$id" .snet-service
+    mkdir -p releases
+    mkdir -p -m 700 backups
+fi
+same=0
+old=$(readlink current || true)
+previous=$(readlink previous || true)
+work=$(mktemp -d)
+archived=""
+wasEnabled=0; wasActive=0; phase=prepare; stage=""; candidate=""; replace=0; committing=0; saved=""
+
 trap finish EXIT
 trap 'exit 130' HUP INT TERM
 [ ! -f "$unit" ] || cp -- "$unit" "$work/old"
@@ -695,9 +962,9 @@ with (root / '.snet-files.json').open('x') as f:
         separator = ','
     f.write('}')
 PY
-    candidate=$(stat -c '%d:%i' -- "$stage")
-    if [ "$replace" = 1 ]; then archived=$(stat -c '%d:%i' -- "$dest"); fi
     phase=publishing
+    sync -f "$base"
+    write_record switching
     move_release "$stage" "$dest" "$replace"
 else
     dest=$previous
@@ -722,27 +989,27 @@ else
     [[ "$rollbackEntry" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.dll$ ]] &&
         [ "$assembly" = "$base/current/$rollbackEntry" ] && [ -f "$dest/$rollbackEntry" ] ||
         die "上一版不包含服务入口 / Missing previous entry"
+    entry=$rollbackEntry
     stop_original
+    write_record switching
 fi
 phase=switching
 switch_link "$dest" current
-admin install -m644 "$work/new" "$unit"
+install_atomic "$work/new" "$unit"
 manage daemon-reload
 if [ "$action" = deploy ] || [ "${restoreConfiguration:-0}" = 1 ]; then manage "$enable" "$service.service"; fi
 manage restart "$service.service"
 verify_running
 if [ "$same" != 1 ] && [ -n "$old" ]; then
-    if [ -f "$work/old" ]; then
-        startup=disable
-        if [ "$wasEnabled" = 1 ]; then startup=enable; fi
-        sed '/^# Snet\.Release /d; /^# Snet\.Enable /d' "$work/old" > "$work/history"
-        printf '# Snet.Release %s\n# Snet.Enable %s\n' "$old" "$startup" >> "$work/history"
-        admin install -m644 "$work/history" "$snapshot"
-    fi
+    if [ -f "$work/history" ]; then install_atomic "$work/history" "$snapshot"; fi
     switch_link "$old" previous
 fi
-# No exit trap may point current at a retired directory once cleanup begins.
+# The atomic rename is the commit point, even if SSH drops before the reply.
+flush_state
+committing=1
+admin mv -Tf -- "$journal" "$receipt"
 phase=committed
+sync "$unitDir"
 if [ "$same" = 1 ]; then
     echo "同版本已覆盖 / Replaced version $version"
 fi

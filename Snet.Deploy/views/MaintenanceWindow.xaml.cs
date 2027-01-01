@@ -13,7 +13,8 @@ public partial class MaintenanceWindow : WindowBase
 
     /// <summary>配置图标、工作区尺寸和确认入口，独立加载本机偏好。</summary>
     /// <param name="engine">主界面冻结的项目范围及运维后端。</param>
-    internal MaintenanceWindow(MaintenanceEngine engine)
+    /// <param name="diagnose">是否在首次加载后立即诊断唯一服务器的当前部署包。</param>
+    internal MaintenanceWindow(MaintenanceEngine engine, bool diagnose = false)
     {
         InitializeComponent();
         Icon = Application.Current.MainWindow?.Icon;
@@ -28,7 +29,7 @@ public partial class MaintenanceWindow : WindowBase
             ConfirmPlan = message => SnetMessageBox.Show(message, App.Translate("运维方案"),
                 SnetMessageButton.OKCancel, SnetMessageImage.Question, this)
         };
-        Title = App.Translate("批量运维") + " · " + Model.Scope;
+        Title = (diagnose ? App.Translate("DiagnoseCurrentService") : App.Translate("批量运维")) + " · " + Model.Scope;
         _ = new LogEditorTheme(ResultLog);
         _ = new LogEditorTheme(HistoryLog);
         ResultLog.TextChanged += (_, _) =>
@@ -47,7 +48,15 @@ public partial class MaintenanceWindow : WindowBase
                 TaskScroll.ScrollToBottom();
         };
         Model.PropertyChanged += OnModelChanged;
-        Loaded += async (_, _) => await Model.LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            await Model.LoadAsync();
+            if (diagnose && !closing && IsVisible)
+            {
+                diagnose = false;
+                await Model.DiagnoseCurrentAsync();
+            }
+        };
     }
 
     /// <summary>当前运维会话，仅在本窗口内有效。</summary>

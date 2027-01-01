@@ -20,7 +20,14 @@ internal static class MaintenanceCommands
             MaintenanceTask.Logs => $"{target.Unit} · {options.From:g} — {options.To:g}",
             _ => MaintenanceEngine.Label(task)
         };
-        return task is MaintenanceTask.Start or MaintenanceTask.Restart or MaintenanceTask.Diagnostics && target.HealthUrl != ""
+        if (task == MaintenanceTask.Diagnostics)
+        {
+            var local = ServiceDiagnostics.Loopback(target);
+            var client = ServiceDiagnostics.ClientAddress(target);
+            return detail + (local == "" ? "" : " · Ubuntu GET " + local) +
+                (client == null ? "" : " · Windows GET " + client.AbsoluteUri);
+        }
+        return task is MaintenanceTask.Start or MaintenanceTask.Restart && target.HealthUrl != ""
             ? detail + " · GET " + target.HealthUrl : detail;
     }
 
@@ -91,13 +98,16 @@ internal static class MaintenanceCommands
             return $"CPU {data.Cpu:F1}% · RAM {data.Ram:F1}% / {data.Total:F1} GiB · / {data.Disk}\n" +
                 (data.Gpus.Count == 0 ? "GPU · " + data.GpuIssue : string.Join("\n", cards));
         }
-        if (MaintenanceEngine.IsServiceChange(task) || task == MaintenanceTask.Diagnostics)
+        if (task == MaintenanceTask.Diagnostics)
         {
-            var change = task != MaintenanceTask.Diagnostics;
-            var admin = change && !target.UserService;
+            var report = await ServiceDiagnostics.RunAsync(target, remote, options.TimeoutSeconds, token).ConfigureAwait(false);
+            return report.Passed ? report.Text : throw new InvalidOperationException(report.Text);
+        }
+        if (MaintenanceEngine.IsServiceChange(task))
+        {
             var variables = Remote.ServiceVariables(target) + $"health='{target.HealthUrl}'\n" +
-                (change ? $"action=manage\nverifyChange=1\ncommand={task.ToString().ToLowerInvariant()}\n" + remote.AdminPrefix() : "action=diagnose\n");
-            return await remote.RunAsync(Remote.Script("deploy", variables), token, options.TimeoutSeconds, admin).ConfigureAwait(false);
+                $"action=manage\nverifyChange=1\ncommand={task.ToString().ToLowerInvariant()}\n" + remote.AdminPrefix();
+            return await remote.RunAsync(Remote.Script("deploy", variables), token, options.TimeoutSeconds, !target.UserService).ConfigureAwait(false);
         }
         string args = $"job={task}\n";
         if (task is MaintenanceTask.Logs or MaintenanceTask.ServiceStatus)

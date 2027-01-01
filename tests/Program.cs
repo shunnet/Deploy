@@ -32,6 +32,11 @@ internal static class Program
     /// <returns>包含发布、压缩和传输检查的异步任务。</returns>
     static async Task Main(string[] args)
     {
+        if (args is ["--release-journal-check", var journalRoot])
+        {
+            await ReleaseJournalChecks.CheckRestartAsync(journalRoot);
+            return;
+        }
         if (args is ["--tree-check"])
         {
             ServerTreePersistenceChecks.Run();
@@ -41,6 +46,9 @@ internal static class Program
         try
         {
             LocalizationChecks.Run(Require);
+            await DeploymentDiffChecks.RunAsync();
+            await ServiceDiagnosticChecks.RunAsync(Require);
+            await ReleaseJournalChecks.RunAsync(Require);
             NetworkInventoryChecks.Run();
             await ReleasePackageChecks.RunAsync(root.FullName, Require, Reject);
             PackageSourceChecks.Run(root.FullName, Require, Reject);

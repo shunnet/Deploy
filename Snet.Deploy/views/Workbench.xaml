@@ -43,6 +43,9 @@
                                Command="{Binding RetryCommand}">
                         <md:PackIcon Kind="Refresh"/>
                     </ui:Button>
+                    <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{snet:Loc ReleaseHistory}" Command="{Binding ReleaseHistoryCommand}">
+                        <md:PackIcon Kind="ClipboardTextClockOutline"/>
+                    </ui:Button>
                     <ui:Button x:Name="MaintenanceButton" Style="{StaticResource ToolbarButton}"
                                ToolTip="{snet:Loc 批量运维}" Command="{Binding MaintenanceCommand}">
                         <md:PackIcon Kind="LightningBoltOutline"/>

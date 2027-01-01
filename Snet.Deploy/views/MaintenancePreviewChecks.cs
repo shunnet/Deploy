@@ -23,8 +23,57 @@ internal static class MaintenancePreviewChecks
         var inspect = InspectAsync(window);
         await model.MaintenanceCommand.ExecuteAsync(null);
         await inspect;
+        if (before == null) throw new InvalidOperationException("Missing preview server");
+        var selected = model.SelectedRow;
+        try
+        {
+            foreach (var row in model.Rows.Take(2))
+            {
+                model.SelectedRow = row;
+                var host = row.Server;
+                var package = host.ActivePackageId;
+                Func<Task>? diagnose = null;
+                model.AddOperations(host, (_, label, execute) =>
+                {
+                    if (label == App.Translate("DiagnoseCurrentService")) diagnose = execute;
+                });
+                if (diagnose == null) throw new InvalidOperationException("Missing server diagnostics action");
+                var checking = CheckDiagnosisAsync(window, host, package);
+                await diagnose();
+                await checking;
+                if (!ReferenceEquals(host, model.Current) || host.ActivePackageId != package)
+                    throw new InvalidOperationException("Diagnostics changed the target");
+            }
+        }
+        finally { model.SelectedRow = selected; }
         if (!ReferenceEquals(before, model.Current) || model.Tab != tab)
             throw new InvalidOperationException("Maintenance changed the main selection");
+    }
+
+    /// <summary>服务器更多菜单只自动执行当前包的一个只读检查，不能沿用批量勾选。</summary>
+    /// <param name="owner">离线工作台。</param>
+    /// <param name="host">触发诊断时的目标。</param>
+    /// <param name="package">触发时的服务包编号。</param>
+    /// <returns>核验范围和详情后关闭诊断窗口的任务。</returns>
+    static async Task CheckDiagnosisAsync(MainWindow owner, Target host, Guid package)
+    {
+        await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+        var dialog = owner.OwnedWindows.OfType<MaintenanceWindow>().Single();
+        try
+        {
+            var model = dialog.Model;
+            for (int attempt = 0; attempt < 100 && (model.Busy || model.Selected == null); attempt++)
+                await Task.Delay(30);
+            if (model.Results.Count != 1 || model.Selected?.Result.Step is not { Task: MaintenanceTask.Diagnostics } step ||
+                !ReferenceEquals(step.Host, host) || step.Target.ActivePackageId != package || step.RequiresConfirmation)
+                throw new InvalidOperationException("Unexpected diagnostic target or operation: " + model.Notice);
+            dialog.UpdateLayout();
+            bool busy = host.State == TargetState.Deploying;
+            if (model.Selected.Result.Status != (busy ? "skipped" : "success"))
+                throw new InvalidOperationException("Unexpected diagnostic status: " + model.Selected.Result.Output);
+            PreviewChecks.Capture(dialog, busy ? "service-diagnostics-busy.png" : "service-diagnostics.png");
+        }
+        finally { dialog.Close(); }
     }
 
     /// <summary>确认演示模式执行多台时不连接设备，断线和忙碌行保留跳过说明。</summary>

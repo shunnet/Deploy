@@ -142,6 +142,11 @@
                                ToolTip="{snet:Loc 复制预检结果}" Command="{Binding CopyResultsCommand}">
                         <md:PackIcon Kind="ContentCopy"/>
                     </ui:Button>
+                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0"
+                               IsEnabled="{Binding SelectedRow.CanCheckRelease,FallbackValue=False}" ToolTipService.ShowOnDisabled="True"
+                               ToolTip="{snet:Loc ReleasePreview}" Command="{Binding CompareFilesCommand}">
+                        <md:PackIcon Kind="FileCompare"/>
+                    </ui:Button>
                     <md:PackIcon Kind="ClipboardCheckOutline" Margin="0,0,8,0"/>
                     <snet:TextBlockEx FontWeight="SemiBold" Text="{snet:Loc 预检结果}"/>
                     <snet:TextBlockEx Style="{StaticResource Muted}" Margin="8,0,0,0" Text="{Binding PreflightItems.Count}"
@@ -157,8 +162,22 @@
             <Border x:Name="ReleasesBar" DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
                 <DockPanel>
                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0"
-                               ToolTip="{snet:Loc 回滚上一版}" Command="{Binding RollbackCommand}"
-                               IsEnabled="{Binding CanRestoreRelease}" ToolTipService.ShowOnDisabled="True">
+                               IsEnabled="{Binding SelectedRow.CanCheckRelease,FallbackValue=False}" ToolTipService.ShowOnDisabled="True"
+                               ToolTip="{snet:Loc RecoveryCheck}" Command="{Binding InspectReleaseCommand}">
+                        <md:PackIcon Kind="BackupRestore"/>
+                    </ui:Button>
+                    <ui:Button DockPanel.Dock="Right" Margin="0" ToolTipService.ShowOnDisabled="True"
+                               ToolTip="{snet:Loc 回滚上一版}" Command="{Binding RollbackCommand}">
+                        <ui:Button.Style>
+                            <Style TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}">
+                                <Setter Property="IsEnabled" Value="{Binding CanRestoreRelease}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedRow.CanCheckRelease,FallbackValue=False}" Value="False">
+                                        <Setter Property="IsEnabled" Value="False"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ui:Button.Style>
                         <md:PackIcon Kind="Undo">
                             <md:PackIcon.Style>
                                 <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">

@@ -11,6 +11,56 @@ namespace Snet.Deploy;
 /// <summary>只在显式离线演示模式下执行的 WPF 交互回归。</summary>
 internal static class PreviewChecks
 {
+    /// <summary>通过真实窗口切换发布记录，验证只读差异列表及续发按钮状态。</summary>
+    /// <param name="owner">离线工作台。</param>
+    /// <returns>验证并关闭两个窗口的任务。</returns>
+    static async Task CheckReleaseBoardAsync(MainWindow owner)
+    {
+        var host = new Target { Name = "Monitor 01", Host = "192.0.2.11", Service = "snet-monitor" };
+        var task = ReleaseTask.Create(host, PackageProfile.From(host, "Monitor", Guid.NewGuid()));
+        var done = task with { Stage = ReleaseStep.Completed };
+        var pending = task with { PackageId = Guid.NewGuid(), Package = "Gateway · snet-gateway.service", Stage = ReleaseStep.Applying };
+        var now = DateTimeOffset.UtcNow;
+        var history = new ReleaseBoardModel([
+            new(Guid.NewGuid(), now, DeploymentMode.Auto, [done, pending]),
+            new(Guid.NewGuid(), now.AddMinutes(-10), DeploymentMode.Full, [done])], false, false);
+        var diff = new ReleaseBoardModel("Monitor", new DeploymentDiff([
+            new("Monitor.dll", DeploymentDiffKind.Changed, 10240),
+            new("Gateway.dll", DeploymentDiffKind.Added, 24024),
+            new("models/test.bin", DeploymentDiffKind.Unchanged, 2097152),
+            new("config/site.ini", DeploymentDiffKind.Preserved, 384),
+            new("Old.dll", DeploymentDiffKind.Obsolete, 2048)], 2112000, 14800));
+        foreach (var data in new[] { history, diff })
+        {
+            var board = new ReleaseBoard(data) { Owner = owner };
+            try
+            {
+                board.Show();
+                await Task.Delay(140);
+                board.UpdateLayout();
+                if (board.RunList.IsVisible != data.History || board.ContinueButton.IsVisible != data.History ||
+                    board.Details.Items.Count != (data.History ? 2 : 5) || !board.Details.IsVisible ||
+                    board.ContinueButton.IsEnabled != data.History || !Descendants(board.Details).OfType<TextBlockEx>()
+                        .Any(label => label.Text == (data.History ? pending.Package : "config/site.ini")))
+                    throw new InvalidOperationException("Release board template or selection");
+                Capture(board, data.History ? "release-history.png" : "release-files.png");
+                if (!data.History)
+                {
+                    board.ChangesOnly.IsChecked = true;
+                    board.UpdateLayout();
+                    if (board.Details.Items.Count != 4 || board.Details.Items.OfType<DeploymentDiffFile>().Any(f => f.Kind == DeploymentDiffKind.Unchanged))
+                        throw new InvalidOperationException("Unchanged file filter");
+                    continue;
+                }
+                board.RunList.SelectedIndex = 1;
+                board.UpdateLayout();
+                if (board.ContinueButton.IsEnabled || board.Details.Items.Count != 1)
+                    throw new InvalidOperationException("Completed release can be resumed");
+            }
+            finally { board.Close(); }
+        }
+    }
+
     /// <summary>用真实页签检查磁盘分组、右键详情、未挂载保护及跨分区导航。演示不得碰触 SSH。</summary>
     /// <param name="window">离线窗口。</param>
     /// <param name="view">磁盘工作区。</param>
@@ -599,6 +649,15 @@ internal static class PreviewChecks
             CheckDialogEdges(dialog);
             CheckRolloutEdges();
             var editor = (RolloutEditorViewModel)dialog.DataContext;
+            var mode = Descendants(dialog.Body).OfType<Ui.Button>().Single(button => button.Command == editor.ModeCommand);
+            foreach (var expected in new[] { DeploymentMode.Full, DeploymentMode.Incremental, DeploymentMode.Auto })
+            {
+                mode.Command.Execute(null);
+                dialog.UpdateLayout();
+                if (!mode.IsVisible || editor.TransferMode != expected ||
+                    Descendants(mode).OfType<TextBlockEx>().Single().Text != editor.ModeLabel)
+                    throw new InvalidOperationException("Upload mode switch");
+            }
             var toggle = Descendants(dialog.Body).OfType<Ui.ToggleSwitch>().Single(item => item.Name == "StopOnFailure");
             var cleanup = Descendants(dialog.Body).OfType<Ui.ToggleSwitch>().Single(item => item.Name == "CleanBackups");
             var input = Descendants(dialog.Body).OfType<TextBoxEx>().Single(item => item.Name == "RetentionInput");
@@ -2445,6 +2504,7 @@ internal static class PreviewChecks
                 throw new InvalidOperationException("Project icon");
             if (model.AutoCleanBackups || model.BackupRetentionCount != 3 || model.BackupRetentionLimit != 0)
                 throw new InvalidOperationException("Backup cleanup defaults");
+            await CheckReleaseBoardAsync(window);
             await CheckExportMenuAsync(workspace, model);
             await CheckRolloutAsync(window, model, false);
             var addPackageDialog = CaptureDialogAsync(window, "add-package.png");

@@ -132,6 +132,7 @@ internal sealed partial class MainWindowModel
             Current = selected;
             Refresh();
             Log(App.Translate("ReadyVerifySSHFingerprintFirstConnection"));
+            _ = NoticeReleaseHistoryAsync();
         }
         catch (Exception error)
         {

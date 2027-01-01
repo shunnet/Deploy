@@ -262,10 +262,13 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     /// <param name="ct">中止远端操作的取消令牌。</param>
     /// <param name="restoreConfiguration">回滚时一并还原上一版服务单元、自启设置和健康检查地址。</param>
     /// <param name="version">发布包版本。</param>
+    /// <param name="expectedHead">部署预检时记录的服务版本凭证，空标识表示当时没有凭证。</param>
     /// <returns>远端脚本的执行结果。</returns>
-    internal Task<string> ApplyAsync(string action, string id, CancellationToken ct, bool restoreConfiguration, string version = "")
+    internal Task<string> ApplyAsync(string action, string id, CancellationToken ct, bool restoreConfiguration, string version = "", Guid? expectedHead = null)
     {
         var vars = DeploymentVariables(action, id, restoreConfiguration, version);
+        if (action == "deploy" && expectedHead is { } head)
+            vars += "expectedHead=" + (head == Guid.Empty ? "-" : head.ToString("N")) + "\n";
         // 大体积现场文件的复制可能超过原来的四分钟，仍响应用户取消和独立的断线检测。
         return RunAsync(Script("deploy", vars + AdminPrefix()), ct, action == "deploy" ? 3600 : 240, !t.UserService);
     }
@@ -380,12 +383,138 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     /// <param name="token">上层传入的取消令牌。</param>
     /// <returns>异步执行完成后的结果文本。</returns>
     /// <param name="uploaded">上传成功后通知界面进入服务安装阶段。</param>
-    public async Task<string> UploadAsync(string zip, Action<string> log, CancellationToken token, Action? uploaded = null)
+    public Task<string> UploadAsync(string zip, Action<string> log, CancellationToken token, Action? uploaded = null) =>
+        UploadAsync(zip, log, token, uploaded, Guid.NewGuid().ToString("N"), DeploymentMode.Full);
+
+    /// <summary>只读比较已绑定服务的当前版本和本地完整包，不创建远程临时文件。</summary>
+    /// <param name="zip">本次构建的发布包。</param>
+    /// <param name="token">取消查询或本地比较的令牌。</param>
+    /// <returns>按文件列出的差异和预计传输量。</returns>
+    internal Task<DeploymentDiff> PreviewAsync(string zip, CancellationToken token)
     {
-        string id = Guid.NewGuid().ToString("N"), path = $"/tmp/snet-{id}.zip";
+        token.ThrowIfCancellationRequested();
+        t.Validate();
+        return DeploymentDelta.CompareAsync(zip, t, InspectAsync, token);
+    }
+
+    /// <summary>通过标准输入发送受限大小的文件清单，避免长目录列表超出 SSH 命令长度限制。</summary>
+    /// <param name="request">本地 ZIP 的相对路径和长度，不含正文或凭据。</param>
+    /// <param name="token">取消网络读写和远端摘要计算的令牌。</param>
+    /// <returns>当前版本的只读文件清单。</returns>
+    async Task<string> InspectAsync(byte[] request, CancellationToken token)
+    {
+        var session = await OpenShellAsync(token).ConfigureAwait(false);
+        string variables = ServiceVariables(t) + $"preserve={(t.PreserveProduction ? 1 : 0)}\noperation=inspect\narchive=''\ndigest=''\n";
+        using var command = session.CreateCommand(Script("delta", variables));
+        command.CommandTimeout = TimeSpan.FromHours(1);
+        try
+        {
+            var execution = command.ExecuteAsync(token);
+            using (var input = command.CreateInputStream())
+            {
+                await input.WriteAsync(request, token).ConfigureAwait(false);
+                await input.WriteAsync("\n"u8.ToArray(), token).ConfigureAwait(false);
+            }
+            await execution.ConfigureAwait(false);
+            if (command.ExitStatus != 0)
+                throw new InvalidOperationException(App.Translate("DeltaInvalid"));
+            return command.Result;
+        }
+        catch (Renci.SshNet.Common.SshOperationTimeoutException)
+        {
+            token.ThrowIfCancellationRequested();
+            throw new TimeoutException(App.Format("SSHCommandTimedOutAfterSFormat", 3600));
+        }
+    }
+
+    /// <summary>自动模式按预计收益筛选并复核实际包长。强制增量模式始终生成独立的还原清单。</summary>
+    /// <param name="zip">本次上传锁定的完整 ZIP。</param>
+    /// <param name="mode">用户选择的传输策略。</param>
+    /// <param name="log">上传阶段的日志回调。</param>
+    /// <param name="token">取消比较、压缩和文件写入的令牌。</param>
+    /// <param name="hashes">发布单计算包指纹时已核实的逐文件摘要。</param>
+    /// <returns>需要上传的临时流和清单摘要，使用全量时两项均为空。</returns>
+    async Task<(FileStream? File, string? Digest)> PrepareDeltaAsync(string zip, DeploymentMode mode,
+        Action<string> log, CancellationToken token, IReadOnlyDictionary<string, string>? hashes)
+    {
+        if (mode == DeploymentMode.Full)
+            return default;
+        log(App.Translate("DeltaInspect"));
+        DeploymentDiff diff;
+        try { diff = await DeploymentDelta.CompareAsync(zip, t, InspectAsync, token, hashes); }
+        catch (InvalidOperationException error) when (mode == DeploymentMode.Auto && !token.IsCancellationRequested)
+        {
+            // 例如只有旧式单行归属标识的目录，交回原有部署脚本执行严格归属检查。
+            log(error.Message);
+            log(App.Translate("DeltaFull"));
+            return default;
+        }
+        log(diff.Summary);
+        if (mode == DeploymentMode.Auto && diff.SavedBytes == 0)
+        {
+            log(App.Translate("DeltaFull"));
+            return default;
+        }
+        log(App.Translate("DeltaPack"));
+        var file = await Task.Run(() => new FileStream(Path.Combine(Path.GetTempPath(), $"snet-{Guid.NewGuid():N}.delta"),
+            FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 128 * 1024,
+            FileOptions.Asynchronous | FileOptions.DeleteOnClose | FileOptions.SequentialScan), token);
+        try
+        {
+            var digest = await DeploymentDelta.PackAsync(zip, diff, file, token, hashes);
+            token.ThrowIfCancellationRequested();
+            if (mode == DeploymentMode.Auto && file.Length >= diff.FullBytes)
+            {
+                await file.DisposeAsync();
+                log(App.Translate("DeltaFull"));
+                return default;
+            }
+            file.Position = 0;
+            log(App.Format("DeltaTransferFormat", file.Length, Math.Max(0, diff.FullBytes - file.Length)));
+            return (file, digest);
+        }
+        catch
+        {
+            await file.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>上传完整包或增量包，远端完成重建与校验后才允许执行原有部署脚本。</summary>
+    /// <param name="zip">通过校验的本地完整发布包。</param>
+    /// <param name="log">当前程序的上传与部署日志回调。</param>
+    /// <param name="token">取消文件传输、还原和部署的令牌。</param>
+    /// <param name="uploaded">完整部署包已就绪时通知调用方。</param>
+    /// <param name="id">与本次任务的恢复凭证一致的 32 位十六进制标识。</param>
+    /// <param name="mode">本次任务的传输策略。</param>
+    /// <param name="hashes">可选的共享构建摘要，避免对相同 ZIP 逐台重复解压。</param>
+    /// <param name="expectedHead">服务加锁后再次核对的发布凭证，防止覆盖传输期间其他人提交的版本。</param>
+    /// <returns>原有部署流程返回的结果。</returns>
+    internal async Task<string> UploadAsync(string zip, Action<string> log, CancellationToken token, Action? uploaded,
+        string id, DeploymentMode mode, IReadOnlyDictionary<string, string>? hashes = null, Guid? expectedHead = null)
+    {
+        token.ThrowIfCancellationRequested();
+        if (id is not { Length: 32 } || !Guid.TryParseExact(id, "N", out _) || !Enum.IsDefined(mode))
+            throw new InvalidDataException(App.Translate("DeltaInvalid"));
+        t.Validate();
+        // 比较、增量打包、全量回退和版本读取必须使用同一份本地文件。
+        await using var full = await Task.Run(() => new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan), token);
+        FileStream? delta;
+        string? digest;
+        try { (delta, digest) = await PrepareDeltaAsync(zip, mode, log, token, hashes); }
+        catch (IOException error) when (mode == DeploymentMode.Auto && !token.IsCancellationRequested &&
+            (error.HResult & 0xffff) is 0x27 or 0x70)
+        {
+            // Windows 临时目录空间不足。尚未创建远端暂存文件，可以无损改用原包。
+            log(App.Translate("DeltaFull"));
+            (delta, digest) = (null, null);
+        }
+        await using var temporary = delta;
+        string path = $"/tmp/snet-{id}.zip";
         var ftp = new SftpClient(await InfoAsync(token)) { OperationTimeout = TimeSpan.FromSeconds(45) };
         await ConnectAsync(ftp, token);
-        await RunAsync($"umask 077; set -C; : > {path}", token);
+        await RunAsync($"umask 077; python3 -I -c 'import sys; open(sys.argv[1], \"xb\").close()' {path}", token);
         bool uploading = true;
         try
         {
@@ -398,14 +527,31 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
             });
             var replies = new UploadProgress();
             TrackUpload?.Invoke(replies);
-            var summary = await SendPackageAsync(ftp, zip, path, progress, replies, token);
+            var summary = await SendPackageAsync(ftp, delta ?? full, path, progress, replies, token);
             uploading = false;
+            if (delta != null)
+                await delta.DisposeAsync();
             token.ThrowIfCancellationRequested();
             log(summary);
+            if (digest != null)
+            {
+                log(App.Translate("DeltaRestore"));
+                string variables = ServiceVariables(t) + $"preserve={(t.PreserveProduction ? 1 : 0)}\n" +
+                    $"operation=restore\narchive='{path}'\ndigest='{digest}'\n";
+                string restored;
+                try { restored = await RunAsync(Script("delta", variables), token, 3600); }
+                catch (Exception error) when (error is not OperationCanceledException && !token.IsCancellationRequested)
+                {
+                    throw new InvalidDataException(App.Translate("DeltaFailed") + " " + error.Message, error);
+                }
+                if (restored != "SNET_DELTA_READY")
+                    throw new InvalidDataException(App.Translate("DeltaFailed"));
+            }
+            token.ThrowIfCancellationRequested();
             uploaded?.Invoke();
             log(App.Translate("CheckingPackageStoppingServiceRetainLocal"));
             var version = t.ReleaseVersion != "" ? t.ReleaseVersion : await Task.Run(() => PackageVersion(zip, t.Entry), token);
-            var application = ApplyAsync("deploy", id, token, version);
+            var application = ApplyAsync("deploy", id, token, false, version, expectedHead);
             using var ticker = new PeriodicTimer(TimeSpan.FromSeconds(15));
             var elapsed = System.Diagnostics.Stopwatch.StartNew();
             while (!application.IsCompleted && !token.IsCancellationRequested)
@@ -425,23 +571,21 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>在后台打开并异步传输部署包，限制进度通知频率，结束时先释放本地文件。</summary>
+    /// <summary>在后台传输调用方持有的完整包或临时增量包，并限制进度通知频率。</summary>
     /// <param name="ftp">本次部署独享的 SFTP 客户端。</param>
-    /// <param name="zip">已验证的本地发布包。</param>
+    /// <param name="file">已定位到起始位置的上传流。</param>
     /// <param name="path">本次部署的远程暂存路径。</param>
     /// <param name="progress">调用方提供的限频进度通知。</param>
     /// <param name="replies">本包独享的远端写入应答记录。</param>
     /// <param name="token">中断传输的取消令牌。</param>
     /// <returns>已传输字节数、耗时和平均速度摘要。</returns>
-    static async Task<string> SendPackageAsync(SftpClient ftp, string zip, string path, IProgress<string> progress,
+    static async Task<string> SendPackageAsync(SftpClient ftp, Stream file, string path, IProgress<string> progress,
         UploadProgress replies, CancellationToken token)
     {
         if (SynchronizationContext.Current != null)
             await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         token.ThrowIfCancellationRequested();
         var timer = System.Diagnostics.Stopwatch.StartNew();
-        await using var file = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read,
-            128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         long length = file.Length;
         replies.Begin(length);
         var upload = ftp.UploadFileAsync(file, path, replies, token);

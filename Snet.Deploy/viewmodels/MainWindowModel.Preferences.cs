@@ -65,6 +65,7 @@ internal sealed partial class MainWindowModel
             selected = restored;
             ParallelLimit = preferences.ParallelLimit;
             StopAfterFailure = preferences.StopAfterFailure;
+            releaseMode = preferences.TransferMode;
             AutoCleanBackups = preferences.AutoCleanBackups;
             BackupRetentionCount = preferences.BackupRetentionCount;
             WindowLayout = (preferences.WindowWidth, preferences.WindowHeight, preferences.Maximized);
@@ -183,6 +184,7 @@ internal sealed partial class MainWindowModel
             TraySettings = TraySettings,
             ParallelLimit = ParallelLimit,
             StopAfterFailure = StopAfterFailure,
+            TransferMode = releaseMode,
             AutoCleanBackups = AutoCleanBackups,
             BackupRetentionCount = BackupRetentionCount,
             WindowWidth = WindowLayout.Width,

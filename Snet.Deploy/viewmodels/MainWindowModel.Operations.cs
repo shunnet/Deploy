@@ -38,6 +38,13 @@ internal sealed partial class MainWindowModel
     }
 
 
+    /// <summary>在当前服务器即将切换版本时清除旧版本读数，完成后重新查询。</summary>
+    void PauseVersionRead()
+    {
+        CancelVersionRead();
+        SetVersionNotice(static () => App.Translate("ReleasesWillLoadWhenOperationFinishes"));
+    }
+
     /// <summary>
     /// 对单台服务器互斥执行操作，处理取消、异常与界面状态恢复。
     /// </summary>
@@ -78,10 +85,7 @@ internal sealed partial class MainWindowModel
         bool gainedConnection = false;
         bool affectsReleases = state is TargetState.Connecting or TargetState.Deploying or TargetState.Restoring;
         if (affectsReleases && ReferenceEquals(Current, t) && Tab == 4)
-        {
-            CancelVersionRead();
-            SetVersionNotice(static () => App.Translate("ReleasesWillLoadWhenOperationFinishes"));
-        }
+            PauseVersionRead();
         if (state == TargetState.Connecting)
         {
             CancelSnapshot(t);
@@ -114,7 +118,8 @@ internal sealed partial class MainWindowModel
                 t.LastDeployment = DeploymentOutcome.Succeeded;
                 Advance(t, 5);
             }
-            t.State = ok;
+            // 只读核对无中断或拒绝恢复时，保留原来的连接和操作结果。
+            t.State = state == TargetState.InspectingRelease && t.State == TargetState.InspectingRelease ? previousState : ok;
             // 已信任的服务器也可能先通过服务菜单完成本次登录，当前页同样需要初始化。
             gainedConnection = !t.SshVerified && heartbeats.ContainsKey(t.SessionId);
             if (ok is TargetState.Connected or TargetState.Deployed or TargetState.Ready || gainedConnection)
@@ -137,6 +142,12 @@ internal sealed partial class MainWindowModel
             // 断线已抢先更新了服务器、任务和队列，晚到的取消或失败不能将它改回旧状态。
             if (t.State == TargetState.Offline)
                 return false;
+            if (t.State == TargetState.InspectingRelease && linked.IsCancellationRequested)
+            {
+                t.State = previousState;
+                Log(prefix + App.Translate("RecoveryUnchanged"), "Warn", t);
+                return false;
+            }
             t.State = previousState == TargetState.Offline ? TargetState.Offline :
                 linked.IsCancellationRequested ? TargetState.Cancelled :
                 state == TargetState.Deploying ? TargetState.DeploymentFailed : TargetState.Failed;
@@ -198,7 +209,8 @@ internal sealed partial class MainWindowModel
                     if (ReportVisible && (queued || !linked.IsCancellationRequested &&
                         (gainedConnection || state == TargetState.Connecting || state == TargetState.Deploying && t.LastDeployment == DeploymentOutcome.Succeeded)))
                         StartPreflight(t);
-                    if (VersionsVisible && (gainedConnection || affectsReleases || state == TargetState.Checking && VersionText.Length == 0))
+                    if (VersionsVisible && (gainedConnection || affectsReleases || state == TargetState.InspectingRelease ||
+                        state == TargetState.Checking && VersionText.Length == 0))
                         _ = LoadVersionsAsync(t);
                     if (InfoVisible && (state == TargetState.Deploying || gainedConnection && state != TargetState.Connecting) && t.Snapshot == null)
                         _ = RefreshSnapshotAsync();
@@ -258,6 +270,7 @@ internal sealed partial class MainWindowModel
         await using var r = new Remote(t);
         var runtime = await EnsureRuntimeAsync(t, r, ct, false, true);
         await ReadSnapshotAsync(t, r, ct);
+        await CheckInterruptionsAsync(t, r, ct);
         return App.Format("SshConnectionFormat", t.Arch, runtime);
     }, TargetState.Connected));
 

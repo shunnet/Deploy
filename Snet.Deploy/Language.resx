@@ -3903,4 +3903,207 @@
   <data name="默认网关" xml:space="preserve">
     <value>默认网关</value>
   </data>
+  <data name="DeltaAdded" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="DeltaChanged" xml:space="preserve">
+    <value>更改</value>
+  </data>
+  <data name="DeltaFailed" xml:space="preserve">
+    <value>增量包校验或重建失败，已在部署前中止。请重新比较，或选择全量上传。</value>
+  </data>
+  <data name="DeltaFull" xml:space="preserve">
+    <value>本次使用完整 ZIP 上传。</value>
+  </data>
+  <data name="DeltaInspect" xml:space="preserve">
+    <value>正在比较发布包与服务器当前版本，按内容校验同名文件。</value>
+  </data>
+  <data name="DeltaInvalid" xml:space="preserve">
+    <value>差异清单无效或超出限制，请核对当前版本与发布包。</value>
+  </data>
+  <data name="DeltaObsolete" xml:space="preserve">
+    <value>疑似旧依赖（保留）</value>
+  </data>
+  <data name="DeltaPack" xml:space="preserve">
+    <value>正在准备增量包，仅打包新增和更改的文件。</value>
+  </data>
+  <data name="DeltaPreserved" xml:space="preserve">
+    <value>保留</value>
+  </data>
+  <data name="DeltaRestore" xml:space="preserve">
+    <value>正在服务器逐项校验并重建完整 ZIP，尚未切换服务。</value>
+  </data>
+  <data name="DeltaSummaryFormat" xml:space="preserve">
+    <value>未变化 {0}，新增 {1}，更改 {2}，保留 {3}，疑似旧依赖 {4}（保留）。预计上传 {5:N0} 字节，节省 {6:N0} 字节。</value>
+  </data>
+  <data name="DeltaTransferFormat" xml:space="preserve">
+    <value>本次增量上传 {0:N0} 字节，较完整 ZIP 节省 {1:N0} 字节。</value>
+  </data>
+  <data name="DeltaUnchanged" xml:space="preserve">
+    <value>未变化</value>
+  </data>
+  <data name="DiagnoseCurrentService" xml:space="preserve">
+    <value>一键故障诊断</value>
+  </data>
+  <data name="DiagnosticAccess" xml:space="preserve">
+    <value>部署目录权限 · {0}</value>
+  </data>
+  <data name="DiagnosticAccessFailed" xml:space="preserve">
+    <value>请确认目录存在且 SSH 用户可读、写和进入</value>
+  </data>
+  <data name="DiagnosticAccessPolicy" xml:space="preserve">
+    <value>已收到拒绝响应，请核对来源地址、Host 和登录权限</value>
+  </data>
+  <data name="DiagnosticClosed" xml:space="preserve">
+    <value>未监听，请检查应用绑定地址和端口</value>
+  </data>
+  <data name="DiagnosticDisk" xml:space="preserve">
+    <value>部署盘可用空间 · {0}</value>
+  </data>
+  <data name="DiagnosticDiskFailed" xml:space="preserve">
+    <value>空间不足或无法读取，请检查部署目录所在分区</value>
+  </data>
+  <data name="DiagnosticGpuUnavailable" xml:space="preserve">
+    <value>无法读取 NVIDIA GPU，请核对驱动（可选）</value>
+  </data>
+  <data name="DiagnosticHttpFailure" xml:space="preserve">
+    <value>预期 HTTP 2xx，请核对应用路径和服务日志</value>
+  </data>
+  <data name="DiagnosticListening" xml:space="preserve">
+    <value>当前服务正在监听</value>
+  </data>
+  <data name="DiagnosticMissingRuntime" xml:space="preserve">
+    <value>未检测到目标运行时，请核对 dotnet 路径和版本</value>
+  </data>
+  <data name="DiagnosticNoGpu" xml:space="preserve">
+    <value>未安装 nvidia-smi，已跳过可选检查</value>
+  </data>
+  <data name="DiagnosticNoResponse" xml:space="preserve">
+    <value>未收到 HTTP 响应，请核对监听范围、网络、防火墙和 TLS</value>
+  </data>
+  <data name="DiagnosticOtherListener" xml:space="preserve">
+    <value>监听进程与服务不符，请检查端口冲突</value>
+  </data>
+  <data name="DiagnosticReadFailed" xml:space="preserve">
+    <value>SSH 已连接，但未能读取诊断数据。请检查远端工具和目录权限。</value>
+  </data>
+  <data name="DiagnosticRedirect" xml:space="preserve">
+    <value>未跟随重定向，请核对访问路径及协议</value>
+  </data>
+  <data name="DiagnosticServiceFailed" xml:space="preserve">
+    <value>请核对服务归属、启动状态及重启记录</value>
+  </data>
+  <data name="DiagnosticUnconfigured" xml:space="preserve">
+    <value>未配置，已跳过</value>
+  </data>
+  <data name="DiagnosticUnverified" xml:space="preserve">
+    <value>未能确认服务或监听归属，已跳过请求</value>
+  </data>
+  <data name="HistoryReadOnly" xml:space="preserve">
+    <value>本次记录仅供查看。</value>
+  </data>
+  <data name="NoReleaseTasks" xml:space="preserve">
+    <value>暂无可显示的部署任务</value>
+  </data>
+  <data name="ReceiptMalformed" xml:space="preserve">
+    <value>远端发布回执无效，已停止操作。</value>
+  </data>
+  <data name="RecoveryCheck" xml:space="preserve">
+    <value>检查中断与恢复</value>
+  </data>
+  <data name="RecoveryClear" xml:space="preserve">
+    <value>未发现中断的部署。</value>
+  </data>
+  <data name="RecoveryConfirm" xml:space="preserve">
+    <value>将尝试恢复上次服务、目录与启动状态，期间服务可能短暂停止。继续吗？</value>
+  </data>
+  <data name="RecoveryFinished" xml:space="preserve">
+    <value>已核对恢复结果。</value>
+  </data>
+  <data name="RecoveryManual" xml:space="preserve">
+    <value>当前服务正在操作中或现场需要人工核查，未执行恢复。</value>
+  </data>
+  <data name="RecoveryUnchanged" xml:space="preserve">
+    <value>已取消，保留现场。</value>
+  </data>
+  <data name="ReleaseAlreadyDone" xml:space="preserve">
+    <value>已核实远端成功回执，跳过重复部署。</value>
+  </data>
+  <data name="ReleaseArtifactChanged" xml:space="preserve">
+    <value>部署包内容或架构已改变，请重新发起部署。</value>
+  </data>
+  <data name="ReleaseAuto" xml:space="preserve">
+    <value>自动选择</value>
+  </data>
+  <data name="ReleaseBuildFormat" xml:space="preserve">
+    <value>将执行本地项目构建并只读比较服务器上的文件，是否继续？
+{0}
+{1} · {2}</value>
+  </data>
+  <data name="ReleaseChangedFormat" xml:space="preserve">
+    <value>{0} · {1} 的关联、主机或服务配置已变更，请重新发起部署。</value>
+  </data>
+  <data name="ReleaseCheckRecovery" xml:space="preserve">
+    <value>请在版本记录中检查中断的部署。</value>
+  </data>
+  <data name="ReleaseDelta" xml:space="preserve">
+    <value>增量上传</value>
+  </data>
+  <data name="ReleaseDismiss" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="ReleaseFull" xml:space="preserve">
+    <value>全量上传</value>
+  </data>
+  <data name="ReleaseHeadChanged" xml:space="preserve">
+    <value>远端发布记录已变化，停止续发。请核对当前版本。</value>
+  </data>
+  <data name="ReleaseHistory" xml:space="preserve">
+    <value>部署任务中心</value>
+  </data>
+  <data name="ReleaseModeHelp" xml:space="preserve">
+    <value>点击切换上传方式。自动模式比较文件并在有收益时使用增量，完整性校验始终启用。</value>
+  </data>
+  <data name="ReleasePendingFormat" xml:space="preserve">
+    <value>发现 {0} 条未完成的部署记录，可在部署任务中心核对后继续。</value>
+  </data>
+  <data name="ReleasePreview" xml:space="preserve">
+    <value>部署文件对比</value>
+  </data>
+  <data name="ReleaseTimeline" xml:space="preserve">
+    <value>部署时间 · 完成数 / 总数</value>
+  </data>
+  <data name="ReleaseUnreadableFormat" xml:space="preserve">
+    <value>有 {0} 条部署记录无法读取，已跳过。</value>
+  </data>
+  <data name="ResumeRelease" xml:space="preserve">
+    <value>核对并继续未完成的部署包</value>
+  </data>
+  <data name="ResumeRemainingFormat" xml:space="preserve">
+    <value>还有 {0} 个部署包待核对或继续。已完成的包将跳过。</value>
+  </data>
+  <data name="TaskBlocked" xml:space="preserve">
+    <value>未完成</value>
+  </data>
+  <data name="TaskDone" xml:space="preserve">
+    <value>已完成</value>
+  </data>
+  <data name="TaskPrepared" xml:space="preserve">
+    <value>已准备</value>
+  </data>
+  <data name="TaskQueued" xml:space="preserve">
+    <value>等待部署</value>
+  </data>
+  <data name="TaskUnconfirmed" xml:space="preserve">
+    <value>待核验</value>
+  </data>
+  <data name="ReleaseFilePath" xml:space="preserve">
+    <value>相对路径</value>
+  </data>
+  <data name="ReleaseHideUnchanged" xml:space="preserve">
+    <value>隐藏未变化文件</value>
+  </data>
+  <data name="ReleaseHistoryGap" xml:space="preserve">
+    <value>较新的部署记录无法核验，当前记录仅供查看。</value>
+  </data>
 </root>

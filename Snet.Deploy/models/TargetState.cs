@@ -58,5 +58,9 @@ public enum TargetState
     /// <summary>正在订阅服务日志。</summary>
     FollowLogs,
     /// <summary>正在读取最近服务日志。</summary>
-    RecentLogs
+    RecentLogs,
+    /// <summary>正在只读核对部署包与当前版本的文件差异。</summary>
+    Comparing,
+    /// <summary>只读检查未完成的服务切换，尚未获得恢复授权。</summary>
+    InspectingRelease
 }

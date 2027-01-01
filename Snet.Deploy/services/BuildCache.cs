@@ -4,7 +4,8 @@ namespace Snet.Deploy;
 /// 在同一批次内复用相同来源、架构、入口和目标框架的发布包。
 /// </summary>
 /// <param name="token">上层传入的取消令牌。</param>
-sealed class BuildCache(CancellationToken token) : IAsyncDisposable
+/// <param name="session">可选发布单。回收缓存前须等待共用的指纹计算释放 ZIP。</param>
+sealed class BuildCache(CancellationToken token, ReleaseSession? session = null) : IAsyncDisposable
 {
     readonly Lazy<string> root = new(() => Directory.CreateTempSubdirectory("snet-").FullName);
     readonly Dictionary<(string, int, string, string), Task<string>> builds = [];
@@ -47,6 +48,8 @@ sealed class BuildCache(CancellationToken token) : IAsyncDisposable
         }
         // 发布失败由等待该包的服务器报告。取消单台服务器不会取消其他主机复用的构建。
         await Task.WhenAll(pending).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (session != null)
+            await session.DrainAsync().ConfigureAwait(false);
         if (!root.IsValueCreated) return;
         try
         {

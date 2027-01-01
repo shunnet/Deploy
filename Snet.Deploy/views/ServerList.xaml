@@ -304,6 +304,9 @@
                                                                                     Property="Kind"
                                                                                     Value="PencilOutline"/>
                                                                             </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Glyph}" Value="heart-pulse">
+                                                                                <Setter Property="Kind" Value="HeartPulse"/>
+                                                                            </DataTrigger>
                                                                             <DataTrigger
                                                                                 Binding="{Binding Glyph}"
                                                                                 Value="fingerprint">

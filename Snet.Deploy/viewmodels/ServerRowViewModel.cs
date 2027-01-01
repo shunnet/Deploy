@@ -89,6 +89,9 @@ internal sealed class ServerRowViewModel : BindNotify
     /// <summary>连接测试只允许在可用的服务器上发起。</summary>
     public bool CanTest => !Busy && !owner.Saving;
 
+    /// <summary>预检、部署预约或保存期间禁止发起文件对比及恢复检查。</summary>
+    public bool CanCheckRelease => Server.SshVerified && CanTest;
+
     /// <summary>诊断过程结束后仍要显示尚未解决的部署失败。</summary>
     bool DeploymentFailed => !Busy && Server.State != TargetState.Offline && Server.LastDeployment == DeploymentOutcome.Failed;
 
@@ -104,6 +107,8 @@ internal sealed class ServerRowViewModel : BindNotify
         TargetState.Connecting => PackIconKind.LanConnect,
         TargetState.ConfiguringNetwork => PackIconKind.IpNetworkOutline,
         TargetState.Checking => PackIconKind.ClipboardCheckOutline,
+        TargetState.Comparing => PackIconKind.FileCompare,
+        TargetState.InspectingRelease => PackIconKind.BackupRestore,
         TargetState.Restoring => PackIconKind.Undo,
         _ when Busy => PackIconKind.ProgressClock,
         _ => PackIconKind.ClockOutline

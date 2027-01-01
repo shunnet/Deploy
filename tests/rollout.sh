@@ -109,6 +109,21 @@ reject() {
   fi
   grep -Fq "$expected" "$root/rejected" || { cat "$root/rejected" >&2; exit 1; }
 }
+inspect_expect() {
+  local expected="SNET_INSPECT $1 $2 $3"
+  if [ "$1" = clean ]; then expected+=" $4"; fi
+  action=inspect bash "$root/run.sh" > "$root/inspection"
+  test "$(head -n 1 "$root/inspection")" = "$expected" ||
+    { echo "Expected $expected"; cat "$root/inspection"; exit 1; }
+}
+# SIGKILL bypasses every cleanup hook. Only persisted state survives the next shell.
+interrupt() {
+  local result=0
+  awk -v at="$3" '{print} $0==at {print "kill -KILL \"$$\""; found++} END {exit found!=1}' \
+      "$root/run.sh" > "$root/abrupt.sh"
+  action="$1" id="$(printf '%032d' "$2")" bash "$root/abrupt.sh" > "$root/killed" 2>&1 || result=$?
+  test "$result" = 137 || { cat "$root/killed"; exit 1; }
+}
 # Restrict probing and package operations to fixtures.
 sed 's@^for runtime in .*@for runtime in "$root/bin/dotnet"; do@' Snet.Deploy/services/runtime.sh > "$root/probe.sh"
 test "$(net=30 bash "$root/probe.sh")" = "x64 - core ok ok" || test "$(net=30 bash "$root/probe.sh")" = "arm64 - core ok ok"
@@ -145,6 +160,10 @@ check_install 'python3 util-linux' 0 "$apt_trace"$'\nSNET_INSTALL:done'
 check_install 'dotnet-sdk-11.0' 0 "$sdk_trace"$'\nSNET_INSTALL:done'
 check_install 'dotnet-sdk-11.0' 42 "$sdk_trace"
 echo "OK isolated runtime detection, installation stages and failed SDK exit status"
+base="$root/uncreated" inspect_expect clean - - -
+base="$root/uncreated" expectedHead="$(printf '%032d' 71)" reject 'Deployment head changed' run deploy 72
+test ! -e "$root/uncreated"
+inspect_expect clean - - -
 run check 0 > "$root/check-output"
 grep -Fxq SNET_PREFLIGHT_OK "$root/check-output"
 reject 'No managed unit' run rollback 1
@@ -207,12 +226,14 @@ mv "$root/hidden" "$unit"
 (
   exec 7<"$root/units/.snet-sample.lock"
   flock -n 7
+  inspect_expect busy - -
   reject 'Service is busy' run deploy 3
   command=stop reject 'Service is busy' run manage 0
 )
 (
   exec 7<"$base/.snet-lock"
   flock -n 7
+  inspect_expect busy - -
   reject 'Directory is busy' run deploy 3
   command=stop reject 'Directory is busy' run manage 0
 )
@@ -592,6 +613,143 @@ PY
 )
 echo "OK 256 nested site files, independent 2 MiB model and SQLite integrity after a same-version deployment"
 
+# Crash recovery uses the same service locks, no cached shell state or mutable
+# package-supplied unit. These tests run with both manager scopes stubbed.
+(
+  export base="$root/power-loss" service=powerloss version=1.0 scope=user description=original
+  manager="$HOME/.config/systemd/user"
+  journal="$manager/.snet-$service.transaction"
+  unit="$manager/$service.service"
+  snapshot="$manager/.snet-$service.previous"
+  receipt="$manager/.snet-$service.receipt"
+  serial() { printf '%032d' "$1"; }
+  confirmed() (
+    cd "$base/current"
+    export testPid=$BASHPID
+    inspect_expect clean "$(serial "$1")" - "$(serial "$1")"
+  )
+  package initial
+  interrupt deploy 70 'manage restart "$service.service"'
+  inspect_expect pending - "$(serial 70)"
+  for operation in check deploy rollback manage; do
+    command=restart reject 'Unfinished transaction' run "$operation" 80
+  done
+  reject 'Transaction changed' run recover 80
+  run recover 70
+  test ! -e "$unit" && test ! -L "$base/current"
+  test ! -e "$journal"
+  test "$(cat "$base/backups/$(serial 70)/Demo.dll")" = initial
+  inspect_expect clean - - -
+  reject 'No pending transaction' run recover 70
+
+  # Both clients saw no head. A competing deployment commits between the
+  # first client's preflight and lock acquisition; only the winner may publish.
+  sed '/^# Lock the service as well as the directory/i\action=deploy id="$(printf "%032d" 71)" expectedHead=- bash "$root/run.sh"' \
+    "$root/run.sh" > "$root/competitor.sh"
+  action=deploy id="$(serial 80)" expectedHead=- reject 'Deployment head changed' bash "$root/competitor.sh"
+  test ! -e "$base/backups/$(serial 80)"
+  confirmed 71
+  expectedHead='' reject 'Invalid expected deployment head' run deploy 80
+  expectedHead=ABCDEF0123456789abcdef0123456789 reject 'Invalid expected deployment head' run deploy 80
+  inspect_expect clean - - "$(serial 71)"
+  (cd "$base/current"; export testPid=$BASHPID
+   echo changed > Demo.dll
+   inspect_expect clean - - "$(serial 71)"
+   printf initial > Demo.dll)
+  confirmed 71
+  cp "$unit" "$root/power-original"
+  cp "$receipt" "$root/power-original.receipt"
+  printf 'broken\n' >> "$receipt"
+  inspect_expect manual - -
+  expectedHead="$(serial 71)" reject 'Invalid deployment receipt' run deploy 72
+  command=stop reject 'Invalid deployment receipt' run manage 0
+  test -f "$root/active"
+  cp "$root/power-original.receipt" "$receipt"
+  echo preserve > "$base/current/site"
+  package update
+  expectedHead="$(serial 71)" interrupt deploy 72 '    manage stop "$service.service"'
+  test ! -f "$root/active"
+  inspect_expect pending - "$(serial 72)"
+  test ! -f "$root/active"
+  run recover 72
+  test -f "$root/active"
+  confirmed 71
+  cmp "$receipt" "$root/power-original.receipt"
+
+  interrupt deploy 73 '    move_release "$stage" "$dest" "$replace"'
+  test "$(cat "$base/current/Demo.dll")" = update
+  stage="$base/backups/$(serial 73)"
+  test "$(cat "$stage/Demo.dll")" = initial
+  inspect_expect pending - "$(serial 73)"
+  cp "$journal" "$root/record"
+  printf 'broken\n' >> "$journal"
+  inspect_expect manual - -
+  reject 'Transaction, release' run recover 73
+  cp "$root/record" "$journal"
+  mv "$stage" "$root/swapped"
+  ln -s "$root/swapped" "$stage"
+  inspect_expect manual - -
+  reject 'Transaction, release' run recover 73
+  rm "$stage"
+  mv "$root/swapped" "$stage"
+  echo '# manual edit' >> "$unit"
+  inspect_expect manual - -
+  reject 'Transaction, release' run recover 73
+  cmp "$journal" "$root/record"
+  test "$(cat "$base/current/Demo.dll")" = update
+  cp "$root/power-original" "$unit"
+  echo altered > "$stage/Demo.dll"
+  inspect_expect manual - -
+  reject 'Transaction, release' run recover 73
+  printf initial > "$stage/Demo.dll"
+  interrupt recover 73 '    switch_link "$previous" previous || failed=1'
+  inspect_expect pending - "$(serial 73)"
+  run recover 73
+  confirmed 71
+  test "$(cat "$base/current/site")" = preserve
+  test "$(cat "$stage/Demo.dll")" = update
+  cmp "$unit" "$root/power-original"
+
+  export version=2.0 description=next enable=disable
+  interrupt deploy 74 '    switch_link "$old" previous'
+  inspect_expect pending - "$(serial 74)"
+  test "$(readlink "$base/previous")" = releases/1.0
+  test ! -f "$root/enabled"
+  run recover 74
+  confirmed 71
+  test ! -L "$base/previous"
+  test ! -e "$snapshot"
+  cmp "$unit" "$root/power-original"
+  test -f "$root/enabled"
+  interrupt deploy 75 'admin mv -Tf -- "$journal" "$receipt"'
+  confirmed 75
+  test ! -e "$journal"
+  reject 'No pending transaction' run recover 75
+  cp "$unit" "$root/power-new"
+  cp "$snapshot" "$root/power-snapshot"
+  command=stop run manage 0
+  inspect_expect clean - - "$(serial 75)"
+  expectedHead=- reject 'Deployment head changed' run deploy 80
+  test ! -f "$root/active"
+  restoreConfiguration=1 interrupt rollback 76 '    switch_link "$old" previous'
+  inspect_expect pending - "$(serial 76)"
+  run recover 76
+  test ! -f "$root/active"
+  test ! -f "$root/enabled"
+  cmp "$unit" "$root/power-new"
+  cmp "$snapshot" "$root/power-snapshot"
+  test "$(cat "$base/current/Demo.dll")" = update
+  test "$(cat "$base/previous/Demo.dll")" = initial
+  command=start run manage 0
+  confirmed 75
+  run rollback 77
+  (cd "$base/current"; export testPid=$BASHPID; inspect_expect clean - - "$(serial 77)")
+  expectedHead="$(serial 75)" reject 'Deployment head changed' run deploy 80
+  test "$(cat "$base/current/Demo.dll")" = initial
+  echo 'OK deployment head under lock, missing head, competing commit, stopped service and rollback'
+  echo 'OK SIGKILL, read-only inspection, unit and backup mismatch, recovery retry, durable commit and rollback'
+)
+
 # A successful deployment is the only time the tool may prune registered backups.
 (
   unset backupLimit
@@ -685,13 +843,17 @@ echo "OK 256 nested site files, independent 2 MiB model and SQLite integrity aft
   test "$(cat "$(backup_path 60)/Demo.dll")" = clean
   test -d "$(backup_path 56)"
   test "$(cat "$base/current/Demo.dll")" = bad
-  rm "$base/current/fail"
+  inspect_expect pending - "$(printf '%032d' 60)"
+  reject 'Unfinished transaction' run deploy 61
+  run recover 60
+  test "$(cat "$base/current/Demo.dll")" = clean
+  test "$(cat "$(backup_path 60)/Demo.dll")" = bad
   backupLimit=1 update_site 61
   backupLimit=1 update_site 62
   test ! -e "$(backup_path 56)"
   test ! -e "$(backup_path 61)"
   test -d "$(backup_path 62)"
-  test "$(cat "$(backup_path 60)/Demo.dll")" = clean
+  test "$(cat "$(backup_path 60)/Demo.dll")" = bad
 
   # A replaced registered directory and a damaged registry must never lead to unsafe deletion.
   mv "$(backup_path 62)" "$root/saved-62"

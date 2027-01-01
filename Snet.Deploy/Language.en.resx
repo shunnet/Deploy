@@ -1804,7 +1804,7 @@ Drop a server from this project to move it here.</value>
     <value>Server changed or busy. Please retry.</value>
   </data>
   <data name="ServerCountSuffix" xml:space="preserve">
-    <value> · {0} servers</value>
+    <value> · Servers {0}</value>
   </data>
   <data name="ServerDetails" xml:space="preserve">
     <value>Server details</value>
@@ -3902,5 +3902,208 @@ Drop a server from this project to move it here.</value>
   </data>
   <data name="默认网关" xml:space="preserve">
     <value>Gateway</value>
+  </data>
+  <data name="DeltaAdded" xml:space="preserve">
+    <value>Added</value>
+  </data>
+  <data name="DeltaChanged" xml:space="preserve">
+    <value>Changed</value>
+  </data>
+  <data name="DeltaFailed" xml:space="preserve">
+    <value>Incremental verification or reconstruction failed before deployment. Compare again or choose a full upload.</value>
+  </data>
+  <data name="DeltaFull" xml:space="preserve">
+    <value>Uploading the complete ZIP for this deployment.</value>
+  </data>
+  <data name="DeltaInspect" xml:space="preserve">
+    <value>Comparing the package with the current release and checking file contents.</value>
+  </data>
+  <data name="DeltaInvalid" xml:space="preserve">
+    <value>Invalid or oversized comparison manifest. Check the current release and package.</value>
+  </data>
+  <data name="DeltaObsolete" xml:space="preserve">
+    <value>Possibly obsolete · kept</value>
+  </data>
+  <data name="DeltaPack" xml:space="preserve">
+    <value>Preparing an incremental package with only new and changed files.</value>
+  </data>
+  <data name="DeltaPreserved" xml:space="preserve">
+    <value>Preserved</value>
+  </data>
+  <data name="DeltaRestore" xml:space="preserve">
+    <value>Verifying individual files and rebuilding the complete ZIP on the server before the service switch.</value>
+  </data>
+  <data name="DeltaSummaryFormat" xml:space="preserve">
+    <value>Unchanged {0} · Added {1} · Changed {2} · Preserved {3} · Possibly obsolete (kept) {4}. Estimated upload {5:N0} bytes, saving {6:N0} bytes.</value>
+  </data>
+  <data name="DeltaTransferFormat" xml:space="preserve">
+    <value>Incremental upload of {0:N0} bytes saves {1:N0} bytes compared with the full ZIP.</value>
+  </data>
+  <data name="DeltaUnchanged" xml:space="preserve">
+    <value>Unchanged</value>
+  </data>
+  <data name="DiagnoseCurrentService" xml:space="preserve">
+    <value>Diagnose current service</value>
+  </data>
+  <data name="DiagnosticAccess" xml:space="preserve">
+    <value>Deployment directory access · {0}</value>
+  </data>
+  <data name="DiagnosticAccessFailed" xml:space="preserve">
+    <value>Check that the directory exists and the SSH user has read, write and search access.</value>
+  </data>
+  <data name="DiagnosticAccessPolicy" xml:space="preserve">
+    <value>Access denied. Check the source address, Host and sign-in requirements.</value>
+  </data>
+  <data name="DiagnosticClosed" xml:space="preserve">
+    <value>No listener. Check the application binding and port.</value>
+  </data>
+  <data name="DiagnosticDisk" xml:space="preserve">
+    <value>Free deployment disk space · {0}</value>
+  </data>
+  <data name="DiagnosticDiskFailed" xml:space="preserve">
+    <value>Unavailable or full. Check the deployment volume.</value>
+  </data>
+  <data name="DiagnosticGpuUnavailable" xml:space="preserve">
+    <value>NVIDIA GPU unavailable. Check the driver (optional).</value>
+  </data>
+  <data name="DiagnosticHttpFailure" xml:space="preserve">
+    <value>Expected HTTP 2xx. Check the application path and service logs.</value>
+  </data>
+  <data name="DiagnosticListening" xml:space="preserve">
+    <value>Listening in this service</value>
+  </data>
+  <data name="DiagnosticMissingRuntime" xml:space="preserve">
+    <value>Required runtime unavailable. Check the dotnet path and version.</value>
+  </data>
+  <data name="DiagnosticNoGpu" xml:space="preserve">
+    <value>nvidia-smi unavailable. Optional check skipped.</value>
+  </data>
+  <data name="DiagnosticNoResponse" xml:space="preserve">
+    <value>No HTTP response. Check binding, connectivity, firewall and TLS.</value>
+  </data>
+  <data name="DiagnosticOtherListener" xml:space="preserve">
+    <value>Another process is listening. Check for port conflicts.</value>
+  </data>
+  <data name="DiagnosticReadFailed" xml:space="preserve">
+    <value>SSH connected, but diagnostic data could not be read. Check server tools and directory access.</value>
+  </data>
+  <data name="DiagnosticRedirect" xml:space="preserve">
+    <value>Redirect not followed. Check the path and protocol.</value>
+  </data>
+  <data name="DiagnosticServiceFailed" xml:space="preserve">
+    <value>Check unit ownership, startup state and restarts</value>
+  </data>
+  <data name="DiagnosticUnconfigured" xml:space="preserve">
+    <value>Not configured, skipped</value>
+  </data>
+  <data name="DiagnosticUnverified" xml:space="preserve">
+    <value>Service or listener ownership unverified. Request skipped.</value>
+  </data>
+  <data name="HistoryReadOnly" xml:space="preserve">
+    <value>This record is read-only.</value>
+  </data>
+  <data name="NoReleaseTasks" xml:space="preserve">
+    <value>No deployment tasks to display</value>
+  </data>
+  <data name="ReceiptMalformed" xml:space="preserve">
+    <value>Invalid deployment receipt. Operation stopped.</value>
+  </data>
+  <data name="RecoveryCheck" xml:space="preserve">
+    <value>Check for interrupted deployments</value>
+  </data>
+  <data name="RecoveryClear" xml:space="preserve">
+    <value>No interrupted deployment found.</value>
+  </data>
+  <data name="RecoveryConfirm" xml:space="preserve">
+    <value>Restore the previous service, directory and startup state? The service may briefly stop.</value>
+  </data>
+  <data name="RecoveryFinished" xml:space="preserve">
+    <value>Recovery verified.</value>
+  </data>
+  <data name="RecoveryManual" xml:space="preserve">
+    <value>The service is busy or needs manual review. Recovery was not performed.</value>
+  </data>
+  <data name="RecoveryUnchanged" xml:space="preserve">
+    <value>Cancelled. The remote state is unchanged.</value>
+  </data>
+  <data name="ReleaseAlreadyDone" xml:space="preserve">
+    <value>Remote success confirmed. Skipped redeployment.</value>
+  </data>
+  <data name="ReleaseArtifactChanged" xml:space="preserve">
+    <value>The package content or architecture has changed. Start a new deployment.</value>
+  </data>
+  <data name="ReleaseAuto" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="ReleaseBuildFormat" xml:space="preserve">
+    <value>Build the local project and compare remote files without changing them?
+{0}
+{1} · {2}</value>
+  </data>
+  <data name="ReleaseChangedFormat" xml:space="preserve">
+    <value>{0} · {1} has changed its binding, host or service settings. Start a new deployment.</value>
+  </data>
+  <data name="ReleaseCheckRecovery" xml:space="preserve">
+    <value>Check for interrupted deployments in Versions.</value>
+  </data>
+  <data name="ReleaseDelta" xml:space="preserve">
+    <value>Incremental upload</value>
+  </data>
+  <data name="ReleaseDismiss" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="ReleaseFull" xml:space="preserve">
+    <value>Full upload</value>
+  </data>
+  <data name="ReleaseHeadChanged" xml:space="preserve">
+    <value>The remote deployment record has changed. Resume stopped. Check the current version.</value>
+  </data>
+  <data name="ReleaseHistory" xml:space="preserve">
+    <value>Deployment task center</value>
+  </data>
+  <data name="ReleaseModeHelp" xml:space="preserve">
+    <value>Click to cycle upload modes. Automatic uses incremental transfer when beneficial. Integrity checks are always enabled.</value>
+  </data>
+  <data name="ReleasePendingFormat" xml:space="preserve">
+    <value>Unfinished deployments · {0}. Review and resume them in the task center.</value>
+  </data>
+  <data name="ReleasePreview" xml:space="preserve">
+    <value>Compare deployment files</value>
+  </data>
+  <data name="ReleaseTimeline" xml:space="preserve">
+    <value>Time · Done / Total</value>
+  </data>
+  <data name="ReleaseUnreadableFormat" xml:space="preserve">
+    <value>Unreadable deployment records skipped · {0}.</value>
+  </data>
+  <data name="ResumeRelease" xml:space="preserve">
+    <value>Review and resume remaining packages</value>
+  </data>
+  <data name="ResumeRemainingFormat" xml:space="preserve">
+    <value>Packages to verify or resume · {0}. Completed packages will be skipped.</value>
+  </data>
+  <data name="TaskBlocked" xml:space="preserve">
+    <value>Incomplete</value>
+  </data>
+  <data name="TaskDone" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="TaskPrepared" xml:space="preserve">
+    <value>Prepared</value>
+  </data>
+  <data name="TaskQueued" xml:space="preserve">
+    <value>Queued</value>
+  </data>
+  <data name="TaskUnconfirmed" xml:space="preserve">
+    <value>Unconfirmed</value>
+  </data>
+  <data name="ReleaseFilePath" xml:space="preserve">
+    <value>Relative path</value>
+  </data>
+  <data name="ReleaseHideUnchanged" xml:space="preserve">
+    <value>Hide unchanged files</value>
+  </data>
+  <data name="ReleaseHistoryGap" xml:space="preserve">
+    <value>A newer deployment could not be verified. This record is read-only.</value>
   </data>
 </root>

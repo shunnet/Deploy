@@ -49,6 +49,7 @@ internal sealed partial class MainWindowModel
         }));
         add("copy", App.Translate("复制服务器"), () => { EditServer(t, true); return Task.CompletedTask; });
         add("clipboard-check", App.Translate("部署预检"), () => { Select(t, 2); return Task.CompletedTask; });
+        add("heart-pulse", App.Translate("DiagnoseCurrentService"), () => RunGuardedAsync(() => DiagnoseServiceAsync(t)));
         if (t.State != TargetState.Offline)
             AddRemoteOperations(t, add);
         add("trash-2", App.Translate("移除本地记录"), () => RunGuardedAsync(async () =>
@@ -62,6 +63,32 @@ internal sealed partial class MainWindowModel
             Current = Visible().FirstOrDefault();
             Refresh();
         }));
+    }
+
+    /// <summary>只向运维窗口传递当前行和当前绑定包，离线或尚未确认的主机由调度器给出跳过原因。</summary>
+    /// <param name="server">单击更多菜单时选中的原始服务器。</param>
+    /// <returns>诊断窗口关闭并释放预约后的任务。</returns>
+    Task DiagnoseServiceAsync(Target server)
+    {
+        if (openingMaintenance || closing || loading || saving || !preview && !Writable() ||
+            !ReferenceEquals(Current, server) || !items.Any(item => ReferenceEquals(item, server)))
+            return Task.CompletedTask;
+        var profile = packages.FirstOrDefault(item => item.Id == server.ActivePackageId);
+        if (profile == null || !server.PackageIds.Contains(profile.Id))
+            throw new InvalidDataException(App.Translate("ChooseTargetPackage"));
+        var engine = new MaintenanceEngine([server], [profile], [], preview,
+            host => closing || saving || IsBusy(host) || !ReferenceEquals(Current, host) ||
+                host.ActivePackageId != profile.Id || !items.Any(item => ReferenceEquals(item, host)),
+            reservations, lifetime.Token);
+        var dialog = new MaintenanceWindow(engine, diagnose: true) { Owner = Application.Current.MainWindow };
+        try { dialog.ShowDialog(); }
+        finally
+        {
+            UpdateRow(server);
+            ResumePreflight();
+            NotifyDetails();
+        }
+        return Task.CompletedTask;
     }
 
     /// <summary>仅为尚未确认失联的服务器提供远程服务控制和回滚操作。</summary>

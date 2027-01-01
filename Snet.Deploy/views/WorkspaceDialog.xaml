@@ -147,6 +147,13 @@
                             </Grid.Resources>
                             <Border x:Name="RolloutBar" Style="{StaticResource RolloutSection}" MinHeight="44">
                                 <DockPanel>
+                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource FlatAction}" Height="32" Padding="8,0"
+                                        ToolTip="{snet:Loc Snet.Deploy:Language:ReleaseModeHelp}" Command="{Binding ModeCommand}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <md:PackIcon Kind="SwapHorizontal" Margin="0,0,6,0"/>
+                                            <snet:TextBlockEx VerticalAlignment="Center" Text="{Binding ModeLabel}"/>
+                                        </StackPanel>
+                                    </ui:Button>
                                     <md:PackIcon Kind="LayersOutline" Width="17" Height="17" Margin="0,0,8,0"/>
                                     <snet:TextBlockEx Style="{StaticResource Heading}" VerticalAlignment="Center" Text="{snet:Loc Snet.Deploy:Language:分批发布}"/>
                                     <snet:TextBlockEx Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0" Text="{Binding PolicyText}" TextWrapping="Wrap"/>

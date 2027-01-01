@@ -31,29 +31,29 @@
             <DataTemplate DataType="{x:Type local:RemoteNameViewModel}">
                 <ui:Card Style="{StaticResource Surface}" Margin="0">
                     <ui:DynamicScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="14,6">
-                            <Border Style="{StaticResource Section}" Padding="0,4">
+                        <StackPanel Margin="0,0,0,12">
+                            <Border Style="{StaticResource DetailBar}" Padding="12,0">
                                 <DockPanel MinHeight="32">
                                     <md:PackIcon Kind="FolderOpenOutline" Margin="0,0,8,0"/>
                                     <snet:TextBlockEx VerticalAlignment="Center" Text="{Binding Parent}" ToolTip="{Binding Parent}" TextTrimming="CharacterEllipsis"/>
                                 </DockPanel>
                             </Border>
-                            <DockPanel Margin="0,12,0,6">
+                            <DockPanel Margin="12,12,12,6">
                                 <md:PackIcon Kind="PencilOutline" Style="{StaticResource FieldIcon}"/>
                                 <snet:TextBlockEx Text="{local:Text '名称','Name'}" FontWeight="SemiBold"/>
                             </DockPanel>
-                            <snet:TextBoxEx x:Name="RemoteName" Style="{StaticResource ToolInput}" Loaded="OnRemoteNameLoaded"
+                            <snet:TextBoxEx x:Name="RemoteName" Style="{StaticResource ToolInput}" Loaded="OnRemoteNameLoaded" Margin="12,0"
                                             AutomationProperties.Name="{local:Text '名称','Name'}"
                                             Text="{Binding Name,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"/>
-                            <ContentPresenter Style="{StaticResource EditorError}" Margin="0,6,0,0" Content="{Binding Error}"/>
+                            <ContentPresenter Style="{StaticResource EditorError}" Margin="12,6,12,0" Content="{Binding Error}"/>
                         </StackPanel>
                     </ui:DynamicScrollViewer>
                 </ui:Card>
             </DataTemplate>
             <DataTemplate DataType="{x:Type local:FileConflictViewModel}">
                 <ui:Card Style="{StaticResource Surface}" Margin="0">
-                    <DockPanel Margin="6">
-                        <Border DockPanel.Dock="Top" Style="{StaticResource Section}" Padding="8,4" Margin="0,0,0,4">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource DetailBar}" Height="Auto" MinHeight="44" Padding="12,5">
                             <DockPanel MinHeight="34">
                                 <md:PackIcon Kind="FileAlertOutline" Margin="0,0,8,0"/>
                                 <snet:TextBoxEx Style="{StaticResource Readout}" VerticalAlignment="Center" MaxHeight="58" Padding="0,2"
@@ -62,7 +62,7 @@
                                                 Text="{Binding Path,Mode=OneWay}"/>
                             </DockPanel>
                         </Border>
-                        <ui:ListView x:Name="ConflictOptions" Style="{StaticResource FlatList}" SelectionMode="Single"
+                        <ui:ListView x:Name="ConflictOptions" Style="{StaticResource FlatList}" SelectionMode="Single" Margin="6"
                                      AutomationProperties.Name="{local:Text '处理方式','Conflict resolution'}"
                                      ItemsSource="{Binding Options}" SelectedItem="{Binding Selected,Mode=TwoWay}">
                             <ui:ListView.ItemTemplate>
@@ -96,8 +96,8 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type local:RemotePropertiesViewModel}">
                 <ui:Card Style="{StaticResource Surface}" Margin="0">
-                    <DockPanel Margin="6">
-                        <Border DockPanel.Dock="Top" Style="{StaticResource Section}" Padding="8,0,0,6" Margin="0,0,0,4">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
                             <DockPanel>
                                 <ui:Button x:Name="CopyMetadata" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}"
                                            Margin="6,0,0,0" ToolTip="{local:Text '复制全部属性','Copy all properties'}" Command="{Binding CopyCommand}">
@@ -107,7 +107,7 @@
                                 <snet:TextBlockEx Style="{StaticResource Heading}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
                             </DockPanel>
                         </Border>
-                        <ui:ListView Style="{StaticResource FlatList}" ItemsSource="{Binding Rows}"
+                        <ui:ListView Style="{StaticResource FlatList}" ItemsSource="{Binding Rows}" Margin="6"
                                      AutomationProperties.Name="{local:Text '属性','Properties'}">
                             <ui:ListView.ItemTemplate>
                                 <DataTemplate>

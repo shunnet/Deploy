@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -55,6 +56,29 @@ internal static class MenuPreviewChecks
         await PopupAsync(popup, open);
         if (menu.IsOpen != open || (menu.Content is FrameworkElement { IsVisible: true }) != open)
             throw new InvalidOperationException($"Flyout {menu.Name} binding out of sync: open={menu.IsOpen}, popup={popup.IsOpen}");
+        if (open)
+            CheckSpacing((Panel)menu.Content);
         return popup;
+    }
+
+    /// <summary>量取标题线、首末操作行和内框之间的实际距离，避免面板与行外距重复计算。</summary>
+    /// <param name="menu">工作台中已展开且完成布局的操作菜单。</param>
+    static void CheckSpacing(Panel menu)
+    {
+        var heading = (Border)menu.Children[0];
+        var actions = PreviewChecks.Descendants(menu).OfType<Ui.Button>().Where(button => button.IsVisible).ToArray();
+        if (actions.Length == 0 || heading.BorderThickness != new Thickness(0, 0, 0, 1) ||
+            Math.Abs(heading.ActualWidth - menu.ActualWidth) > 1)
+            throw new InvalidOperationException("Menu heading divider or actions missing");
+        var first = actions[0].TransformToAncestor(menu).TransformBounds(new Rect(actions[0].RenderSize));
+        double top = first.Top - heading.TranslatePoint(new Point(0, heading.ActualHeight), menu).Y;
+        double right = menu.ActualWidth - first.Right;
+        // 服务器长菜单的末行可被视口裁剪，改测滚动视口边缘与行外距。
+        double bottom = menu.ActualHeight - actions[^1].TranslatePoint(new Point(0, actions[^1].ActualHeight), menu).Y;
+        if (menu.Children[1] is Ui.ListView list && ItemsControl.ContainerFromElement(list, actions[0]) is ListViewItem row)
+            bottom = menu.ActualHeight - list.TranslatePoint(new Point(0, list.ActualHeight), menu).Y + row.Margin.Bottom;
+        double[] gaps = [first.Left, top, right, bottom];
+        if (gaps.Any(gap => Math.Abs(gap - 4) > 1) || gaps.Max() - gaps.Min() > 1)
+            throw new InvalidOperationException($"Menu insets: {string.Join(", ", gaps)}");
     }
 }

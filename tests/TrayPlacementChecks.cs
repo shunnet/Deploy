@@ -51,12 +51,14 @@ internal static class TrayPlacementChecks
         var screen = new Rect(0, 0, 1920, 1032);
         var shadow = new Thickness(12, 10, 12, 10);
         foreach (bool left in new[] { true, false })
+        foreach (int gap in new[] { 0, 8 })
         {
-            var row = new Rect(left ? 1435 : 219, 694, 266, 33);
+            // 根菜单底边靠近任务栏，服务器入口之后有两条分隔线。兼测原始尺寸与新增的上下留白。
+            var row = new Rect(left ? 1435 : 219, 694 - 2 * gap, 266, 33);
             var path = new List<Rect>();
             foreach (int width in new[] { 124, 149, 148, 136, 136, 136, 136, 136, 136, 244, 154, 120, 158 })
             {
-                int height = path.Count switch { 10 => 266, 12 => 360, _ => 41 };
+                int height = path.Count switch { 10 => 266 + gap, 12 => 360, _ => 41 };
                 var size = new Size(width + shadow.Left + shadow.Right, height + shadow.Top + shadow.Bottom);
                 var at = TrayPlacement.Position(screen, row, size, shadow, path);
                 var content = new Rect(at.X + shadow.Left, at.Y + shadow.Top, width, height);
@@ -64,8 +66,8 @@ internal static class TrayPlacementChecks
                 var bounds = new Rect(at, size);
                 require(screen.Contains(bounds) && path.All(parent =>
                     !bounds.Contains(new Point(parent.Left + parent.Width / 2, parent.Top + parent.Height / 2))),
-                    $"tray depth {path.Count + 1} covered an earlier group");
-                row = new Rect(content.Left, content.Top + (path.Count == 11 ? 201 : 4), width, 33);
+                    $"tray depth {path.Count + 1} covered an earlier group (divider spacing {gap})");
+                row = new Rect(content.Left, content.Top + (path.Count == 11 ? 201 + gap : 4), width, 33);
             }
         }
     }

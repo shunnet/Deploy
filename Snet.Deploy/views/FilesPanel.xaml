@@ -309,7 +309,7 @@
                     </ui:Button>
                     <ui:Button x:Name="SearchToggle" Style="{StaticResource PanelTool}" Margin="1,0,0,0" Click="ToggleSearch"
                                ToolTip="{local:Text '筛选当前目录 (Ctrl+F)','Filter this folder (Ctrl+F)'}">
-                        <md:PackIcon x:Name="SearchIcon" Kind="Magnify" Width="20" Height="20" Margin="2,0,0,0"/>
+                        <md:PackIcon x:Name="SearchIcon" Kind="Magnify" Width="20" Height="20"/>
                     </ui:Button>
                 </StackPanel>
                 <Grid Margin="6,0">
@@ -670,10 +670,10 @@
                 </Grid>
                 <Grid>
                     <DockPanel>
-                        <md:PackIcon x:Name="TargetIcon" Kind="FolderCheckOutline" Margin="5,0,8,2"/>
+                        <md:PackIcon x:Name="TargetIcon" Kind="FolderCheckOutline" Margin="5,0,8,0"/>
                         <snet:TextBlockEx x:Name="TargetLabel" Text="{local:Text '目标','Target'}" Style="{StaticResource FileNote}" Margin="0,0,8,0"/>
                         <snet:TextBlockEx x:Name="TargetFolder" Text="{Binding TargetPath}" ToolTip="{Binding TargetPath}" FontWeight="SemiBold"
-                                          Margin="0,0,0,2" TextTrimming="CharacterEllipsis"/>
+                                          TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                     <DockPanel Background="{DynamicResource WindowBackgroundBrush}">
                         <DockPanel.Style>

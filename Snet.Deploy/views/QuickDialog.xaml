@@ -91,7 +91,7 @@
                             <snet:TextBoxEx Style="{StaticResource ToolInput}" MaxLength="256"
                                 Text="{Binding Description,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"/>
                         </DockPanel>
-                        <Border Style="{StaticResource DetailBar}" Padding="0" Margin="0,0,0,8">
+                        <Border Style="{StaticResource DetailBar}" Height="Auto" Padding="0,8" Margin="0,0,0,8">
                             <DockPanel>
                                 <ui:Button DockPanel.Dock="Right" Style="{StaticResource PanelTool}" Click="InsertVariable"
                                     Margin="6,0,0,0" ToolTip="{local:Text '在光标处插入变量','Insert variable at caret'}">

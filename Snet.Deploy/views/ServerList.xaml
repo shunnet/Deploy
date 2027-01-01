@@ -123,14 +123,14 @@
                                                Background="{DynamicResource WindowBackgroundBrush}"
                                                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                                         <DockPanel MinWidth="212" MaxWidth="300" IsVisibleChanged="OnGroupMenuVisible" PreviewKeyDown="OnMenuKey">
-                                            <Border DockPanel.Dock="Top" Style="{StaticResource Section}" Background="Transparent">
+                                            <Border DockPanel.Dock="Top" Style="{StaticResource MenuHeading}">
                                                 <DockPanel>
-                                                    <md:PackIcon Kind="{Binding Icon}" Margin="0,0,10,0"/>
+                                                    <md:PackIcon Kind="{Binding Icon}" Margin="0,0,12,0"/>
                                                     <snet:TextBlockEx Text="{Binding Title}" FontWeight="SemiBold"
                                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Tip}"/>
                                                 </DockPanel>
                                             </Border>
-                                            <ItemsControl ItemsSource="{Binding Actions}" Margin="0,3"
+                                            <ItemsControl ItemsSource="{Binding Actions}" Margin="{StaticResource MenuListInset}"
                                                           KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
@@ -260,20 +260,20 @@
                                                Background="{DynamicResource WindowBackgroundBrush}"
                                                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                                         <DockPanel MaxHeight="460" MaxWidth="340">
-                                            <Border DockPanel.Dock="Top" Style="{StaticResource Section}" Background="Transparent">
+                                            <Border DockPanel.Dock="Top" Style="{StaticResource MenuHeading}">
                                                 <DockPanel>
-                                                    <md:PackIcon Kind="ServerNetwork" Margin="0,0,10,0"/>
+                                                    <md:PackIcon Kind="ServerNetwork" Margin="0,0,12,0"/>
                                                     <snet:TextBlockEx Text="{Binding ServiceContext}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                                 </DockPanel>
                                             </Border>
                                         <ui:ListView
                                             Style="{StaticResource FlatList}"
-                                            Margin="0,3"
+                                            Margin="{StaticResource MenuListInset}"
                                             ItemsSource="{Binding Actions}">
                                             <ui:ListView.ItemContainerStyle>
                                                 <Style TargetType="ListViewItem" BasedOn="{StaticResource WorkspaceRow}">
                                                     <Setter Property="Padding" Value="0"/>
-                                                    <Setter Property="Margin" Value="2,1"/>
+                                                    <Setter Property="Margin" Value="{StaticResource MenuRowInset}"/>
                                                 </Style>
                                             </ui:ListView.ItemContainerStyle>
                                             <ui:ListView.ItemTemplate>
@@ -284,7 +284,7 @@
                                                         AutomationProperties.Name="{Binding Title}"
                                                         HorizontalContentAlignment="Left"
                                                         HorizontalAlignment="Stretch"
-                                                        Padding="12,0,18,0">
+                                                        Padding="{StaticResource MenuActionPadding}">
                                                         <StackPanel Orientation="Horizontal">
                                                             <md:PackIcon Margin="0,0,12,0">
                                                                 <md:PackIcon.Style>

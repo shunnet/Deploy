@@ -62,7 +62,8 @@
                     <snet:TextBlockEx Text="{Binding Network.Devices.Length}" Margin="8,0,0,0" Style="{StaticResource Muted}"/>
                 </DockPanel>
             </Border>
-            <ui:ListView x:Name="Adapters" Margin="12,5,6,5" SelectionChanged="ResetDetailsScroll" Style="{StaticResource FlatList}" ItemContainerStyle="{StaticResource AdapterRow}"
+            <!-- 加上行容器的 0,3,6,3 外边距，网卡列表四周和右侧详情均留 12 DIP。 -->
+            <ui:ListView x:Name="Adapters" Margin="12,9,6,9" SelectionChanged="ResetDetailsScroll" Style="{StaticResource FlatList}" ItemContainerStyle="{StaticResource AdapterRow}"
                          ItemsSource="{Binding Network.Devices}" SelectedItem="{Binding Network.Selected,Mode=TwoWay}"
                          ScrollViewer.VerticalScrollBarVisibility="Auto">
                 <ui:ListView.ItemTemplate>

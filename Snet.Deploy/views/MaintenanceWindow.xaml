@@ -72,7 +72,7 @@
                             <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '目标设备','Servers'}"/>
                         </DockPanel>
                     </Border>
-                    <DockPanel DockPanel.Dock="Top" Margin="10,8,10,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="8,8,8,0">
                         <md:PackIcon Kind="Magnify" Style="{StaticResource FieldIcon}"/>
                         <Grid>
                             <snet:TextBoxEx x:Name="HostSearch" Style="{StaticResource ToolInput}"
@@ -99,7 +99,7 @@
                             <snet:TextBlockEx Text="{Binding Selection}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Selection}"/>
                         </DockPanel>
                     </Border>
-                    <ui:ListView x:Name="Hosts" Style="{StaticResource FlatList}" Margin="4,6" ItemsSource="{Binding Nodes}"
+                    <ui:ListView x:Name="Hosts" Style="{StaticResource FlatList}" Margin="6" ItemsSource="{Binding Nodes}"
                                  ItemContainerStyle="{StaticResource MaintenanceRow}"
                                  AutomationProperties.Name="{local:Text '按项目和组选择设备','Select servers by project and group'}">
                         <ui:ListView.ItemTemplate>
@@ -149,8 +149,8 @@
                                 Text="{local:Text '检查项可多选，服务变更和快捷命令单独执行。','Combine checks. Run service changes and quick commands separately.'}"/>
                         </DockPanel>
                     </Border>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="12,0,12,8">
-                        <Border Style="{StaticResource PanelBar}" Padding="0,10,0,0" Margin="0">
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,8">
+                        <Border Style="{StaticResource PanelBar}" Padding="12,8,12,0">
                             <ItemsControl ItemsSource="{Binding Limits}" Margin="-4,0">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
@@ -181,7 +181,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </Border>
-                        <DockPanel Style="{StaticResource FieldBar}">
+                        <DockPanel Style="{StaticResource FieldBar}" Margin="12,8,12,0">
                             <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding StopOnFailure,Mode=TwoWay}"
                                 AutomationProperties.Name="{local:Text '失败时停止后续批次','Stop subsequent batches on failure'}" VerticalAlignment="Center"/>
                             <md:PackIcon Kind="StopCircleOutline" Style="{StaticResource FieldIcon}"/>
@@ -331,7 +331,7 @@
                         <ColumnDefinition Width="56*"/>
                         <ColumnDefinition Width="44*"/>
                     </Grid.ColumnDefinitions>
-                    <ui:ListView x:Name="ResultList" Style="{StaticResource FlatList}" ItemsSource="{Binding Results}" Margin="4"
+                    <ui:ListView x:Name="ResultList" Style="{StaticResource FlatList}" ItemsSource="{Binding Results}" Margin="6"
                             ItemContainerStyle="{StaticResource MaintenanceRow}"
                             SelectedItem="{Binding Selected,Mode=TwoWay}" SelectionMode="Single" AutomationProperties.Name="{local:Text '运维结果','Maintenance results'}">
                         <ui:ListView.ItemTemplate>

@@ -11,6 +11,17 @@
             <!-- 覆盖列表、编辑器及独立弹窗中模板生成的原生滚动条，保留各自的滚动行为。 -->
             <Style TargetType="ScrollViewer" BasedOn="{StaticResource UiScrollViewer}"/>
             <Style TargetType="ScrollBar" BasedOn="{StaticResource UiScrollBar}"/>
+            <!-- 托盘的一级和级联菜单共用贴边细线。上下各 4，加上菜单项自身的 1，与悬停背景侧边等距。 -->
+            <Style x:Key="TrayDivider" TargetType="Separator">
+                <Setter Property="Margin" Value="0,4"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Separator">
+                            <Border Height="1" SnapsToDevicePixels="True" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <Style TargetType="ToolTip">
                 <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>

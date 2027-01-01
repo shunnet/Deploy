@@ -23,11 +23,12 @@
                         <snet:TextBlockEx x:Name="Summary" TextWrapping="Wrap"/>
                     </DockPanel>
                 </Border>
-                <ui:ListView Style="{StaticResource FlatList}" x:Name="PreviewList" Margin="4"
+                <ui:ListView Style="{StaticResource FlatList}" x:Name="PreviewList" Margin="6"
                             AutomationProperties.Name="{local:Text '完整执行清单','Full execution plan'}">
                     <ui:ListView.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="0,2,10,6">
+                            <!-- FlatListRow 在上下各留 6，分隔线前的 12 与两行容器之间的 12 等距。 -->
+                            <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="0,0,10,12">
                                 <StackPanel>
                                     <DockPanel>
                                         <md:PackIcon Kind="ServerNetwork" Style="{StaticResource FieldIcon}"/>

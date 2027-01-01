@@ -28,7 +28,7 @@
                 <StackPanel Orientation="Horizontal">
                     <md:PackIcon Kind="LayersOutline" Margin="0,0,8,0"/>
                     <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '批量操作','Batch actions'}"/>
-                    <Border Style="{StaticResource BarSeparator}" Margin="14,0,10,0"/>
+                    <Border Style="{StaticResource CommandSeparator}"/>
                     <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '全部部署', 'Deploy project'}"
                                Command="{Binding DeployAllCommand}">
                         <md:PackIcon Kind="PlayCircleOutline"/>
@@ -52,7 +52,7 @@
                     <snet:ComboBoxControl x:Name="ProjectPicker" Width="198" Height="34" VerticalAlignment="Center"
                         Icon="{DynamicResource ObjectsFolder}" ToolTip="{local:Text '项目范围', 'Project scope'}"
                         DisplayMemberPath="Label" ItemsSource="{Binding Projects}" SelectedItem="{Binding Project,Mode=TwoWay}"/>
-                    <Border Style="{StaticResource BarSeparator}" Margin="14,0,10,0"/>
+                    <Border Style="{StaticResource CommandSeparator}"/>
                     <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding ImportCommand}" ToolTip="{local:Text '导入并自检或恢复完整配置','Import and check or restore a backup'}">
                         <md:PackIcon Kind="FileImportOutline"/>
                     </ui:Button>
@@ -60,13 +60,13 @@
                         <ui:Flyout x:Name="ExportMenu" IsOpen="{Binding ExportMenuOpen,Mode=TwoWay}" Padding="0"
                                    Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                             <StackPanel MinWidth="230" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
-                                <Border Style="{StaticResource Section}" Background="Transparent">
+                                <Border Style="{StaticResource MenuHeading}">
                                     <StackPanel Orientation="Horizontal">
-                                        <md:PackIcon Kind="FileExportOutline" Margin="0,0,10,0"/>
+                                        <md:PackIcon Kind="FileExportOutline" Margin="0,0,12,0"/>
                                         <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '导出配置','Export configuration'}"/>
                                     </StackPanel>
                                 </Border>
-                                <StackPanel Margin="0,3">
+                                <StackPanel Margin="{StaticResource MenuListInset}">
                                     <ui:Button Style="{StaticResource WorkspaceMenuItem}" Command="{Binding ExportCommand}" CommandParameter="backup"
                                                ToolTip="{local:Text '包含本机加密凭据，仅当前 Windows 账户可恢复。','Includes protected credentials. Restore with this Windows account only.'}">
                                         <StackPanel Orientation="Horizontal">
@@ -146,10 +146,10 @@
                 </GroupBox.Header>
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="46"/>
+                        <RowDefinition Height="47"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <Border Style="{StaticResource Section}" x:Name="NavigationBar" Padding="3,6,3,5">
+                    <Border Style="{StaticResource Section}" x:Name="NavigationBar" Padding="3,6">
                         <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
                             <StackPanel Orientation="Horizontal">
                                 <ui:Button Command="{Binding TabCommand}" CommandParameter="0">
@@ -793,14 +793,14 @@
                                                    Background="{DynamicResource WindowBackgroundBrush}"
                                                    BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                                             <DockPanel MinWidth="198" MaxWidth="300">
-                                                <Border DockPanel.Dock="Top" Style="{StaticResource Section}" Background="Transparent">
+                                                <Border DockPanel.Dock="Top" Style="{StaticResource MenuHeading}">
                                                     <DockPanel>
-                                                        <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,10,0"/>
+                                                        <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,12,0"/>
                                                         <snet:TextBlockEx Text="{Binding Package.Name}" FontWeight="SemiBold"
                                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Name}"/>
                                                     </DockPanel>
                                                 </Border>
-                                                <StackPanel Margin="0,3" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
+                                                <StackPanel Margin="{StaticResource MenuListInset}" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
                                                     <ui:Button Style="{StaticResource WorkspaceMenuItem}"
                                                                Command="{Binding Tag.EditPackageCommand,ElementName=PackageFlyout}"
                                                                AutomationProperties.Name="{local:Text '编辑部署包','Edit package'}">

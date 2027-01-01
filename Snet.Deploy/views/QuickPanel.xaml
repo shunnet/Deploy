@@ -68,7 +68,7 @@
                                    ToolTip="{local:Text '添加快捷命令','New quick command'}">
                             <md:PackIcon Kind="Plus"/>
                         </ui:Button>
-                        <ui:Button x:Name="LibraryButton" Style="{StaticResource PanelTool}" Click="OpenLibraryMenu" ToolTip="{local:Text '命令库管理','Manage library'}">
+                        <ui:Button x:Name="LibraryButton" Style="{StaticResource PanelTool}" Margin="1,0,0,0" Click="OpenLibraryMenu" ToolTip="{local:Text '命令库管理','Manage library'}">
                             <md:PackIcon Kind="DotsHorizontal"/>
                         </ui:Button>
                     </StackPanel>

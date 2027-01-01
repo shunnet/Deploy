@@ -91,7 +91,7 @@ internal sealed partial class TrayMenu
             list.Add(Branch(Symbol.Open20, Translate("浏览器访问", "Open in browser"), urls =>
                 Page(urls, web, p => Action(Symbol.Globe20, p.Name + " · " + p.GetVisitAddress(server.Host),
                     () => model.OpenTrayPackageAsync(p.Id, server, "visit")))));
-        list.Add(new Separator());
+        list.Add(Divider());
         string deploy = server.LastDeployment is DeploymentOutcome.Failed or DeploymentOutcome.Succeeded ?
             Translate("重新部署", "Redeploy") : Translate("开始部署", "Deploy");
         var start = Action(Symbol.CloudArrowUp20, deploy,

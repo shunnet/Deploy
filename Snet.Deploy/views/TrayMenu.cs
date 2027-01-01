@@ -53,7 +53,7 @@ internal sealed partial class TrayMenu
         top.Header = new TextBlockEx { Text = model.Version, FontWeight = FontWeights.SemiBold, FontSize = 14 };
         Root.Items.Add(top);
         Root.Items.Add(Item(Symbol.Window20, Translate("显示主窗口", "Show main window"), window.RestoreFromTray));
-        Root.Items.Add(new Separator());
+        Root.Items.Add(Divider());
         Root.Items.Add(Branch(Symbol.Server20, Translate("服务器", "Servers"), Servers, model.TrayServers.Count > 0));
         Root.Items.Add(Branch(Symbol.Box20, Translate("部署包", "Packages"), Packages, model.PackageRows.Count > 0));
         Root.Items.Add(Branch(Symbol.CloudArrowUp20, Translate("部署任务", "Deployments"), list => Tasks(list, true)));
@@ -68,10 +68,10 @@ internal sealed partial class TrayMenu
                 workbench.OutputBox.Focus();
             }
         }));
-        Root.Items.Add(new Separator());
+        Root.Items.Add(Divider());
         Root.Items.Add(Setting(Translate("消息通知", "Notifications"), model.TraySettings.Notifications, p => p with { Notifications = !p.Notifications }));
         Root.Items.Add(Branch(Symbol.Settings20, Translate("托盘设置", "Tray settings"), Settings));
-        Root.Items.Add(new Separator());
+        Root.Items.Add(Divider());
         Root.Items.Add(Item(Symbol.Power20, Translate("退出程序", "Exit"), window.ExitFromTray));
     }
 
@@ -85,6 +85,10 @@ internal sealed partial class TrayMenu
         foreach (var update in taskUpdates.ToArray())
             update(tasks);
     }
+
+    /// <summary>仅为可见的菜单分组创建分隔线，延迟加载的占位项不占用分组留白。</summary>
+    /// <returns>使用托盘专用间距和当前主题颜色的分隔线。</returns>
+    static Separator Divider() => new() { Style = (Style)Application.Current.FindResource("TrayDivider") };
 
     /// <summary>统一图标列、命令、文本省略与键盘提示。</summary>
     /// <param name="icon">WPF-UI 矢量图标。</param>
@@ -199,11 +203,11 @@ internal sealed partial class TrayMenu
         list.Add(Setting(Translate("关闭到托盘", "Close to tray"), s.CloseToTray, p => p with { CloseToTray = !p.CloseToTray }));
         list.Add(Setting(Translate("最小化到托盘", "Minimize to tray"), s.MinimizeToTray, p => p with { MinimizeToTray = !p.MinimizeToTray }));
         list.Add(Setting(Translate("动态状态图标", "Dynamic status badge"), s.DynamicIcon, p => p with { DynamicIcon = !p.DynamicIcon }));
-        list.Add(new Separator());
+        list.Add(Divider());
         list.Add(Setting(Translate("登录 Windows 时启动", "Start at Windows sign-in"), s.StartWithWindows, p => p with { StartWithWindows = !p.StartWithWindows }));
         list.Add(Setting(Translate("启动时隐藏主窗口", "Start hidden"), s.StartHidden, p => p with { StartHidden = !p.StartHidden }));
         list.Add(Setting(Translate("单实例运行（下次启动生效）", "Single instance (next launch)"), s.SingleInstance, p => p with { SingleInstance = !p.SingleInstance }));
-        list.Add(new Separator());
+        list.Add(Divider());
         list.Add(Setting(Translate("部署成功通知", "Deployment succeeded"), s.NotifyDeploymentSuccess, p => p with { NotifyDeploymentSuccess = !p.NotifyDeploymentSuccess }));
         list.Add(Setting(Translate("部署失败通知", "Deployment failed"), s.NotifyDeploymentFailure, p => p with { NotifyDeploymentFailure = !p.NotifyDeploymentFailure }));
         list.Add(Setting(Translate("文件传输通知", "File transfers"), s.NotifyTransfer, p => p with { NotifyTransfer = !p.NotifyTransfer }));

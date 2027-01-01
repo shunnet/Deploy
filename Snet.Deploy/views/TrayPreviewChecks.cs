@@ -1,3 +1,4 @@
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -40,11 +41,13 @@ internal static class TrayPreviewChecks
             var entries = root.Items.OfType<Ui.MenuItem>().ToArray();
             if (!root.IsOpen || entries.Length != 11 || entries.Any(entry => entry.Icon == null || entry.ActualHeight < 30))
                 throw new InvalidOperationException("Tray root menu");
+            CheckDividers(root, 3);
             if (entries[0].Header is not TextBlockEx title || title.Text != model.Version ||
                 PreviewChecks.Descendants(root).OfType<TextBlockEx>().Any(text => text.Text == TrayMenu.Summary(model.GetTrayStatus())))
                 throw new InvalidOperationException("Tray statistics belong only in the tooltip");
             PreviewChecks.Capture((FrameworkElement)VisualTreeHelper.GetChild(root, 0), "tray.png");
             var options = await ExpandAsync(entries[9]);
+            CheckDividers(entries[9], 2);
             if (options.Length != 11 || !options[0].IsVisible || !entries[9].IsSubmenuOpen)
                 throw new InvalidOperationException($"Tray settings count={options.Length} menu={root.IsOpen} expanded={entries[9].IsSubmenuOpen} visible={options.FirstOrDefault()?.IsVisible}");
             PreviewChecks.Capture((FrameworkElement)((Popup)entries[9].Template.FindName("Popup", entries[9])).Child, "tray-settings.png");
@@ -59,6 +62,7 @@ internal static class TrayPreviewChecks
             var groups = await ExpandAsync(projects[0]);
             var hosts = await ExpandAsync(groups[0]);
             var actions = await ExpandAsync(hosts[0]);
+            CheckDividers(hosts[0], 1);
             if (actions.Length < 8)
                 throw new InvalidOperationException("Tray server actions");
             var packages = await ExpandAsync(actions[^2]);
@@ -127,6 +131,27 @@ internal static class TrayPreviewChecks
             model.Query = query;
             model.OpenTrayServer(original, tab);
             await model.UpdateTraySettingsAsync(settings);
+        }
+    }
+
+    /// <summary>在实际展开的菜单中检查每条细线及其与上下两个操作行之间的留白。</summary>
+    /// <param name="menu">包含可见分隔线的根菜单或菜单分支。</param>
+    /// <param name="expected">本层应有的分隔线数量。</param>
+    static void CheckDividers(ItemsControl menu, int expected)
+    {
+        var lines = menu.Items.OfType<Separator>().ToArray();
+        if (lines.Length != expected)
+            throw new InvalidOperationException($"Tray dividers: {lines.Length} / {expected}");
+        foreach (var line in lines)
+        {
+            int index = menu.Items.IndexOf(line);
+            var before = (Ui.MenuItem)menu.Items[index - 1];
+            var after = (Ui.MenuItem)menu.Items[index + 1];
+            double above = -before.TranslatePoint(new Point(0, before.ActualHeight), line).Y;
+            double below = after.TranslatePoint(new Point(), line).Y - line.ActualHeight;
+            if (!line.IsVisible || Math.Abs(line.ActualHeight - 1) > 0.5 || Math.Abs(line.ActualWidth - before.ActualWidth) > 1 ||
+                Math.Abs(above - 4) > 1 || Math.Abs(below - 4) > 1 || Math.Abs(above - below) > 1)
+                throw new InvalidOperationException($"Tray divider {index}: {line.RenderSize}, row {before.RenderSize}, gaps {above}/{below}");
         }
     }
 

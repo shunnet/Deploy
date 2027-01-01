@@ -148,7 +148,7 @@
             </Border>
             <ui:DynamicScrollViewer x:Name="ChecksScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                     DataContext="{Binding PreflightItems}" DataContextChanged="ResetResultsScroll">
-                <ItemsControl x:Name="Checks" Margin="12,8,12,0" ItemsSource="{Binding}"/>
+                <ItemsControl x:Name="Checks" Margin="8,8,8,0" ItemsSource="{Binding}"/>
             </ui:DynamicScrollViewer>
         </DockPanel>
         <DockPanel Visibility="{Binding VersionsVisible,Converter={StaticResource Visible}}">
@@ -180,7 +180,7 @@
             </Border>
             <ui:DynamicScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                     DataContext="{Binding ReleaseItems}" DataContextChanged="ResetResultsScroll">
-                <ItemsControl x:Name="Releases" Margin="12,8,12,0" ItemsSource="{Binding}"/>
+                <ItemsControl x:Name="Releases" Margin="8,8,8,0" ItemsSource="{Binding}"/>
             </ui:DynamicScrollViewer>
         </DockPanel>
         <DockPanel Margin="12,44,12,0" VerticalAlignment="Center" HorizontalAlignment="Center">

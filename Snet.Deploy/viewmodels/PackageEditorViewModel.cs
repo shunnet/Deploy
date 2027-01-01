@@ -67,7 +67,7 @@ internal sealed class PackageEditorViewModel : EditorViewModel
             if (revision != sourceRevision || ManualSource)
                 return;
             if (result.Net is < 6 or > 30)
-                throw new InvalidDataException(Translate("仅支持 .NET 6 至 30", "Select .NET 6 through 30"));
+                throw new InvalidDataException(App.Translate("SelectNET6Through30"));
             IsDetecting = false;
             Publish.Entry = result.Entry;
             Publish.Net = result.Net;
@@ -93,7 +93,7 @@ internal sealed class PackageEditorViewModel : EditorViewModel
             Publish.Entry = "";
             // 用户可能只是暂时清空了来源。尚未手动填值时，更换文件应继续自动识别。
             retryDetection = true;
-            Error = ex.Message + Translate("，请检查来源或手动设置入口和版本。", ". Check source or set entry and version manually.");
+            Error = ex.Message + App.Translate("CheckSourceOrSetEntryVersion");
         }
         finally { if (revision == sourceRevision) IsDetecting = false; }
     }
@@ -184,7 +184,7 @@ internal sealed class PackageEditorViewModel : EditorViewModel
         packageId = original?.Id;
         Section = 0;
         SectionCommand = new RelayCommand<string>(index => Section = index == "1" ? 1 : 0);
-        Title = original == null ? Translate("添加部署包", "Add package") : Translate("编辑部署包", "Edit package");
+        Title = original == null ? App.Translate("添加部署包") : App.Translate("编辑部署包");
         var draft = (original?.Settings ?? new Target { Service = "", Folder = "" }) with { Name = original?.Name ?? "" };
         description = draft.UnitDescription;
         delay = draft.RestartSeconds;
@@ -193,7 +193,7 @@ internal sealed class PackageEditorViewModel : EditorViewModel
             try
             {
                 if (IsDetecting)
-                    throw new InvalidDataException(Translate("正在识别发布来源，请稍候", "Reading source, please wait"));
+                    throw new InvalidDataException(App.Translate("ReadingSourcePleaseWait"));
                 if (EditingUnit)
                     ApplyUnit();
                 else
@@ -218,7 +218,7 @@ internal sealed class PackageEditorViewModel : EditorViewModel
                 if (!string.IsNullOrWhiteSpace(text))
                 {
                     if (IsDetecting)
-                        throw new InvalidDataException(Translate("正在识别发布来源，请稍候", "Reading source, please wait"));
+                        throw new InvalidDataException(App.Translate("ReadingSourcePleaseWait"));
                     EditingUnit = true;
                     UnitText = text;
                 }
@@ -281,14 +281,14 @@ internal sealed class PackageEditorViewModel : EditorViewModel
     protected override Task CommitAsync()
     {
         if (IsDetecting)
-            throw new InvalidDataException(Translate("正在识别发布来源，请稍候", "Reading source, please wait"));
+            throw new InvalidDataException(App.Translate("ReadingSourcePleaseWait"));
         if (EditingUnit)
             ApplyUnit();
         if (Publish.Net is < 6 or > 30)
         {
             Section = 0;
             ManualSource = true;
-            throw new InvalidDataException(Translate("请选择 .NET 主版本（6 至 30）", "Select a .NET major version (6–30)"));
+            throw new InvalidDataException(App.Translate("SelectNETMajorVersion630"));
         }
         var values = Draft;
         var target = values with
@@ -304,9 +304,9 @@ internal sealed class PackageEditorViewModel : EditorViewModel
         };
         target.Validate();
         if (!SourceInfo.IsLocalPath(target.Source))
-            throw new InvalidDataException(Translate("需要本机绝对路径", "Use an absolute local path"));
+            throw new InvalidDataException(App.Translate("需要本机绝对路径"));
         if (!target.IsZip && !target.Source.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(Translate("请选择 .csproj 或 .zip", "Choose a .csproj or .zip"));
+            throw new InvalidDataException(App.Translate("ChooseCsprojOrZip"));
         return save(PackageProfile.From(target, target.Name, packageId));
     }
 

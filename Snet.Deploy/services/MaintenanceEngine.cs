@@ -60,20 +60,20 @@ internal sealed partial class MaintenanceEngine
     /// <returns>界面和报告共用的名称。</returns>
     internal static string Label(MaintenanceTask task) => task switch
     {
-        MaintenanceTask.SystemInfo => Translate("系统与硬件", "System & hardware"),
-        MaintenanceTask.Dotnet => Translate(".NET 环境", ".NET environment"),
-        MaintenanceTask.Gpu => Translate("GPU 驱动与 CUDA", "GPU driver & CUDA"),
-        MaintenanceTask.Disk => Translate("磁盘与挂载", "Disks & mounts"),
-        MaintenanceTask.Resources => Translate("资源快照", "Resource snapshot"),
-        MaintenanceTask.Versions => Translate("软件版本", "Software versions"),
-        MaintenanceTask.ServiceStatus => Translate("服务状态", "Service status"),
-        MaintenanceTask.Start => Translate("启动服务", "Start service"),
-        MaintenanceTask.Stop => Translate("停止服务", "Stop service"),
-        MaintenanceTask.Restart => Translate("分批重启", "Rolling restart"),
-        MaintenanceTask.Diagnostics => Translate("服务诊断", "Diagnostics"),
-        MaintenanceTask.Logs => Translate("收集日志", "Collect logs"),
-        MaintenanceTask.QuickCommand => Translate("快捷命令", "Quick command"),
-        _ => throw new InvalidDataException(Translate("未知任务", "Unknown task"))
+        MaintenanceTask.SystemInfo => App.Translate("系统与硬件"),
+        MaintenanceTask.Dotnet => App.Translate("NETEnvironment"),
+        MaintenanceTask.Gpu => App.Translate("GPUDriverCUDA"),
+        MaintenanceTask.Disk => App.Translate("磁盘与挂载"),
+        MaintenanceTask.Resources => App.Translate("资源快照"),
+        MaintenanceTask.Versions => App.Translate("软件版本"),
+        MaintenanceTask.ServiceStatus => App.Translate("服务状态"),
+        MaintenanceTask.Start => App.Translate("启动服务"),
+        MaintenanceTask.Stop => App.Translate("停止服务"),
+        MaintenanceTask.Restart => App.Translate("分批重启"),
+        MaintenanceTask.Diagnostics => App.Translate("服务诊断"),
+        MaintenanceTask.Logs => App.Translate("收集日志"),
+        MaintenanceTask.QuickCommand => App.Translate("快捷命令"),
+        _ => throw new InvalidDataException(App.Translate("未知任务"))
     };
 
     /// <summary>检查批次参数与命令可信来源，防止重放含写入的混合方案。</summary>
@@ -83,18 +83,18 @@ internal sealed partial class MaintenanceEngine
         var tasks = options.Tasks;
         if (tasks is not { Length: > 0 } || tasks.Any(task => !Enum.IsDefined(task)) || tasks.Distinct().Count() != tasks.Length ||
             options.Concurrency is < 1 or > 12 || options.TimeoutSeconds is < 5 or > 600 || options.IntervalSeconds is < 0 or > 600)
-            throw new InvalidDataException(Translate("请选择任务并检查并发数、间隔和超时。", "Check tasks, concurrency, interval and timeout."));
+            throw new InvalidDataException(App.Translate("CheckTasksConcurrencyIntervalTimeout"));
         if (tasks.Contains(MaintenanceTask.Logs) && (options.From >= options.To || options.To - options.From > TimeSpan.FromDays(7) ||
             options.To > DateTimeOffset.Now.AddMinutes(1)))
-            throw new InvalidDataException(Translate("日志范围应在过去，最长 7 天。", "Choose a past log interval of up to seven days."));
+            throw new InvalidDataException(App.Translate("ChoosePastLogIntervalUpSeven"));
         var quick = tasks.Contains(MaintenanceTask.QuickCommand);
         if (quick && !commands.ContainsKey(options.QuickCommandId))
-            throw new InvalidDataException(Translate("该命令不存在或未允许批量执行。", "Command missing or not enabled for batch use."));
+            throw new InvalidDataException(App.Translate("CommandMissingOrNotEnabledBatch"));
         if ((tasks.Any(task => RequiresPackage(task, options.QuickCommandId)) ||
             tasks.Contains(MaintenanceTask.Versions) && options.PackageId != Guid.Empty) && !profiles.ContainsKey(options.PackageId))
-            throw new InvalidDataException(Translate("请明确选择要操作的部署包。", "Choose a target package."));
+            throw new InvalidDataException(App.Translate("ChooseTargetPackage"));
         if (tasks.Length > 1 && (tasks.Any(IsServiceChange) || quick && !commands[options.QuickCommandId].IsTrustedReadOnly))
-            throw new InvalidDataException(Translate("写入操作和自定义命令须单独执行。", "Run changes and custom commands separately."));
+            throw new InvalidDataException(App.Translate("RunChangesCustomCommandsSeparately"));
     }
 
     /// <summary>即时检查连接、批准状态及其他工作台任务。</summary>
@@ -102,10 +102,10 @@ internal sealed partial class MaintenanceEngine
     /// <returns>不可执行原因，空字符串表示可执行。</returns>
     string Blocked(Target host)
     {
-        if (busy(host) || reservations.Contains(host) || host.State == "部署中")
-            return Translate("服务器忙", "Server busy");
-        if (host.State == "离线" || !host.SshVerified || !Preview && (!host.Approved || string.IsNullOrWhiteSpace(host.Pin)))
-            return Translate("请先测试 SSH 连接并确认指纹", "Test SSH and verify the host key first");
+        if (busy(host) || reservations.Contains(host) || host.State == TargetState.Deploying)
+            return App.Translate("服务器忙");
+        if (host.State == TargetState.Offline || !host.SshVerified || !Preview && (!host.Approved || string.IsNullOrWhiteSpace(host.Pin)))
+            return App.Translate("VerifyHostFirst");
         return "";
     }
 
@@ -118,7 +118,7 @@ internal sealed partial class MaintenanceEngine
         Validate(options);
         if (hosts.Count == 0 || hosts.Any(host => !ReferenceEquals(servers.GetValueOrDefault(host.SessionId), host)) ||
             hosts.DistinctBy(host => host.SessionId).Count() != hosts.Count)
-            throw new InvalidDataException(Translate("请选择当前范围内的服务器，不能重复。", "Select distinct servers in this scope."));
+            throw new InvalidDataException(App.Translate("SelectDistinctServersScope"));
         var plan = new List<MaintenanceStep>();
         foreach (var host in hosts)
         {
@@ -130,12 +130,12 @@ internal sealed partial class MaintenanceEngine
                 foreach (var id in ids)
                 {
                     if (plan.Count >= 4096)
-                        throw new InvalidDataException(Translate("本次超过 4096 项，请分批选择。", "Select up to 4096 operations at a time."));
+                        throw new InvalidDataException(App.Translate("SelectUp4096OperationsTime"));
                     var app = task == MaintenanceTask.Versions || RequiresPackage(task, options.QuickCommandId);
                     var profile = app ? profiles.GetValueOrDefault(id) : null;
                     string reason = blocked;
                     if (reason == "" && app && (profile == null || !host.PackageIds.Contains(id)))
-                        reason = Translate("未关联此部署包", "Package not assigned");
+                        reason = App.Translate("未关联此部署包");
                     var template = task == MaintenanceTask.QuickCommand ? commands[options.QuickCommandId] : null;
                     var confirm = IsServiceChange(task) || template is { IsTrustedReadOnly: false } or { RequiresConfirmation: true } or { RequiresAdmin: true };
                     var target = profile?.Bind(host) ?? host with { };
@@ -160,7 +160,7 @@ internal sealed partial class MaintenanceEngine
         }
         if (plan.Where(step => step.RequiresConfirmation && step.SkipReason == "")
             .GroupBy(step => (step.Host.Host.ToUpperInvariant(), step.Host.Port)).Any(group => group.Select(s => s.Host.SessionId).Distinct().Count() > 1))
-            throw new InvalidDataException(Translate("同一 SSH 地址有多条记录，请只选择其中一条。", "Select a single record for each SSH endpoint."));
+            throw new InvalidDataException(App.Translate("SelectSingleRecordEachSSHEndpoint"));
         return plan;
     }
 

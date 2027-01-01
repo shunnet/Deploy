@@ -50,7 +50,7 @@ internal static class MaintenanceReport
         {
             var extension = Path.GetExtension(path).ToLowerInvariant();
             if (extension is not (".zip" or ".xlsx") || results.Count == 0)
-                throw new InvalidDataException(Translate("请选择 ZIP 或 XLSX 文件。", "Choose a ZIP or XLSX file."));
+                throw new InvalidDataException(App.Translate("ChooseZIPOrXLSXFile"));
             var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
@@ -140,8 +140,8 @@ internal static class MaintenanceReport
             }
             xml.WriteEndElement();
         }
-        Row("#", Translate("项目", "Project"), Translate("服务器", "Server"), "SSH", Translate("部署包", "Package"),
-            Translate("任务", "Task"), Translate("状态", "Status"), Translate("耗时 (秒)", "Seconds"), Translate("输出摘要", "Output"));
+        Row("#", App.Translate("项目"), App.Translate("Server"), "SSH", App.Translate("Package"),
+            App.Translate("任务"), App.Translate("状态"), App.Translate("Seconds"), App.Translate("输出摘要"));
         for (int i = 0; i < results.Count; i++)
         {
             token.ThrowIfCancellationRequested();

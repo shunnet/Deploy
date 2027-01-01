@@ -190,7 +190,7 @@ if [ "$action" != manage ]; then
 fi
 check_ownership
 if [ "$action" = check ]; then
-    echo "架构、运行时、服务名和目录检查通过 / Architecture, runtime, unit and directory checked"
+    echo "SNET_PREFLIGHT_OK"
     exit 0
 fi
 if [ "$action" = rollback ]; then

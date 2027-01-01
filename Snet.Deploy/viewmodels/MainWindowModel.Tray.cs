@@ -30,19 +30,17 @@ internal sealed partial class MainWindowModel
 
     /// <summary>将托盘错误保留在现有运行日志中。</summary>
     /// <param name="message">用户可读的错误描述。</param>
-    internal void TrayWarning(string message) => Log(Translate("系统托盘", "System tray") + " · " + message, "Warn");
+    internal void TrayWarning(string message) => Log(App.Translate("系统托盘") + " · " + message, "Warn");
 
     /// <summary>仅为请求菜单诊断的进程写入有界运行日志，复用已有的过滤和导出功能。</summary>
     /// <param name="message">不含用户输入的菜单状态和相对耗时。</param>
-    internal void TrayTrace(string message) => Log(Translate("托盘诊断", "Tray diagnostics") + " · " + message);
+    internal void TrayTrace(string message) => Log(App.Translate("托盘诊断") + " · " + message);
 
     /// <summary>确认退出会取消仍在运行的任务。</summary>
     /// <returns>仅用户明确同意时返回真。</returns>
-    internal Task<bool> ConfirmExitAsync() => dialogs.ConfirmAsync(Translate("退出 Snet.Deploy", "Exit Snet.Deploy"), TrayBusy ?
-        Translate("仍有任务正在运行。退出将请求取消任务、暂停传输并关闭 SSH 会话。确定退出？",
-            "Tasks are running. Request cancellation, pause transfers and close SSH sessions before exiting?") :
-        Translate("命令台仍已连接。退出将断开 SSH 会话，远端命令可能继续运行。确定退出？",
-            "The terminal is connected. Exiting closes the SSH session. Remote commands may keep running. Exit?"));
+    internal Task<bool> ConfirmExitAsync() => dialogs.ConfirmAsync(App.Translate("ExitSnetDeploy"), TrayBusy ?
+        App.Translate("TasksRunningRequestCancellationPauseTransfers") :
+        App.Translate("TerminalConnectedExitingClosesSSHSession"));
 
     /// <summary>只操作菜单创建时绑定的同一个主机实例，拒绝替换过的连接配置。</summary>
     /// <param name="server">菜单中的服务器。</param>
@@ -130,22 +128,23 @@ internal sealed partial class MainWindowModel
     /// <param name="add">菜单动作构建器。</param>
     internal void AddTrayServices(Target server, PackageProfile package, Action<string, string, Func<Task>> add)
     {
-        foreach (var (label, command, icon) in ServiceActions(package.Settings.UserService))
+        foreach (var (state, command, icon) in ServiceActions())
         {
+            string label = state.Text(package.Settings.UserService);
             add(icon, label, async () =>
             {
-                if (!TrayTargetExists(server) || server.State == "离线" || IsBusy(server))
+                if (!TrayTargetExists(server) || server.State == TargetState.Offline || IsBusy(server))
                     return;
                 if (command is not ("status" or "watch" or "follow" or "logs") &&
                     !await dialogs.ConfirmAsync(label, server.Name + " · " + server.Host + "\n" + package.Name + " · " + package.Settings.Unit))
                     return;
-                if (!TrayTargetExists(server) || server.State == "离线" || IsBusy(server))
+                if (!TrayTargetExists(server) || server.State == TargetState.Offline || IsBusy(server))
                     return;
                 await OpenTrayPackageAsync(package.Id, server, "select");
                 if (Current is not { } target || target.SessionId != server.SessionId || target.ActivePackageId != package.Id ||
-                    target.Unit != package.Settings.Unit || target.State == "离线" || IsBusy(target))
+                    target.Unit != package.Settings.Unit || target.State == TargetState.Offline || IsBusy(target))
                     return;
-                await RunServiceActionAsync(target, label, command);
+                await RunServiceActionAsync(target, state, command);
             });
         }
     }
@@ -156,7 +155,7 @@ internal sealed partial class MainWindowModel
     /// <returns>运行或取消任务的异步操作。</returns>
     internal async Task ControlTrayTaskAsync(TrayTaskInfo task, string action)
     {
-        if (action == "cancel" && !await dialogs.ConfirmAsync(Translate("停止任务", "Stop task"),
+        if (action == "cancel" && !await dialogs.ConfirmAsync(App.Translate("停止任务"),
             task.Server.Name + " · " + task.Server.Host + "\n" + task.Name))
             return;
         if (!TrayTargetExists(task.Server) || action == "resume" && !OpenTrayServer(task.Server, 6))

@@ -16,7 +16,7 @@ internal sealed class DesktopDialogs : IDesktopDialogs
     public Task OpenBrowserAsync(Uri address)
     {
         if (!address.IsAbsoluteUri || address.Scheme is not ("http" or "https") || address.UserInfo.Length != 0)
-            throw new ArgumentException(Translate("无效的访问地址", "Invalid web address"), nameof(address));
+            throw new ArgumentException(App.Translate("无效的访问地址"), nameof(address));
         return Task.Run(() =>
         {
             using var browser = Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
@@ -33,8 +33,8 @@ internal sealed class DesktopDialogs : IDesktopDialogs
     {
         var picker = new OpenFileDialog
         {
-            Title = Translate("重新定位部署包", "Locate package") + " · " + name,
-            Filter = Translate("项目或 ZIP", "Project or ZIP") + "|*.csproj;*.zip",
+            Title = App.Translate("重新定位部署包") + " · " + name,
+            Filter = App.Translate("ProjectOrZIP") + "|*.csproj;*.zip",
             CheckFileExists = true
         };
         return picker.ShowDialog(Owner) == true ? picker.FileName : null;
@@ -55,7 +55,7 @@ internal sealed class DesktopDialogs : IDesktopDialogs
         dialog.MinWidth = Math.Min(860, dialog.Width);
         dialog.MinHeight = Math.Min(490, dialog.Height);
         dialog.Accept.Command = editor.SaveCommand;
-        dialog.Accept.ToolTip = Translate("保存", "Save");
+        dialog.Accept.ToolTip = App.Translate("保存");
         editor.Saved += dialog.Close;
         try
         {
@@ -73,7 +73,7 @@ internal sealed class DesktopDialogs : IDesktopDialogs
         dialog.MinWidth = Math.Min(1020, dialog.Width);
         dialog.MinHeight = Math.Min(610, dialog.Height);
         dialog.Accept.Command = editor.SaveCommand;
-        dialog.Accept.ToolTip = Translate("保存", "Save");
+        dialog.Accept.ToolTip = App.Translate("保存");
         editor.Saved += dialog.Close;
         try
         {
@@ -87,8 +87,8 @@ internal sealed class DesktopDialogs : IDesktopDialogs
     /// <returns>仅在用户点击应用时返回真。</returns>
     public bool EditRollout(RolloutEditorViewModel editor)
     {
-        var dialog = new WorkspaceDialog(Owner, Translate("发布策略设置", "Rollout settings"), 580, 468, editor);
-        dialog.Accept.ToolTip = Translate("应用", "Apply");
+        var dialog = new WorkspaceDialog(Owner, App.Translate("发布策略设置"), 580, 468, editor);
+        dialog.Accept.ToolTip = App.Translate("应用");
         dialog.Accept.SetBinding(UIElement.IsEnabledProperty, new Binding(nameof(editor.CanApply)));
         return dialog.ShowDialog() == true && editor.CanApply;
     }
@@ -98,7 +98,7 @@ internal sealed class DesktopDialogs : IDesktopDialogs
     /// <returns>用户确认导入时返回真。</returns>
     public bool Review(ImportViewModel review)
     {
-        var dialog = new WorkspaceDialog(Owner, Translate("导入自检", "Import checks"), 780, 620, review);
+        var dialog = new WorkspaceDialog(Owner, App.Translate("导入自检"), 780, 620, review);
         dialog.Accept.SetBinding(UIElement.IsEnabledProperty, new Binding(nameof(review.Completed)));
         dialog.Loaded += async (_, _) => await review.CheckAsync();
         return dialog.ShowDialog() == true;
@@ -110,8 +110,8 @@ internal sealed class DesktopDialogs : IDesktopDialogs
     /// <returns>选中的路径，取消时为空。</returns>
     public string? ChooseConfiguration(bool save, bool backup = false)
     {
-        string local = Translate("完整配置备份（当前 Windows 账户）", "Full backup (current Windows account)") + "|*.snetbackup";
-        string shared = Translate("服务器与部署包清单", "Server and package manifest") + "|*.json";
+        string local = App.Translate("FullBackupCurrentWindowsAccount") + "|*.snetbackup";
+        string shared = App.Translate("服务器与部署包清单") + "|*.json";
         FileDialog picker = save ? new SaveFileDialog
         {
             FileName = backup ? $"Snet.Deploy-{DateTime.Now:yyyyMMdd-HHmmss}.snetbackup" : "snet-servers.json",
@@ -119,7 +119,7 @@ internal sealed class DesktopDialogs : IDesktopDialogs
             Filter = backup ? local : shared
         } : new OpenFileDialog
         {
-            Filter = Translate("服务器清单或本机配置备份", "Server manifest or local backup") +
+            Filter = App.Translate("服务器清单或本机配置备份") +
                 "|*.json;*.snetbackup|" + shared + "|" + local
         };
         return picker.ShowDialog(Owner) == true ? picker.FileName : null;
@@ -135,12 +135,12 @@ internal sealed class DesktopDialogs : IDesktopDialogs
         string? previous;
         try { previous = await restore(); }
         finally { owner.IsEnabled = true; }
-        var message = Translate("配置已恢复。关闭后请重新打开 Snet.Deploy。", "Settings restored. Reopen Snet.Deploy after it closes.");
+        var message = App.Translate("SettingsRestoredReopenSnetDeployAfter");
         if (previous != null)
-            message += "\n\n" + Translate("原配置已备份至 ", "Previous settings saved in ") + Path.Combine(Config.Root, previous);
+            message += "\n\n" + App.Format("PreviousSettingsSavedFormat", Path.Combine(Config.Root, previous));
         try
         {
-            await SnetMessageBox.Show(message, Translate("恢复完成", "Restore complete"),
+            await SnetMessageBox.Show(message, App.Translate("恢复完成"),
                 SnetMessageButton.OK, SnetMessageImage.Information, owner);
         }
         finally { Application.Current.Shutdown(); }

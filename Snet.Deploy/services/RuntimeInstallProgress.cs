@@ -48,7 +48,7 @@ internal static class RuntimeInstallProgress
             if (elapsed - last >= interval)
             {
                 last = elapsed;
-                report(stage + Translate($" · 已用时 {(int)elapsed.TotalSeconds} 秒", $" · Elapsed {(int)elapsed.TotalSeconds} s"));
+                report(stage + App.Format("ElapsedSFormat", (int)elapsed.TotalSeconds));
             }
             await Task.WhenAny(work, timer.WaitForNextTickAsync().AsTask());
         }

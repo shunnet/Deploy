@@ -21,7 +21,7 @@ internal sealed partial class MainWindowModel
     public bool CanMonitor => MonitorVisible && HasConnection(Current);
 
     /// <summary>监控按钮的下一步操作。</summary>
-    public string MonitorAction => MonitorPaused ? Translate("继续采样", "Resume monitoring") : Translate("暂停采样", "Pause monitoring");
+    public string MonitorAction => MonitorPaused ? App.Translate("继续采样") : App.Translate("暂停采样");
 
     /// <summary>暂停时取消采样通道，继续时创建新的会话。</summary>
     public IRelayCommand ToggleMonitorCommand => toggleMonitorCommand ??= new RelayCommand(() =>
@@ -37,8 +37,8 @@ internal sealed partial class MainWindowModel
         var source = monitoring;
         monitoring = null;
         UiCancellation.Request(source);
-        MonitorNote = Translate("已暂停采样", "Monitoring paused") +
-            (target.History.LastOrDefault() is { } last ? $"  ·  {last.At:HH:mm:ss}" : "");
+        var time = target.History.LastOrDefault() is { } last ? $"  ·  {last.At:HH:mm:ss}" : "";
+        SetMonitorNote(() => App.Translate("已暂停采样") + time);
     });
 
     /// <summary>资源卡片列表，只有硬件信息变化时才重新生成。</summary>
@@ -49,10 +49,16 @@ internal sealed partial class MainWindowModel
     }
 
     /// <summary>采样时间、磁盘容量或当前连接错误。</summary>
-    public string MonitorNote
+    public string MonitorNote => monitorNote?.Invoke() ?? "";
+
+    Func<string>? monitorNote;
+
+    /// <summary>保留最后一帧或提示的取词方式，切换语言不会重启采样计时器。</summary>
+    /// <param name="text">无需访问远端即可重新计算的说明。</param>
+    void SetMonitorNote(Func<string>? text)
     {
-        get => GetProperty(() => MonitorNote) ?? "";
-        private set => SetProperty(() => MonitorNote, value);
+        monitorNote = text;
+        OnPropertyChanged(nameof(MonitorNote));
     }
 
     /// <summary>创建 CPU、内存、所有显卡及显存的有界曲线。</summary>
@@ -99,16 +105,16 @@ internal sealed partial class MainWindowModel
     /// <returns>显卡异常提示，读数完整时为空。</returns>
     static string GpuStatus(Sample frame, int count, bool live = true) => frame.GpuIssue switch
     {
-        "missing" => Translate("未找到 nvidia-smi", "nvidia-smi not found"),
-        "124" when !live => Translate("GPU 查询超时", "GPU query timed out"),
-        "124" => Translate("GPU 查询超时，正在重试", "GPU timeout, retrying"),
-        "partial" => Translate("部分 GPU 指标不可用", "Partial GPU readings"),
-        "invalid" => Translate("GPU 输出格式异常", "Invalid GPU output"),
-        "empty" => Translate("未检测到 GPU", "No GPU detected"),
-        "" when frame.Gpus.Count < count => Translate("部分显卡暂无读数", "Missing GPU readings"),
-        "" when count == 0 => Translate("暂无 GPU 读数", "No GPU data"),
+        "missing" => App.Translate("NvidiaSmiNotFound"),
+        "124" when !live => App.Translate("GPUQueryTimedOut"),
+        "124" => App.Translate("GPUTimeoutRetrying"),
+        "partial" => App.Translate("PartialGPUReadings"),
+        "invalid" => App.Translate("InvalidGPUOutput"),
+        "empty" => App.Translate("NoGPUDetected"),
+        "" when frame.Gpus.Count < count => App.Translate("部分显卡暂无读数"),
+        "" when count == 0 => App.Translate("NoGPUData"),
         "" => "",
-        var code => Translate($"nvidia-smi 退出码 {code}", $"nvidia-smi exit {code}")
+        var code => App.Format("NvidiaSmiExitFormat", code)
     };
 
     /// <summary>仅本次会话验证过且仍受信任的目标可显示详情或执行预检。</summary>
@@ -125,39 +131,39 @@ internal sealed partial class MainWindowModel
             if (Current is not { } target || Tab is not (0 or 1 or 2 or 3 or 4 or 5 or 6))
                 return "";
             if (HasConnection(target))
-                return MonitorVisible ? samplingError : "";
+                return MonitorVisible ? samplingError?.Invoke() ?? "" : "";
             if (installationStages.TryGetValue(target.SessionId, out var stage))
                 return stage;
             if (!preview && (readOnly || !target.Approved))
-                return readOnly ? Translate("配置只读，请先检查本地配置文件。", "Read-only configuration. Check the local configuration file.")
-                    : Translate("请先编辑并保存服务器，确认导入配置。", "Review and save the imported server first.");
-            if (target.State == "连接中")
-                return Translate("正在连接 SSH…", "Connecting to SSH…");
-            if (target.State == "离线")
-                return Translate("SSH 连接已断开，请检查网络后重新连接。", "SSH disconnected. Check the network and reconnect.");
-            if (target.State == "操作失败")
-                return Translate("SSH 未连接，请查看运行日志并重试。", "SSH not connected. Check the log and retry.");
+                return readOnly ? App.Translate("ReadOnlyConfigurationCheckLocalConfiguration")
+                    : App.Translate("ReviewSaveImportedServerFirst");
+            if (target.State == TargetState.Connecting)
+                return App.Translate("ConnectingSSH");
+            if (target.State == TargetState.Offline)
+                return App.Translate("SSHDisconnectedCheckNetworkReconnect");
+            if (target.State == TargetState.Failed)
+                return App.Translate("SSHNotConnectedCheckLogRetry");
             return Tab switch
             {
-                0 => Translate("SSH 未连接，测试连接成功后将显示服务器信息。", "Test the SSH connection to view server information."),
-                3 => Translate("SSH 未连接，连接成功后将自动读取全部网卡和 IP 地址。", "Connect via SSH to load all network adapters and IP addresses automatically."),
-                6 => Translate("SSH 未连接，连接成功后将自动读取远程目录。", "Connect via SSH to load the remote directory automatically."),
-                5 => Translate("SSH 未连接，连接成功后可使用命令台。", "Connect via SSH to open the terminal."),
-                4 => Translate("SSH 未连接，测试连接成功后将自动读取版本记录。", "Test the SSH connection to load the current and previous releases automatically."),
-                2 => Translate("SSH 未连接，点击下方插头，连接成功后自动执行预检。", "Use the plug below to connect via SSH and run preflight checks."),
-                _ => Translate("请先测试连接，连接成功后将自动开始资源监控。", "Test the connection to start monitoring automatically.")
+                0 => App.Translate("TestSSHConnectionViewServerInformation"),
+                3 => App.Translate("ConnectViaSSHLoadAllNetwork"),
+                6 => App.Translate("ConnectViaSSHLoadRemoteDirectory"),
+                5 => App.Translate("ConnectViaSSHOpenTerminal"),
+                4 => App.Translate("TestSSHConnectionLoadCurrentPrevious"),
+                2 => App.Translate("UsePlugBelowConnectViaSSH"),
+                _ => App.Translate("TestConnectionStartMonitoringAutomatically")
             };
         }
     }
 
-    string samplingError = "";
+    Func<string>? samplingError;
 
     /// <summary>安装依赖时 SSH 已握手，不再显示断开图标。</summary>
     public bool ShowingInstallation => Current is { } target && installationStages.ContainsKey(target.SessionId) && !HasConnection(target);
 
     /// <summary>只有已确认配置并且目标空闲时才允许发起连接测试。</summary>
     public bool CanTestConnection => ConnectionPrompt.Length > 0 && Current is { } target &&
-        (preview || (!readOnly && target.Approved)) && target.State != "连接中" && !IsBusy(target);
+        (preview || (!readOnly && target.Approved)) && target.State != TargetState.Connecting && !IsBusy(target);
 
     /// <summary>复用服务器行的测试连接命令，完成后由当前页签决定是否继续读取。</summary>
     public IAsyncRelayCommand ConnectDetailsCommand => connectDetailsCommand ??= new AsyncRelayCommand(() =>
@@ -178,13 +184,13 @@ internal sealed partial class MainWindowModel
     /// <summary>取消旧会话并清除画面，避免把旧数据误判为当前实时读数。</summary>
     /// <param name="note">监控栏提示。</param>
     /// <param name="prompt">连接区域的附加说明。</param>
-    void ResetMonitor(string note, string prompt = "")
+    void ResetMonitor(Func<string>? note, Func<string>? prompt = null)
     {
         var previous = monitoring;
         monitoring = null;
         UiCancellation.Request(previous);
         Metrics = [];
-        MonitorNote = note;
+        SetMonitorNote(note);
         samplingError = prompt;
         NotifyConnection();
     }
@@ -196,10 +202,10 @@ internal sealed partial class MainWindowModel
     {
         if (!HasConnection(target))
         {
-            ResetMonitor(Translate("SSH 未连接", "SSH not connected"));
+            ResetMonitor(static () => App.Translate("SSHNotConnected"));
             return;
         }
-        ResetMonitor(Translate("正在连接监控通道…", "Connecting to monitoring session…"));
+        ResetMonitor(static () => App.Translate("ConnectingMonitoringSession"));
         await using var source = new UiCancellation(lifetime.Token);
         monitoring = source;
         var remote = new Remote(target);
@@ -211,7 +217,7 @@ internal sealed partial class MainWindowModel
                 await remote.OpenShellAsync(source.Token);
             source.Token.ThrowIfCancellationRequested();
             connected = true;
-            MonitorNote = Translate("SSH 已连接，正在采样…", "SSH connected. Sampling…");
+            SetMonitorNote(static () => App.Translate("SSHConnectedSampling"));
             var script = Remote.Script("monitor", "export LC_ALL=C\n");
             var devices = new Dictionary<string, Card>(StringComparer.Ordinal);
             foreach (var past in target.History)
@@ -235,9 +241,9 @@ internal sealed partial class MainWindowModel
                         && !source.IsCancellationRequested && monitoring == source)
                     {
                         // 仅重试只读采样。保留最近一帧，连续两次超时后由用户决定是否继续。
-                        MonitorNote = retrying
-                            ? Translate("连续采样超时，已暂停。点击继续重试。", "Sampling timed out twice. Monitoring paused. Resume to retry.")
-                            : Translate("采样超时，正在重新连接监控通道…", "Sampling timed out. Reconnecting the monitor…");
+                        SetMonitorNote(retrying
+                            ? static () => App.Translate("SamplingTimedOutTwiceMonitoringPaused")
+                            : static () => App.Translate("SamplingTimedOutReconnectingMonitor"));
                         Log(target.Name + " · " + MonitorNote, "Warn", target);
                         if (retrying)
                         {
@@ -262,11 +268,15 @@ internal sealed partial class MainWindowModel
                 var frame = target.History[^1];
                 if (MergeDevices(devices, frame) || Metrics.Count == 0)
                     CreateMetrics(frame, devices.Values);
-                var status = GpuStatus(frame, devices.Count);
+                int deviceCount = devices.Count;
                 foreach (var metric in Metrics)
                     metric.Update(target.History);
-                MonitorNote = $"{frame.At:HH:mm:ss}  ·  {Translate("磁盘", "Disk")} {frame.Disk}" +
-                    (status.Length > 0 ? "  ·  " + status : "");
+                SetMonitorNote(() =>
+                {
+                    var status = GpuStatus(frame, deviceCount);
+                    return $"{frame.At:HH:mm:ss}  ·  {App.Translate("Disk")} {frame.Disk}" +
+                        (status.Length > 0 ? "  ·  " + status : "");
+                });
                 if (preview)
                     return;
             } while (await timer.WaitForNextTickAsync(source.Token));
@@ -274,14 +284,14 @@ internal sealed partial class MainWindowModel
         catch (Exception) when (source.IsCancellationRequested) { }
         catch (Exception error) when (monitoring == source)
         {
-            var state = !connected ? Translate("SSH 连接失败", "SSH connection failed")
-                : !remote.IsConnected ? Translate("SSH 连接已断开", "SSH disconnected")
-                : Translate("资源采样失败", "Sampling failed");
+            Func<string> state = !connected ? static () => App.Translate("SSHConnectionFailed")
+                : !remote.IsConnected ? static () => App.Translate("SSHDisconnected")
+                : static () => App.Translate("资源采样失败");
             if (!remote.IsConnected && !IsolatedReadFailure(target))
                 MarkDisconnected(target);
             else
-                ResetMonitor(state, Translate("请重新测试连接。", "Test the connection again."));
-            Log($"{target.Name} · {state} · {error.Message}", "Error", target: target);
+                ResetMonitor(state, static () => App.Translate("TestConnectionAgain"));
+            Log($"{target.Name} · {state()} · {error.Message}", "Error", target: target);
         }
         finally
         {

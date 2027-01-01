@@ -78,7 +78,7 @@ internal static class SshHeartbeat
             try
             {
                 await worker.WaitAsync(deadline.Token).ConfigureAwait(false);
-                throw new IOException(Translate("SSH 心跳通道已关闭。", "The SSH heartbeat channel closed."));
+                throw new IOException(App.Translate("SSHHeartbeatChannelClosed"));
             }
             catch (Exception error)
             {
@@ -90,7 +90,7 @@ internal static class SshHeartbeat
                 if (!previous.IsCompleted || !retry && Volatile.Read(ref confirmed) < 2)
                 {
                     if (expired)
-                        throw new TimeoutException(Translate("SSH 心跳超时。", "SSH heartbeat timed out."));
+                        throw new TimeoutException(App.Translate("SSHHeartbeatTimedOut"));
                     throw;
                 }
                 retry = false;

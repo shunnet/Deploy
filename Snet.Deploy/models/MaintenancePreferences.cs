@@ -24,7 +24,7 @@ internal sealed record MaintenancePreferences
         if (Concurrency is < 1 or > 12 || TimeoutSeconds is < 5 or > 600 || IntervalSeconds is < 0 or > 600
             || Plans is not { Length: <= 100 } || Plans.Any(item => item == null)
             || Plans.DistinctBy(item => item.Name, StringComparer.OrdinalIgnoreCase).Count() != Plans.Length)
-            throw new InvalidDataException(Translate("本机运维配置无效或超过 100 个方案。", "Invalid preferences or more than 100 plans."));
+            throw new InvalidDataException(App.Translate("InvalidPreferencesOrMoreThan100"));
         foreach (var item in Plans)
             item.Validate();
     }

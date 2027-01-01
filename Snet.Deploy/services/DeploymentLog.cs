@@ -8,12 +8,12 @@ internal sealed class DeploymentLog(string server, string package)
     /// <summary>标明服务器，避免含有加号或斜杠的服务器名称被当成多个程序。</summary>
     /// <param name="name">用户配置的服务器名。</param>
     /// <returns>带字段名的服务器前缀。</returns>
-    internal static string Server(string name) => Translate($"服务器「{name}」 - ", $"Server [{name}] - ");
+    internal static string Server(string name) => App.Format("ServerFormat", name);
 
     /// <summary>操作统一处理失败时由上层添加服务器前缀，避免记录两次服务器名。</summary>
     /// <param name="message">当前程序的阶段或错误说明。</param>
     /// <returns>只包含当前程序和消息的文本。</returns>
-    internal string ProgramMessage(string message) => Translate($"程序「{package}」 - ", $"App [{package}] - ") + message;
+    internal string ProgramMessage(string message) => App.Format("AppFormat", package) + message;
 
     /// <summary>为当前包的预检、构建、上传和服务输出添加明确归属。</summary>
     /// <param name="message">该程序本次操作的消息。</param>
@@ -29,7 +29,7 @@ internal sealed class DeploymentLog(string server, string package)
     {
         int percent = (int)Math.Clamp(100d * acknowledged / Math.Max(1, length), 0, 99);
         double speed = acknowledged / 1048576d / Math.Max(.001, seconds);
-        return Translate("正在上传", "Uploading") + $" {percent}% · {speed:F1} MiB/s";
+        return App.Format("UploadProgressFormat", percent, speed);
     }
 
     /// <summary>仅在上传任务成功之后生成一次完成记录。</summary>
@@ -39,6 +39,6 @@ internal sealed class DeploymentLog(string server, string package)
     internal static string Uploaded(long length, double seconds)
     {
         double size = length / 1048576d;
-        return Translate("上传完成", "Uploaded") + $" 100% · {size:F1} MiB · {seconds:F1} s · {size / Math.Max(.001, seconds):F1} MiB/s";
+        return App.Format("UploadCompletionFormat", size, seconds, size / Math.Max(.001, seconds));
     }
 }

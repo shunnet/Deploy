@@ -46,7 +46,7 @@ internal sealed partial class MaintenanceEngine
             }
             catch (Exception) when (!ct.IsCancellationRequested)
             {
-                prepared[index] = step with { SkipReason = Translate("无法确认线上版本", "Cannot verify the current release") };
+                prepared[index] = step with { SkipReason = App.Translate("无法确认线上版本") };
             }
         });
         return prepared;
@@ -61,11 +61,11 @@ internal sealed partial class MaintenanceEngine
         var target = step.Target;
         if (!ReferenceEquals(servers.GetValueOrDefault(target.SessionId), host) ||
             !host.SameHost(target) || host.User != target.User || host.Pin != target.Pin ||
-            host.State == "离线" || !host.SshVerified || !Preview && !host.Approved ||
+            host.State == TargetState.Offline || !host.SshVerified || !Preview && !host.Approved ||
             step.PackageName != "" && (!host.PackageIds.Contains(target.ActivePackageId) ||
             !profiles.TryGetValue(target.ActivePackageId, out var profile) ||
             profile.EffectiveSettings(host) != profile.EffectiveSettings(target)))
-            return Translate("服务器、关联或连接已变化，请重新核对。", "Server, assignment or connection changed. Review again.");
+            return App.Translate("ServerAssignmentOrConnectionChangedReview");
         return "";
     }
 
@@ -82,7 +82,7 @@ internal sealed partial class MaintenanceEngine
         Validate(options);
         if (steps.Any(step => step.SkipReason == "" && (step.Command.Length == 0 ||
             step.RequiresConfirmation && !confirmed || !options.Tasks.Contains(step.Task))))
-            throw new InvalidDataException(Translate("请先预览并确认目标和完整命令。", "Review and confirm the targets and commands first."));
+            throw new InvalidDataException(App.Translate("ReviewConfirmTargetsCommandsFirst"));
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(lifetime, token);
         var groups = new List<MaintenanceStep[]>();
         var ready = new List<MaintenanceStep>();
@@ -100,7 +100,7 @@ internal sealed partial class MaintenanceEngine
             groups.Add(group.ToArray());
         var targets = groups.Select(group => group[0].Host).ToArray();
         if (reservations.Reserve(targets, busy, cancel.Token) != null)
-            throw new InvalidOperationException(Translate("服务器忙，请重新预览。", "Server busy. Preview again."));
+            throw new InvalidOperationException(App.Translate("ServerBusyPreviewAgain"));
         try
         {
             var stop = false;
@@ -123,7 +123,7 @@ internal sealed partial class MaintenanceEngine
             }
             foreach (var pending in groups.Skip(offset).SelectMany(group => group))
                 progress.Report(new(pending, stop ? "skipped" : "canceled",
-                    stop ? Translate("前一批异常，未执行", "Stopped after the previous batch") : Translate("已取消", "Cancelled"), TimeSpan.Zero));
+                    stop ? App.Translate("StoppedAfterPreviousBatch") : App.Translate("已取消"), TimeSpan.Zero));
         }
         finally { reservations.Release(targets); }
     }
@@ -145,7 +145,7 @@ internal sealed partial class MaintenanceEngine
             var reason = CheckIdentity(step);
             if (reason != "" || token.IsCancellationRequested)
             {
-                progress.Report(new(step, "canceled", reason == "" ? Translate("已取消", "Cancelled") : reason, TimeSpan.Zero));
+                progress.Report(new(step, "canceled", reason == "" ? App.Translate("已取消") : reason, TimeSpan.Zero));
                 if (overall == "success")
                     overall = "failed";
                 continue;
@@ -159,7 +159,7 @@ internal sealed partial class MaintenanceEngine
             try
             {
                 if (Preview)
-                    output = Simulation == null ? Translate("离线演示 · 未连接设备", "Offline preview · No connection") + " · " +
+                    output = Simulation == null ? App.Translate("OfflinePreviewNoConnection") + " · " +
                         Label(step.Task) : await Simulation(step, timeout.Token);
                 else
                 {
@@ -181,17 +181,17 @@ internal sealed partial class MaintenanceEngine
                 if (interrupted && step.RequiresConfirmation)
                 {
                     state = "unknown";
-                    output = Translate("结果未知，请先核对远端状态，不会自动重试。", "Outcome unknown. Check remote state before any retry.");
+                    output = App.Translate("OutcomeUnknownCheckRemoteStateBefore");
                 }
                 else if (token.IsCancellationRequested)
                 {
                     state = "canceled";
-                    output = Translate("已取消", "Cancelled");
+                    output = App.Translate("已取消");
                 }
                 else
                 {
                     state = "failed";
-                    output = timeout.IsCancellationRequested ? Translate("任务超时", "Timed out") : error.Message;
+                    output = timeout.IsCancellationRequested ? App.Translate("任务超时") : error.Message;
                 }
                 overall = state == "unknown" ? state : "failed";
             }

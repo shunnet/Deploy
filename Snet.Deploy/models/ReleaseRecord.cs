@@ -7,14 +7,14 @@ namespace Snet.Deploy;
 internal sealed record ReleaseRecord(bool IsCurrent, string Path, string Version)
 {
     /// <summary>版本角色，与服务是否正在运行无关。</summary>
-    public string Label => IsCurrent ? Translate("当前版本", "Current release") : Translate("上一版本", "Previous release");
+    public string Label => IsCurrent ? App.Translate("当前版本") : App.Translate("上一版本");
 
     /// <summary>是否有实际的版本目录。</summary>
     public bool HasRelease => Path.Length > 0;
 
     /// <summary>区分没有目录和旧包没有版本号两种情况。</summary>
-    public string Number => !HasRelease ? Translate("暂无记录", "No release")
-        : Version.Length == 0 ? Translate("版本号未知", "Unknown version") : Version;
+    public string Number => !HasRelease ? App.Translate("暂无记录")
+        : Version.Length == 0 ? App.Translate("版本号未知") : Version;
 
     /// <summary>当前版本或上一版本的可复制说明。</summary>
     public string Description => $"{Label}  ·  {Number}" + (HasRelease ? "\n" + Path : "");
@@ -26,7 +26,7 @@ internal sealed record ReleaseRecord(bool IsCurrent, string Path, string Version
     {
         var rows = output.ReplaceLineEndings("\n").Split('\n');
         if (rows.Length != 4)
-            throw new InvalidDataException(Translate("版本记录格式异常", "Invalid release information"));
+            throw new InvalidDataException(App.Translate("版本记录格式异常"));
         string Read(int index) => rows[index] == "-" ? "" : rows[index];
         return [new(true, Read(0), Read(1)), new(false, Read(2), Read(3))];
     }

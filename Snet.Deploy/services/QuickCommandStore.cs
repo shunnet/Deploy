@@ -65,6 +65,18 @@ internal sealed record QuickCommandStore
         };
     }
 
+    /// <summary>异步取值结束后重新核对命令。仅允许内置条目随语言切换更新展示文本。</summary>
+    /// <param name="snapshot">开始取值时已在命令库中核对的条目。</param>
+    /// <returns>仍与原操作一致的当前条目，已删除或修改时返回空。</returns>
+    internal QuickCommand? ResolvePending(QuickCommand snapshot)
+    {
+        var current = Commands.FirstOrDefault(item => item.Id == snapshot.Id);
+        if (current == null || current == snapshot)
+            return current;
+        return QuickBuiltins.Find(snapshot) is { } known && current == (known with { Favorite = snapshot.Favorite })
+            ? current : null;
+    }
+
     /// <summary>仅恢复内置条目，保留用户自定义命令。</summary>
     /// <returns>含内置命令和用户全部命令的新快照。</returns>
     internal QuickCommandStore Restore()
@@ -136,7 +148,7 @@ internal sealed record QuickCommandStore
 
     /// <summary>生成不回显命令、文件或凭据的校验错误。</summary>
     /// <returns>适合展示的格式说明。</returns>
-    private static InvalidDataException Invalid() => new(Translate("命令库格式错误，最多 512 条、4 MiB。", "Invalid command library. Limit 512 commands and 4 MiB."));
+    private static InvalidDataException Invalid() => new(App.Translate("InvalidCommandLibraryLimit512Commands"));
 
     /// <summary>后台保存本地命令库，直到成功替换之前原文件保持不变。</summary>
     /// <param name="token">允许取消未提交的写入。</param>
@@ -150,7 +162,7 @@ internal sealed record QuickCommandStore
     internal Task ExportAsync(string path, CancellationToken token)
     {
         if (Path.GetFullPath(path).StartsWith(Path.GetFullPath(Config.Root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(Translate("请将命令导出到配置目录之外。", "Choose a location outside the configuration directory."));
+            throw new InvalidDataException(App.Translate("ChooseLocationOutsideConfigurationDirectory"));
         return WriteAsync(path, token, templatesOnly: true);
     }
 

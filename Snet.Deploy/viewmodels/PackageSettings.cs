@@ -27,7 +27,7 @@ internal sealed class PackageSettings : BindNotify
     };
 
     /// <summary>需要在本地验证的项目或已发布 ZIP 路径。</summary>
-    [Description("项目或 ZIP"), DisplayName("Project or ZIP")]
+    [Description("PropertySource"), DisplayName("PropertySource")]
     [InputFilePath("csproj", ".NET / ZIP|*.csproj;*.zip")]
     public string Source
     {
@@ -40,7 +40,7 @@ internal sealed class PackageSettings : BindNotify
     }
 
     /// <summary>部署包名称。</summary>
-    [Description("部署包名称"), DisplayName("Package name")]
+    [Description("PropertyPackageName"), DisplayName("PropertyPackageName")]
     public string Name
     {
         get => GetProperty(() => Name) ?? "";
@@ -48,7 +48,7 @@ internal sealed class PackageSettings : BindNotify
     }
 
     /// <summary>Ubuntu 目录。</summary>
-    [Description("Ubuntu 目录"), DisplayName("Ubuntu directory")]
+    [Description("PropertyUbuntuDirectory"), DisplayName("PropertyUbuntuDirectory")]
     public string Folder
     {
         get => GetProperty(() => Folder) ?? "";
@@ -56,7 +56,7 @@ internal sealed class PackageSettings : BindNotify
     }
 
     /// <summary>服务名。</summary>
-    [Description("服务名"), DisplayName("Service name")]
+    [Description("PropertyServiceName"), DisplayName("PropertyServiceName")]
     public string Service
     {
         get => GetProperty(() => Service) ?? "";
@@ -64,7 +64,7 @@ internal sealed class PackageSettings : BindNotify
     }
 
     /// <summary>启动 IP。</summary>
-    [Description("启动 IP"), DisplayName("Listen IP")]
+    [Description("PropertyListenIp"), DisplayName("PropertyListenIp")]
     public string StartIp
     {
         get => GetProperty(() => StartIp) ?? "";
@@ -72,7 +72,7 @@ internal sealed class PackageSettings : BindNotify
     }
 
     /// <summary>启动端口。</summary>
-    [Description("启动端口"), DisplayName("Listen port")]
+    [Description("PropertyListenPort"), DisplayName("PropertyListenPort")]
     public string StartPort
     {
         get => GetProperty(() => StartPort) ?? "";

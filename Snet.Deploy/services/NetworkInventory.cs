@@ -40,7 +40,7 @@ internal static class NetworkInventory
         catch (Exception error) when (InvalidSample(error))
         {
             // 不把命令输出、配置内容或外部异常回显到日志。
-            throw new InvalidDataException(Translate("网卡运行信息不完整，请重新读取。", "Incomplete network data. Refresh to retry."));
+            throw new InvalidDataException(App.Translate("IncompleteNetworkDataRefreshRetry"));
         }
         if (string.IsNullOrWhiteSpace(netplanJson))
             return ReadOnly(live, "permission");
@@ -148,17 +148,17 @@ internal static class NetworkInventory
     public static string DescribeReason(string reason) => reason switch
     {
         "" => "",
-        "ssh" => Translate("无法唯一识别当前 SSH 地址，仅可查看。", "Cannot identify the SSH address. View only."),
-        "permission" => Translate("无法读取 Netplan，请检查 sudo 权限。", "Cannot read Netplan. Check sudo access."),
-        "timeout" => Translate("读取 Netplan 超时，仅显示运行信息。请刷新重试。", "Netplan read timed out. Showing live data only. Refresh to retry."),
-        "missing_yaml" => Translate("缺少 Python YAML 支持，仅可查看。", "Python YAML support is missing. View only."),
-        "missing_netplan" => Translate("未找到 Netplan，仅可查看。", "Netplan was not found. View only."),
-        "invalid_config" => Translate("网卡配置无法安全解析，仅可查看。", "Cannot safely parse the network configuration. View only."),
-        "busy" or "pending" => Translate("网络配置正在变更，请稍后刷新。", "A network change is pending. Refresh later."),
-        "virtual" => Translate("虚拟或从属网卡仅可查看。", "Virtual or subordinate interfaces are read-only."),
-        "ambiguous" => Translate("无法唯一匹配网卡配置，仅可查看。", "No unique interface configuration. View only."),
-        "managed" => Translate("此网卡由外部管理或使用复杂配置，仅可查看。", "Externally managed or complex configuration. View only."),
-        "unmanaged" => Translate("此网卡没有可编辑的 Netplan 配置。", "No editable Netplan configuration for this interface."),
-        _ => Translate("读取持久配置失败，仅显示运行信息。", "Configuration unavailable. Showing live data only.")
+        "ssh" => App.Translate("CannotIdentifySSHAddressViewOnly"),
+        "permission" => App.Translate("CannotReadNetplanCheckSudoAccess"),
+        "timeout" => App.Translate("NetplanReadTimedOutShowingLive"),
+        "missing_yaml" => App.Translate("PythonYAMLSupportMissingViewOnly"),
+        "missing_netplan" => App.Translate("NetplanNotFoundViewOnly"),
+        "invalid_config" => App.Translate("CannotSafelyParseNetworkConfigurationView"),
+        "busy" or "pending" => App.Translate("NetworkChangePendingRefreshLater"),
+        "virtual" => App.Translate("VirtualOrSubordinateInterfacesReadOnly"),
+        "ambiguous" => App.Translate("NoUniqueInterfaceConfigurationViewOnly"),
+        "managed" => App.Translate("ExternallyManagedOrComplexConfigurationView"),
+        "unmanaged" => App.Translate("NoEditableNetplanConfigurationInterface"),
+        _ => App.Translate("ConfigurationUnavailableShowingLiveDataOnly")
     };
 }

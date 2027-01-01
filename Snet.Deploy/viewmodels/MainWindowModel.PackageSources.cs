@@ -29,7 +29,7 @@ internal sealed partial class MainWindowModel
         catch (InvalidDataException error)
         {
             Log(row.Package.Name + " · " + path + " · " + error.Message + " · " +
-                Translate("已保留原配置", "Original settings kept"), "Error");
+                App.Translate("已保留原配置"), "Error");
             return;
         }
         if (closing || !PackageRows.Contains(row))
@@ -40,7 +40,7 @@ internal sealed partial class MainWindowModel
             return;
         next[index] = updated;
         await CommitPackagesAsync(next);
-        Log(Translate("已更新部署包路径", "Package source updated") + " · " + updated.Name + " · " + path);
+        Log(App.Translate("已更新部署包路径") + " · " + updated.Name + " · " + path);
     }
 
     /// <summary>启动、导入、修改目录或部署发现来源失效时立即复核。离线演示不探测真实磁盘。</summary>

@@ -21,25 +21,28 @@ internal sealed record PreflightResult(string Name, string Unit, bool IsZip, boo
     public bool Failed => Error != null;
 
     /// <summary>标题栏的本地化检查结论。</summary>
-    public string Status => IsPreview ? Translate("离线预览", "Offline preview")
-        : Passed ? Translate("通过", "Passed") : Translate("未通过", "Failed");
+    public string Status => IsPreview ? App.Translate("离线预览")
+        : Passed ? App.Translate("通过") : App.Translate("未通过");
 
     /// <summary>发布来源及核验状态，预览只说明已配置的来源类型。</summary>
-    public string SourceText => (IsZip ? Translate("ZIP 压缩包", "ZIP archive") : Translate("本地项目", "Local project")) +
-        (SourceChecked ? Translate(" · 路径和发布来源已验证", " · Path and source verified") : "");
+    public string SourceText => (IsZip ? App.Translate("ZIPArchive") : App.Translate("本地项目")) +
+        (SourceChecked ? App.Translate("PathSourceVerified") : "");
 
     /// <summary>项目在发布后还需要再次确认实际框架。</summary>
     public string RuntimeText => Runtime.Length > 0 && !IsZip && !IsPreview
-        ? Runtime + Translate(" · 发布后再次核对", " · Will be checked again after publishing") : Runtime;
+        ? Runtime + App.Translate("WillCheckedAgainAfterPublishing") : Runtime;
 
-    /// <summary>仅翻译部署脚本的标准成功输出，保留其他诊断原文。</summary>
-    public string RemoteText => RemoteResult switch
-    {
-        null => "",
-        "架构、运行时、服务名和目录检查通过 / Architecture, runtime, unit and directory checked" =>
-            Translate("架构、运行时、服务名和目录检查通过", "Architecture, runtime, unit and directory checked"),
-        _ => RemoteResult
-    };
+    /// <summary>内置预检脚本返回的成功标记，与界面语言无关。</summary>
+    internal const string Verified = "SNET_PREFLIGHT_OK";
+
+    /// <summary>当前界面语言下的远程预检结果。</summary>
+    public string RemoteText => Describe(RemoteResult);
+
+    /// <summary>预检和导入仅翻译内置脚本约定的标记，保留其他诊断原文。</summary>
+    /// <param name="output">内置预检命令返回的完整输出。</param>
+    /// <returns>本地化的成功说明或未经修改的原文。</returns>
+    internal static string Describe(string? output) => output == Verified
+        ? App.Translate("ArchitectureRuntimeUnitDirectoryChecked") : output ?? "";
 
     /// <summary>供复制使用的完整分组结果，错误内容不参与拆行或翻译。</summary>
     public string Report => string.Join("\n", new[] { $"{Name} · {Unit} · {Status}", SourceText, RuntimeText, RemoteText, Error }

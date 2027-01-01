@@ -11,14 +11,14 @@ internal sealed partial class MainWindowModel
     public IAsyncRelayCommand RefreshSnapshotCommand => refreshSnapshotCommand ??= new AsyncRelayCommand(RefreshSnapshotAsync);
 
     /// <summary>服务器信息的采集时间，使用本机时间。</summary>
-    public string SnapshotTime => snapshotSource != null ? Translate("正在读取…", "Reading…")
+    public string SnapshotTime => snapshotSource != null ? App.Translate("Reading")
         : Current?.Snapshot is { } snapshot ? snapshot.Reading.At.ToString("yyyy-MM-dd HH:mm:ss")
-        : Translate("读取失败，请刷新", "Unavailable. Refresh to retry.");
+        : App.Translate("UnavailableRefreshRetry");
 
     /// <summary>主机、发行版及开机时长。</summary>
     public string SnapshotSystem => Current?.Snapshot is { } s
         ? $"{s.Host}  ·  {s.SystemName}" + (s.Uptime is { } duration
-            ? Translate($"  ·  已运行 {duration.Days} 天 {duration.Hours} 小时", $"  ·  Uptime {duration.Days}d {duration.Hours}h") : "")
+            ? App.Format("UptimeDHFormat", duration.Days, duration.Hours) : "")
         : "—";
 
     /// <summary>优先使用本次快照的实际架构，尚无快照时使用运行时探测结果。</summary>
@@ -34,8 +34,8 @@ internal sealed partial class MainWindowModel
 
     /// <summary>CPU 型号、可用核心数与当前使用率。</summary>
     public string SnapshotCpu => Current?.Snapshot is { } s
-        ? $"{s.Processor}" + (s.Cores is int cores ? Translate($"  ·  {cores} 核", $"  ·  {cores} cores") : "")
-        + (s.Threads is int threads ? Translate($"  ·  {threads} 线程", $"  ·  {threads} threads") : "")
+        ? $"{s.Processor}" + (s.Cores is int cores ? App.Format("CoresFormat", cores) : "")
+        + (s.Threads is int threads ? App.Format("ThreadsFormat", threads) : "")
         + $"  ·  {s.Reading.Cpu:F1}%" : "—";
 
     /// <summary>内存使用估算值、总量及占用率。</summary>
@@ -58,7 +58,7 @@ internal sealed partial class MainWindowModel
                 string load = card.Load is double percent ? $"{percent:F1}%" : "—";
                 string used = double.IsFinite(card.Used) ? $"{card.Used:F1}" : "—";
                 string total = card.Total > 0 ? $"{card.Total:F1}" : "—";
-                lines.Add($"{card.Name}  ·  {load}  ·  {Translate("显存", "VRAM")} {used} / {total} GiB" +
+                lines.Add($"{card.Name}  ·  {load}  ·  {App.Translate("显存")} {used} / {total} GiB" +
                     (card.Temp.Length > 0 ? $"  ·  {card.Temp} °C" : ""));
             }
             var issue = GpuStatus(sample, sample.Gpus.Count, false);
@@ -110,7 +110,7 @@ internal sealed partial class MainWindowModel
         catch (Exception error) when (!token.IsCancellationRequested && remote.IsConnected)
         {
             target.Snapshot = null;
-            Log(target.Name + Translate(" · 读取系统快照失败 · ", " · Snapshot failed · ") + error.Message, "Warn", target: target);
+            Log(App.Format("SnapshotFailureFormat", target.Name, error.Message), "Warn", target: target);
         }
     }
 

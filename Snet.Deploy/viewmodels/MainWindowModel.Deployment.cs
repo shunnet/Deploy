@@ -18,7 +18,7 @@ internal sealed partial class MainWindowModel
         var targets = DeploymentReservations.SelectTargets(Visible(), retry);
         if (targets.Length == 0)
         {
-            Log(Translate("没有符合条件的服务器", "No matching targets"));
+            Log(App.Translate("没有符合条件的服务器"));
             return;
         }
         // 批量部署及重试均使用启动时的同一份策略，运行期间的调整只影响下次任务。
@@ -28,9 +28,8 @@ internal sealed partial class MainWindowModel
         var catalog = packages.ToDictionary(profile => profile.Id);
         var summary = targets.Select(t => t.Name + " · " + t.Host + " / " +
             string.Join(", ", PackageCatalog.ResolveIndexed(t, catalog).Select(p => p.EffectiveSettings(t).Unit)));
-        if (!await dialogs.ConfirmAsync(Translate("确认批量部署", "Confirm batch deployment"),
-            Translate($"将部署 {targets.Length} 台。搜索框仅定位，不改变项目范围。\n",
-                $"Deploy to {targets.Length} targets? Search only locates servers and does not restrict the project scope.\n") +
+        if (!await dialogs.ConfirmAsync(App.Translate("确认批量部署"),
+            App.Format("DeployTargetsSearchOnlyLocatesServersFormat", targets.Length) +
             string.Join("\n", summary)))
             return;
         await using var c = new UiCancellation(lifetime.Token);
@@ -47,7 +46,7 @@ internal sealed partial class MainWindowModel
                 var results = await Task.WhenAll(group.Select(t => DeployReservedAsync(t, cache, backupLimit)));
                 if (stopAfterFailure && results.Contains(false))
                 {
-                    Log(Translate("批次未全部完成，停止后续批次", "Batch incomplete. Subsequent batches stopped."), "Warn");
+                    Log(App.Translate("BatchIncompleteSubsequentBatchesStopped"), "Warn");
                     break;
                 }
             }
@@ -81,9 +80,9 @@ internal sealed partial class MainWindowModel
         var live = items.ToHashSet(ReferenceEqualityComparer.Instance);
         if (reservations.Reserve(targets, target => !live.Contains(target) || !CanDeploy(target) || !target.Approved, token) is { } blocked)
         {
-            Log(blocked.Name + (blocked.State == "离线"
-                ? Translate(" · 服务器离线，请重新连接后再部署。", " · Server offline. Reconnect before deploying.")
-                : Translate(" · 目标忙、已变更或尚未确认，未启动本次部署", " · Busy, changed or unapproved target. Deployment was not started.")), "Warn", target: blocked);
+            Log(blocked.Name + (blocked.State == TargetState.Offline
+                ? App.Translate("ServerOfflineReconnectBeforeDeploying")
+                : App.Translate("BusyChangedOrUnapprovedTargetDeployment")), "Warn", target: blocked);
             return false;
         }
         foreach (var row in Rows)
@@ -129,7 +128,7 @@ internal sealed partial class MainWindowModel
     /// <param name="backupLimit">同一批次各服务共用的备份保留数，零表示关闭清理。</param>
     /// <param name="parent">上层批次的取消令牌。</param>
     /// <returns>操作完成后返回是否成功。</returns>
-    Task<bool> DeployAsync(Target t, BuildCache? cache, int backupLimit, CancellationToken parent) => RunOperationAsync(t, "部署中", async ct =>
+    Task<bool> DeployAsync(Target t, BuildCache? cache, int backupLimit, CancellationToken parent) => RunOperationAsync(t, TargetState.Deploying, async ct =>
     {
         var selected = PackageCatalog.Resolve(t, packages);
         await using var single = cache == null ? new BuildCache(ct) : null;
@@ -150,5 +149,5 @@ internal sealed partial class MainWindowModel
             deploymentUploads.Remove(t.SessionId);
             deployingPackages.Remove(t.SessionId);
         }
-    }, "已部署", parent);
+    }, TargetState.Deployed, parent);
 }

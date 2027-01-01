@@ -50,7 +50,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
 
     /// <summary>获取已打开的 SFTP 连接，禁止在读取目录时隐式重连。</summary>
     SftpClient Client => client is { IsConnected: true } active ? active :
-        throw new IOException(Translate("文件连接已断开，请重新测试 SSH。", "File connection lost. Test SSH again."));
+        throw new IOException(App.Translate("FileConnectionLostTestSSHAgain"));
 
     /// <summary>打开当前服务器独享的 SFTP 通道，并读取实际登录目录。</summary>
     /// <param name="token">切换服务器或离开文件页时的取消令牌。</param>
@@ -75,7 +75,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
                 ObjectDisposedException.ThrowIf(disposed, this);
                 token.ThrowIfCancellationRequested();
                 if (remote != null)
-                    throw new InvalidOperationException(Translate("请重新打开「磁盘」页。", "Reopen the Disks tab."));
+                    throw new InvalidOperationException(App.Translate("ReopenDisksTab"));
                 client = ftp;
                 home = directory;
                 remote = session;
@@ -185,7 +185,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
     {
         path = RemotePath.Normalize(path);
         if (!RemotePath.CanModify(path) || path == home || home.StartsWith(path + "/", StringComparison.Ordinal))
-            throw new InvalidDataException(Translate("不允许修改系统目录或登录主目录。", "System and login directories are protected."));
+            throw new InvalidDataException(App.Translate("SystemLoginDirectoriesProtected"));
         return path;
     }
 
@@ -197,7 +197,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
     {
         var file = await RemotePath.TryGetAsync(Client, path, token).ConfigureAwait(false);
         if (file == null || !(file.IsRegularFile || file.IsDirectory))
-            throw new IOException(Translate("文件已不存在或类型不受支持。", "File missing or unsupported file type."));
+            throw new IOException(App.Translate("FileMissingOrUnsupportedFileType"));
         return file;
     }
 
@@ -211,13 +211,12 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
         path = WritablePath(path);
         var ftp = Client;
         var parent = RemotePath.Parent(path);
-        var denied = Translate($"{target.User} 无权在 {parent} 新建文件夹，请选择可写目录或联系管理员。",
-            $"{target.User} cannot create folders in {parent}. Choose a writable location or contact your administrator.");
+        var denied = App.Format("CannotCreateFoldersChooseWritableLocationFormat", target.User, parent);
         try
         {
             await RemotePath.EnsureDirectoryAsync(ftp, parent, false, token);
             if (await RemotePath.TryGetAsync(ftp, path, token) != null)
-                throw new IOException(Translate("同名文件或文件夹已存在。", "A file or folder with this name already exists."));
+                throw new IOException(App.Translate("FileOrFolderNameAlreadyExists"));
         }
         catch (SftpPermissionDeniedException ex)
         {
@@ -245,13 +244,12 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
             var response = await session.RunAsync(CreateCommand(path, session), token, admin: true).ConfigureAwait(false);
             if (response != "SNET_DIRECTORY_CREATED" ||
                 await RemotePath.TryGetAsync(ftp, path, token).ConfigureAwait(false) is not { IsDirectory: true })
-                throw new IOException(Translate("未能确认新目录，请刷新后检查。", "Could not verify the new folder. Refresh to check."));
+                throw new IOException(App.Translate("CouldNotVerifyNewFolderRefresh"));
             return true;
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
         {
-            throw new IOException(Translate($"无法确认创建 {path}。请检查 sudo 授权、密码和父目录权限。",
-                $"Could not confirm creation of {path}. Check sudo authorization, password and parent permissions.") + " " + ex.Message, ex);
+            throw new IOException(App.Format("CouldNotConfirmCreationCheckSudoFormat", path) + " " + ex.Message, ex);
         }
     }
 
@@ -277,7 +275,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
     {
         path = WritablePath(path);
         if (!CanAssistCreation(path))
-            throw new InvalidDataException(Translate("该路径不支持 sudo 创建。", "This path does not allow sudo creation."));
+            throw new InvalidDataException(App.Translate("PathDoesNotAllowSudoCreation"));
         var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(path));
         return Remote.Script("file-create", session.AdminPrefix(true) + $"deploy_user='{target.User}'\nencoded_path='{encoded}'\n");
     }
@@ -292,7 +290,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
         token.ThrowIfCancellationRequested();
         var command = RemoteArchive.Command(WritablePath(path), WritablePath(destination));
         if (!(await ExistingAsync(path, token).ConfigureAwait(false)).IsRegularFile)
-            throw new IOException(Translate("请选择普通压缩文件。", "Choose a regular archive file."));
+            throw new IOException(App.Translate("ChooseRegularArchiveFile"));
         if (await RemotePath.TryGetAsync(Client, destination, token).ConfigureAwait(false) != null)
             RemoteArchive.CheckResult("SNET_EXISTS");
         var session = remote ?? throw new ObjectDisposedException(nameof(RemoteFiles));
@@ -310,11 +308,11 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
         path = WritablePath(path);
         destination = WritablePath(destination);
         if (RemotePath.Parent(path) != RemotePath.Parent(destination))
-            throw new InvalidDataException(Translate("只允许在原目录内重命名。", "Rename within the same folder only."));
+            throw new InvalidDataException(App.Translate("RenameWithinSameFolderOnly"));
         await ExistingAsync(path, token).ConfigureAwait(false);
         var ftp = Client;
         if (await RemotePath.TryGetAsync(ftp, destination, token).ConfigureAwait(false) != null)
-            throw new IOException(Translate("同名文件或文件夹已存在。", "A file or folder with this name already exists."));
+            throw new IOException(App.Translate("FileOrFolderNameAlreadyExists"));
         await ftp.RenameFileAsync(path, destination, token).ConfigureAwait(false);
     }
 
@@ -330,7 +328,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
         await using var command = new Remote(target);
         string result = await command.RunAsync(DeleteCommand(path, item.IsDirectory, recursive), token, 120).ConfigureAwait(false);
         if (result == "SNET_DIRECTORY_NOT_EMPTY")
-            throw new IOException(Translate("该目录已有内容，已取消删除。请刷新并重新确认。", "The folder is no longer empty. Refresh and confirm deletion again."));
+            throw new IOException(App.Translate("FolderNoLongerEmptyRefreshConfirm"));
     }
 
     /// <summary>仅向内嵌脚本传递 Base64 路径和固定类型标志，原始路径不参与命令解析。</summary>
@@ -341,7 +339,7 @@ internal sealed class RemoteFiles : IDisposable, IAsyncDisposable
     internal static string DeleteCommand(string path, bool directory, bool recursive)
     {
         if (!RemotePath.CanModify(path))
-            throw new InvalidDataException(Translate("禁止删除受保护的路径。", "Protected paths cannot be deleted."));
+            throw new InvalidDataException(App.Translate("ProtectedPathsCannotDeleted"));
         string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(RemotePath.Normalize(path)));
         return Remote.Script("file-delete", $"encoded_path='{encoded}'\nexpected_type={(directory ? "folder" : "file")}\nrecursive={(recursive ? 1 : 0)}\n");
     }

@@ -19,7 +19,7 @@ internal static class QuickTemplate
     internal static void Validate(string command)
     {
         if (!ValidText(command, 4096))
-            throw new InvalidDataException(Translate("请填写一行命令，最长 4096 个字符。", "Enter one command line of up to 4096 characters."));
+            throw new InvalidDataException(App.Translate("EnterOneCommandLineUp4096"));
         if (command.Contains("{{", StringComparison.Ordinal) || command.Contains("}}", StringComparison.Ordinal))
             Substitute(command, _ => "x");
     }
@@ -42,7 +42,7 @@ internal static class QuickTemplate
     {
         Validate(command.Command);
         if (command.RequiresPackage && (target.ActivePackageId == Guid.Empty || !target.PackageIds.Contains(target.ActivePackageId)))
-            throw new InvalidDataException(Translate("请先选择已关联的部署包。", "Select a linked package first."));
+            throw new InvalidDataException(App.Translate("SelectLinkedPackageFirst"));
         string text = command.Command;
         if (command.IsBuiltIn && target.UserService && text.Contains("{{ServiceUnit}}", StringComparison.Ordinal))
             text = text.Insert(text.IndexOf(' '), " --user");
@@ -68,7 +68,7 @@ internal static class QuickTemplate
         };
         if (text.Contains("{{", StringComparison.Ordinal)) text = Substitute(text, Value);
         if (!ValidText(text, 4096))
-            throw new InvalidDataException(Translate("展开后的命令超过 4096 字符。", "Expanded command exceeds 4096 characters."));
+            throw new InvalidDataException(App.Translate("ExpandedCommandExceeds4096Characters"));
         return text;
     }
 
@@ -84,7 +84,7 @@ internal static class QuickTemplate
         if (command.RequiresAdmin && !(command.ServiceAction.Length > 0 && target.UserService))
             line = "sudo -- bash -c " + Quote(line);
         if (line.Length > 4096)
-            throw new InvalidDataException(Translate("管理员命令过长。", "Administrator command is too long."));
+            throw new InvalidDataException(App.Translate("AdministratorCommandTooLong"));
         return line;
     }
 
@@ -101,7 +101,7 @@ internal static class QuickTemplate
     {
         var output = new StringBuilder(input.Length);
         char quote = '\0';
-        InvalidDataException BadSyntax() => new(Translate("请将 {{变量}} 放在引号外，避免转义和嵌套表达式。", "Place {{variables}} outside quotes. Avoid escapes and nested expressions."));
+        InvalidDataException BadSyntax() => new(App.Translate("PlaceVariablesOutsideQuotesAvoidEscapes"));
         for (int i = 0; i < input.Length; i++)
         {
             char ch = input[i];
@@ -113,10 +113,10 @@ internal static class QuickTemplate
                 if (end < 0) throw BadSyntax();
                 string key = input[(i + 2)..end];
                 if (!Variables.Contains(key))
-                    throw new InvalidDataException(Translate("未知变量。请使用变量列表。", "Unknown variable. Choose a listed variable."));
+                    throw new InvalidDataException(App.Translate("UnknownVariableChooseListedVariable"));
                 string item = value(key);
                 if (!ValidText(item, 1024))
-                    throw new InvalidDataException(Translate("当前目标缺少有效值 ", "No valid value for ") + "{{" + key + "}}");
+                    throw new InvalidDataException(App.Format("NoValidValueFormat", "{{" + key + "}}"));
                 output.Append(Quote(item));
                 i = end + 1;
                 continue;

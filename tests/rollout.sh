@@ -145,7 +145,8 @@ check_install 'python3 util-linux' 0 "$apt_trace"$'\nSNET_INSTALL:done'
 check_install 'dotnet-sdk-11.0' 0 "$sdk_trace"$'\nSNET_INSTALL:done'
 check_install 'dotnet-sdk-11.0' 42 "$sdk_trace"
 echo "OK isolated runtime detection, installation stages and failed SDK exit status"
-run check 0
+run check 0 > "$root/check-output"
+grep -Fxq SNET_PREFLIGHT_OK "$root/check-output"
 reject 'No managed unit' run rollback 1
 test -z "$(ls -A "$base")"
 test -z "$(ls -A "$root/units")"

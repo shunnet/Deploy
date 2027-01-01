@@ -2,6 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:snet="https://snet.cn"
+    snet:ResxLocalizationProvider.DefaultAssembly="Snet.Deploy"
+    snet:ResxLocalizationProvider.DefaultDictionary="Language"
     xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:local="clr-namespace:Snet.Deploy">
@@ -27,19 +29,19 @@
             <Border Style="{StaticResource PanelBar}" DockPanel.Dock="Top" Height="35" BorderThickness="0,0,0,1">
                 <DockPanel>
                     <ui:Button DockPanel.Dock="Right" Command="{Binding DiskCommand}" CommandParameter="details"
-                               Style="{StaticResource PanelTool}" Margin="1,0,0,0" ToolTip="{local:Text '收起详情','Close details'}">
+                               Style="{StaticResource PanelTool}" Margin="1,0,0,0" ToolTip="{snet:Loc 收起详情}">
                         <md:PackIcon Kind="Close"/>
                     </ui:Button>
                     <ui:Button DockPanel.Dock="Right" Command="{Binding DiskCommand}" CommandParameter="refresh"
-                               Style="{StaticResource PanelTool}" ToolTip="{local:Text '重新读取磁盘','Refresh disks'}">
+                               Style="{StaticResource PanelTool}" ToolTip="{snet:Loc 重新读取磁盘}">
                         <md:PackIcon Kind="Refresh"/>
                     </ui:Button>
                     <md:PackIcon Kind="Harddisk" Margin="5,0,8,0"/>
-                    <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '磁盘详情','Disk details'}"/>
+                    <snet:TextBlockEx FontWeight="SemiBold" Text="{snet:Loc 磁盘详情}"/>
                 </DockPanel>
             </Border>
             <snet:TextBlockEx x:Name="StaleNotice" DockPanel.Dock="Top" Margin="8,8,8,0" FontSize="12" TextWrapping="Wrap"
-                              Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{local:Text '上次读取的快照，仅供参考','Last snapshot · Read only'}"
+                              Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{snet:Loc LastSnapshotReadOnly}"
                               Visibility="{Binding DiskStale,Converter={StaticResource Visible},FallbackValue=Collapsed}"/>
             <Border x:Name="MountBar" DockPanel.Dock="Bottom" Style="{StaticResource PanelBar}" Height="35"
                     IsEnabled="{Binding DiskCurrent}"
@@ -48,12 +50,12 @@
                 <DockPanel VerticalAlignment="Center">
                     <ui:Button x:Name="Mount" DockPanel.Dock="Right" Style="{StaticResource PanelTool}" Margin="1,0,0,0"
                                IsEnabled="{Binding Ready}" Command="{Binding DiskCommand}" CommandParameter="mount"
-                               ToolTip="{local:Text '临时挂载，默认只读','Mount until reboot, read only by default'}">
+                               ToolTip="{snet:Loc TemporaryMountHint}">
                         <md:PackIcon Kind="FolderPlusOutline"/>
                     </ui:Button>
-                    <snet:TextBlockEx Text="{local:Text '允许写入','Allow writes'}" Margin="0,0,8,0"/>
+                    <snet:TextBlockEx Text="{snet:Loc 允许写入}" Margin="0,0,8,0"/>
                     <ui:ToggleSwitch IsChecked="{Binding WritableMount,Mode=TwoWay}" HorizontalAlignment="Left"
-                                     ToolTip="{local:Text '关闭时只读挂载','Off mounts read only'}">
+                                     ToolTip="{snet:Loc 关闭时只读挂载}">
                         <ui:ToggleSwitch.Style>
                             <Style TargetType="ui:ToggleSwitch" BasedOn="{StaticResource {x:Type ui:ToggleSwitch}}">
                                 <Style.Triggers>
@@ -89,23 +91,23 @@
                                       Visibility="{Binding Detail.HasWarning,Converter={StaticResource Visible},FallbackValue=Collapsed}"/>
                     <DockPanel Height="18">
                         <snet:TextBlockEx DockPanel.Dock="Right" Style="{StaticResource DiskValue}" Text="{Binding Detail.Capacity}"
-                                          ToolTip="{local:Text '整盘容量','Drive capacity'}"/>
+                                          ToolTip="{snet:Loc 整盘容量}"/>
                         <snet:TextBlockEx Style="{StaticResource DiskLabel}" Text="{Binding Detail.Device}" ToolTip="{Binding Detail.Device}"
                                           TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                     <DockPanel Height="18">
-                        <snet:TextBlockEx Style="{StaticResource DiskLabel}" Text="{local:Text '转速','Rotation'}"/>
+                        <snet:TextBlockEx Style="{StaticResource DiskLabel}" Text="{snet:Loc 转速}"/>
                         <snet:TextBlockEx Style="{StaticResource DiskValue}" Text="{Binding Detail.Rotation}"/>
                     </DockPanel>
                     <DockPanel Height="18">
-                        <snet:TextBlockEx Style="{StaticResource DiskLabel}" Text="{local:Text '温度','Temperature'}"/>
+                        <snet:TextBlockEx Style="{StaticResource DiskLabel}" Text="{snet:Loc 温度}"/>
                         <snet:TextBlockEx Style="{StaticResource DiskValue}" Text="{Binding Detail.Temperature}"/>
                     </DockPanel>
                     <DockPanel Height="18">
-                        <snet:TextBlockEx Style="{StaticResource DiskLabel}" Text="{local:Text '通电时间','Power-on time'}"/>
+                        <snet:TextBlockEx Style="{StaticResource DiskLabel}" Text="{snet:Loc 通电时间}"/>
                         <snet:TextBlockEx Style="{StaticResource DiskValue}" Text="{Binding Detail.Hours}"/>
                     </DockPanel>
-                    <DockPanel Height="18" ToolTip="{local:Text '需要设备支持 SMART 并允许当前用户读取','Requires SMART support and read access'}">
+                    <DockPanel Height="18" ToolTip="{snet:Loc SmartRequirements}">
                         <snet:TextBlockEx Style="{StaticResource DiskLabel}" Text="S.M.A.R.T."/>
                         <snet:TextBlockEx Text="{Binding Detail.Health}">
                             <snet:TextBlockEx.Style>
@@ -122,8 +124,8 @@
                             </snet:TextBlockEx.Style>
                         </snet:TextBlockEx>
                     </DockPanel>
-                    <DockPanel Height="20" ToolTip="{local:Text '整盘读取和写入速率，每 2 秒采样','Device read and write rates, sampled every 2 seconds'}">
-                        <snet:TextBlockEx Style="{StaticResource DiskLabel}" Text="{local:Text '读写','I/O'}"/>
+                    <DockPanel Height="20" ToolTip="{snet:Loc DiskRateHint}">
+                        <snet:TextBlockEx Style="{StaticResource DiskLabel}" Text="{snet:Loc 读写}"/>
                         <snet:TextBlockEx Style="{StaticResource DiskValue}" FontSize="12" Text="{Binding DiskRates}"/>
                     </DockPanel>
                     <Border Margin="0,2,0,0" CornerRadius="5" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Padding="8,4">

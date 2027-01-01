@@ -11,13 +11,12 @@ internal sealed partial class MainWindowModel
     /// <returns>回滚确认与执行任务。</returns>
     Task RollbackAsync(Target t, bool restoreConfiguration = false) => RunGuardedAsync(async () =>
     {
-        if (!await dialogs.ConfirmAsync(Translate("恢复上一版本", "Restore previous release"), t.Host + " / " + t.Unit +
-            (restoreConfiguration ? Translate(" 将恢复上一版程序、服务文件和自启设置。", " will restore the previous program, unit file and startup setting.")
-                : Translate(" 将仅恢复上一版程序，保留当前服务配置。", " will restore the previous program with the current service configuration.")) +
-            Translate("服务将重启，版本目录内的配置和数据也会切换到上一版，请先备份。外部数据不变。",
-                " The service will restart with the previous directory's settings and data. Back them up first. External data is unchanged.")))
+        if (!await dialogs.ConfirmAsync(App.Translate("恢复上一版本"), t.Host + " / " + t.Unit +
+            (restoreConfiguration ? App.Translate("WillRestorePreviousProgramUnitFile")
+                : App.Translate("WillRestorePreviousProgramCurrentService")) +
+            App.Translate("ServiceWillRestartPreviousDirectoryS")))
             return;
-        await RunOperationAsync(t, "回滚中", async ct =>
+        await RunOperationAsync(t, TargetState.Restoring, async ct =>
         {
             t.Validate();
             await using var remote = new Remote(t);
@@ -32,11 +31,11 @@ internal sealed partial class MainWindowModel
     internal void AddOperations(Target t, Action<string, string, Func<Task>> add)
     {
         if (watching.Contains(t))
-            add("square", Translate("停止实时查看", "Stop watching"), () => { StopWatching(t); return Task.CompletedTask; });
-        add("pencil", Translate("编辑服务器", "Edit server"), () => { EditServer(t); return Task.CompletedTask; });
-        add("fingerprint", Translate("重新核对主机指纹", "Reset host trust"), () => RunGuardedAsync(async () =>
+            add("square", App.Translate("停止实时查看"), () => { StopWatching(t); return Task.CompletedTask; });
+        add("pencil", App.Translate("编辑服务器"), () => { EditServer(t); return Task.CompletedTask; });
+        add("fingerprint", App.Translate("重新核对主机指纹"), () => RunGuardedAsync(async () =>
         {
-            if (batch != null || saving || !Writable() || IsBusy(t) || !await dialogs.ConfirmAsync(Translate("清除已保存指纹", "Clear trusted host key"), t.Host + Translate(" 将断开监控，下次连接须重新核对指纹。", " will require verification on the next connection.")))
+            if (batch != null || saving || !Writable() || IsBusy(t) || !await dialogs.ConfirmAsync(App.Translate("清除已保存指纹"), App.Format("ResetFingerprintFormat", t.Host)))
                 return;
             await SaveAsync(items.Select(item => ReferenceEquals(item, t) ? t with { Pin = "" } : item).ToList(), packages);
             StopHeartbeat(t);
@@ -44,17 +43,17 @@ internal sealed partial class MainWindowModel
             t.Snapshot = null;
             t.Pin = "";
             t.SshVerified = false;
-            t.State = "待连接";
+            t.State = TargetState.Pending;
             UpdateRow(t);
             Select(t);
         }));
-        add("copy", Translate("复制服务器", "Duplicate server"), () => { EditServer(t, true); return Task.CompletedTask; });
-        add("clipboard-check", Translate("部署预检", "Preflight"), () => { Select(t, 2); return Task.CompletedTask; });
-        if (t.State != "离线")
+        add("copy", App.Translate("复制服务器"), () => { EditServer(t, true); return Task.CompletedTask; });
+        add("clipboard-check", App.Translate("部署预检"), () => { Select(t, 2); return Task.CompletedTask; });
+        if (t.State != TargetState.Offline)
             AddRemoteOperations(t, add);
-        add("trash-2", Translate("移除本地记录", "Remove local record"), () => RunGuardedAsync(async () =>
+        add("trash-2", App.Translate("移除本地记录"), () => RunGuardedAsync(async () =>
         {
-            if (batch != null || saving || !Writable() || IsBusy(t) || !await dialogs.ConfirmAsync(Translate("移除本地记录", "Remove local record"), t.Name + Translate(" · 不会删除远程文件或服务", " · Remote files and services will be kept")))
+            if (batch != null || saving || !Writable() || IsBusy(t) || !await dialogs.ConfirmAsync(App.Translate("移除本地记录"), App.Format("RemoveLocalHostFormat", t.Name)))
                 return;
             var next = items.Where(x => !ReferenceEquals(x, t)).ToList();
             await SaveAsync(next, packages);
@@ -70,37 +69,36 @@ internal sealed partial class MainWindowModel
     /// <param name="add">接收可用动作的菜单构建器。</param>
     void AddRemoteOperations(Target t, Action<string, string, Func<Task>> add)
     {
-        foreach (var (label, cmd, icon) in ServiceActions(t.UserService))
-            add(icon, label, () => RunServiceActionAsync(t, label, cmd));
-        add("undo-2", Translate("回滚程序", "Restore program"), () => RollbackAsync(t));
-        add("undo-2", Translate("回滚程序和服务配置", "Restore program and unit"), () => RollbackAsync(t, true));
+        foreach (var (state, cmd, icon) in ServiceActions())
+            add(icon, state.Text(t.UserService), () => RunServiceActionAsync(t, state, cmd));
+        add("undo-2", App.Translate("回滚程序"), () => RollbackAsync(t));
+        add("undo-2", App.Translate("回滚程序和服务配置"), () => RollbackAsync(t, true));
     }
 
     /// <summary>工作台与托盘共用服务操作目录。执行和确认均按命令标识判断。</summary>
-    /// <param name="userService">是否为用户级服务。</param>
-    /// <returns>本地化名称、命令标识和图标。</returns>
-    static (string Label, string Command, string Icon)[] ServiceActions(bool userService) =>
+    /// <returns>操作状态、命令标识和图标。</returns>
+    static (TargetState State, string Command, string Icon)[] ServiceActions() =>
     [
-        (Translate("启动服务", "Start service"), "start", "play"),
-        (Translate("停止服务", "Stop service"), "stop", "square"),
-        (Translate("重启服务", "Restart service"), "restart", "rotate-cw"),
-        (Translate("重载服务配置", "Reload service configuration"), "reload", "file-cog"),
-        (Translate("重载 systemd 配置", "Reload systemd"), "daemon-reload", "refresh-cw"),
-        (userService ? Translate("启用登录自启", "Enable at login") : Translate("启用开机自启", "Enable at boot"), "enable", "toggle-right"),
-        (userService ? Translate("禁用登录自启", "Disable at login") : Translate("禁用开机自启", "Disable at boot"), "disable", "toggle-left"),
-        (Translate("查看服务状态", "Service status"), "status", "info"),
-        (Translate("实时状态", "Watch status"), "watch", "activity"),
-        (Translate("实时服务日志", "Follow logs"), "follow", "square-terminal"),
-        (Translate("最近 50 行日志", "Last 50 lines"), "logs", "logs")
+        (TargetState.StartService, "start", "play"),
+        (TargetState.StopService, "stop", "square"),
+        (TargetState.RestartService, "restart", "rotate-cw"),
+        (TargetState.ReloadService, "reload", "file-cog"),
+        (TargetState.ReloadSystemd, "daemon-reload", "refresh-cw"),
+        (TargetState.EnableService, "enable", "toggle-right"),
+        (TargetState.DisableService, "disable", "toggle-left"),
+        (TargetState.ServiceStatus, "status", "info"),
+        (TargetState.WatchService, "watch", "activity"),
+        (TargetState.FollowLogs, "follow", "square-terminal"),
+        (TargetState.RecentLogs, "logs", "logs")
     ];
 
     /// <summary>通过统一的远程互斥、日志、心跳和取消管理执行指定服务操作。</summary>
     /// <param name="t">当前绑定的服务目标。</param>
-    /// <param name="label">界面显示的操作名称。</param>
+    /// <param name="state">不依赖语言的服务操作状态。</param>
     /// <param name="cmd">服务操作目录中的命令标识。</param>
     /// <returns>服务操作完成或持续查看结束的任务。</returns>
-    Task RunServiceActionAsync(Target t, string label, string cmd) =>
-        RunGuardedAsync(() => RunOperationAsync(t, label, async ct =>
+    Task RunServiceActionAsync(Target t, TargetState state, string cmd) =>
+        RunGuardedAsync(() => RunOperationAsync(t, state, async ct =>
         {
             t.Validate();
             await using var r = new Remote(t);
@@ -135,7 +133,7 @@ internal sealed partial class MainWindowModel
                     await Task.Delay(2500, ct);
                 }
             }
-            return label + " " + (cmd switch
+            return state.Text(t.UserService) + " " + (cmd switch
             {
                 "logs" => await r.RunAsync($"{journal} --no-pager -u {t.Unit} -n 50", ct),
                 "status" => await r.RunAsync($"{control} --no-pager status {t.Unit}", ct),

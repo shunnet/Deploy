@@ -106,7 +106,7 @@ internal sealed partial class MainWindowModel
         Tab = 1;
         Refresh();
         if (preview)
-            Log(Translate("离线演示 · 不连接服务器", "Offline demonstration"));
+            Log(App.Translate("OfflineDemonstration"));
         else
             WorkspaceReady = LoadWorkspaceAsync();
     }
@@ -131,7 +131,7 @@ internal sealed partial class MainWindowModel
             readOnly = false;
             Current = selected;
             Refresh();
-            Log(Translate("就绪。首次连接请核对 SSH 主机指纹。", "Ready. Verify the SSH fingerprint on first connection."));
+            Log(App.Translate("ReadyVerifySSHFingerprintFirstConnection"));
         }
         catch (Exception error)
         {

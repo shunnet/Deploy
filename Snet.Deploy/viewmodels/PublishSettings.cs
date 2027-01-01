@@ -53,7 +53,7 @@ internal sealed class PublishSettings : BindNotify
 
     /// <summary>入口 DLL。</summary>
     [System.ComponentModel.Browsable(false)]
-    [Description("入口 DLL"), DisplayName("Entry DLL")]
+    [Description("PropertyEntryDll"), DisplayName("PropertyEntryDll")]
     public string Entry
     {
         get => GetProperty(() => Entry) ?? "";
@@ -82,7 +82,7 @@ internal sealed class PublishSettings : BindNotify
 
     /// <summary>运行架构。</summary>
     [System.ComponentModel.Browsable(false)]
-    [Description("运行架构"), DisplayName("Architecture")]
+    [Description("PropertyArchitecture"), DisplayName("PropertyArchitecture")]
     [ItemsSourceProperty(nameof(Architectures))]
     public string Arch
     {
@@ -92,7 +92,7 @@ internal sealed class PublishSettings : BindNotify
 
     /// <summary>发布版本（空为自动）。</summary>
     [System.ComponentModel.Browsable(false)]
-    [Description("发布版本（空为自动）"), DisplayName("Version (auto if blank)")]
+    [Description("PropertyReleaseVersion"), DisplayName("PropertyReleaseVersion")]
     public string ReleaseVersion
     {
         get => GetProperty(() => ReleaseVersion) ?? "";
@@ -100,7 +100,7 @@ internal sealed class PublishSettings : BindNotify
     }
 
     /// <summary>用户级服务。</summary>
-    [Description("用户级服务"), DisplayName("User service")]
+    [Description("PropertyUserService"), DisplayName("PropertyUserService")]
     public bool UserService
     {
         get => GetProperty(() => UserService);
@@ -108,7 +108,7 @@ internal sealed class PublishSettings : BindNotify
     }
 
     /// <summary>随系统或会话启动。</summary>
-    [Description("随系统或会话启动"), DisplayName("Enable at boot / login")]
+    [Description("PropertyEnableAtBoot"), DisplayName("PropertyEnableAtBoot")]
     public bool Enable
     {
         get => GetProperty(() => Enable);
@@ -117,7 +117,7 @@ internal sealed class PublishSettings : BindNotify
 
     /// <summary>启动参数。</summary>
     [System.ComponentModel.Browsable(false)]
-    [Description("启动参数"), DisplayName("Arguments")]
+    [Description("PropertyArguments"), DisplayName("PropertyArguments")]
     public string Arguments
     {
         get => GetProperty(() => Arguments) ?? "";
@@ -133,7 +133,7 @@ internal sealed class PublishSettings : BindNotify
     }
 
     /// <summary>关闭异常重启时同时关闭始终重启。</summary>
-    [Description("异常退出自动重启"), DisplayName("Restart on failure")]
+    [Description("PropertyRestartOnFailure"), DisplayName("PropertyRestartOnFailure")]
     public bool RestartOnFailure
     {
         get => GetProperty(() => RestartOnFailure);
@@ -146,7 +146,7 @@ internal sealed class PublishSettings : BindNotify
     }
 
     /// <summary>正常退出时也重启，开启时自动包含异常重启。</summary>
-    [Description("正常退出也重启"), DisplayName("Also restart on success")]
+    [Description("PropertyRestartOnSuccess"), DisplayName("PropertyRestartOnSuccess")]
     public bool AlwaysRestart
     {
         get => GetProperty(() => AlwaysRestart);
@@ -159,7 +159,7 @@ internal sealed class PublishSettings : BindNotify
     }
 
     /// <summary>同名时优先服务器的 appsettings.Production.json。包外文件始终保留。</summary>
-    [Description("优先现场生产配置"), DisplayName("Prefer live production config")]
+    [Description("PropertyPreserveProduction"), DisplayName("PropertyPreserveProduction")]
     public bool PreserveProduction
     {
         get => GetProperty(() => PreserveProduction);

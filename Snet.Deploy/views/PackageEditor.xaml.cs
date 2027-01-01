@@ -7,6 +7,8 @@ public partial class PackageEditor : System.Windows.Controls.UserControl
     public PackageEditor()
     {
         InitializeComponent();
+        PropertyLocalizer.Attach(ConnectionPanel);
+        PropertyLocalizer.Attach(PublishPanel);
         ConnectionPanel.ConfigureEditors(editors =>
         {
             editors.AutoUpdateText = true;

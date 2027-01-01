@@ -2,6 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:snet="https://snet.cn"
+    snet:ResxLocalizationProvider.DefaultAssembly="Snet.Deploy"
+    snet:ResxLocalizationProvider.DefaultDictionary="Language"
     xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:local="clr-namespace:Snet.Deploy"
@@ -71,7 +73,7 @@
                             </ui:Button.Style>
                             <StackPanel Orientation="Horizontal">
                                 <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,8,0"/>
-                                <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '发布配置', 'Publish'}"/>
+                                <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{snet:Loc 发布配置}"/>
                             </StackPanel>
                         </ui:Button>
                         <ui:Button Command="{Binding SectionCommand}" CommandParameter="1">
@@ -87,7 +89,7 @@
                             </ui:Button.Style>
                             <StackPanel Orientation="Horizontal">
                                 <md:PackIcon Kind="CogOutline" Margin="0,0,8,0"/>
-                                <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '服务与环境', 'Service &amp; env'}"/>
+                                <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{snet:Loc 服务与环境}"/>
                             </StackPanel>
                         </ui:Button>
                     </UniformGrid>
@@ -116,22 +118,22 @@
                         </Grid.Style>
                         <ui:DynamicScrollViewer HorizontalScrollBarVisibility="Disabled">
                             <DockPanel>
-                                <snet:PropertyControl DockPanel.Dock="Top" x:Name="ConnectionPanel" Height="255" SectionTitle="{local:Text '部署包与启动地址', 'Package and endpoint'}" BasicsData="{Binding Connection,Mode=OneWay}"/>
+                                <snet:PropertyControl DockPanel.Dock="Top" x:Name="ConnectionPanel" Height="255" SectionTitle="{snet:Loc Snet.Deploy:Language:部署包与启动地址}" BasicsData="{Binding Connection,Mode=OneWay}"/>
                                 <GroupBox x:Name="EntryGroup" Style="{StaticResource EditorGroup}" Margin="0,10,0,0">
                                     <GroupBox.Header>
                                         <DockPanel Height="31">
                                             <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ManualSource,Mode=TwoWay}"
-                                                ToolTip="{local:Text '从项目或 ZIP 识别入口和框架，版本留空时读取发布清单。','Entry and .NET are detected. A blank version uses the manifest.'}"/>
-                                            <snet:TextBlockEx DockPanel.Dock="Right" Margin="8,0" Style="{StaticResource Muted}" Text="{local:Text '手动设置入口与版本','Override entry and version'}"/>
-                                            <snet:TextBlockEx DockPanel.Dock="Right" Style="{StaticResource Muted}" Visibility="{Binding IsDetecting,Converter={StaticResource Visible}}" Text="{local:Text '识别中…','Detecting…'}"/>
+                                                ToolTip="{snet:Loc DetectEntryHint}"/>
+                                            <snet:TextBlockEx DockPanel.Dock="Right" Margin="8,0" Style="{StaticResource Muted}" Text="{snet:Loc 手动设置入口与版本}"/>
+                                            <snet:TextBlockEx DockPanel.Dock="Right" Style="{StaticResource Muted}" Visibility="{Binding IsDetecting,Converter={StaticResource Visible}}" Text="{snet:Loc DetectingRuntime}"/>
                                             <md:PackIcon Kind="AutoFix" Margin="0,0,5,0"/>
-                                            <snet:TextBlockEx Text="{local:Text '运行配置','Runtime settings'}"/>
+                                            <snet:TextBlockEx Text="{snet:Loc 运行配置}"/>
                                         </DockPanel>
                                     </GroupBox.Header>
                                     <Grid Margin="16,11,11,12">
                                         <Grid.ColumnDefinitions>
                                             <!-- 与上方属性面板的中英文标签列对齐。 -->
-                                            <ColumnDefinition Width="{Binding Source={local:Text '114','146'},Mode=OneTime}"/>
+                                            <ColumnDefinition Width="{snet:Loc Snet.Deploy:Language:RuntimeLabelWidth}"/>
                                             <ColumnDefinition Width="0.8*"/>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -144,7 +146,7 @@
                                         </Grid.RowDefinitions>
                                         <StackPanel Orientation="Horizontal">
                                             <md:PackIcon Kind="FileCodeOutline" Style="{StaticResource FieldIcon}"/>
-                                            <snet:TextBlockEx Text="{local:Text '入口 DLL', 'Entry DLL'}"/>
+                                            <snet:TextBlockEx Text="{snet:Loc EntryDll}"/>
                                         </StackPanel>
                                         <snet:TextBoxEx x:Name="EntryField" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource PackageField}" IsReadOnly="{Binding AutoSource}"
                                             Text="{Binding Publish.Entry,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Publish.Entry}"/>
@@ -154,24 +156,24 @@
                                         </StackPanel>
                                         <snet:ComboBoxControl x:Name="NetPicker" Grid.Row="1" Grid.Column="1" Height="30" Margin="0,4,0,0"
                                             IsEnabled="{Binding ManualSource}" Icon="{DynamicResource Module}" ItemsSource="{Binding Publish.NetVersions}"
-                                            ToolTip="{local:Text '.NET 主版本','.NET major version'}" SelectedItem="{Binding Publish.NetText,Mode=TwoWay}"/>
+                                            ToolTip="{snet:Loc DotNetMajorVersion}" SelectedItem="{Binding Publish.NetText,Mode=TwoWay}"/>
                                         <StackPanel Grid.Row="1" Grid.Column="2" Margin="14,4,10,0" Orientation="Horizontal">
                                             <md:PackIcon Kind="TagOutline" Style="{StaticResource FieldIcon}"/>
-                                            <snet:TextBlockEx Text="{local:Text '发布版本', 'Release'}"/>
+                                            <snet:TextBlockEx Text="{snet:Loc 发布版本}"/>
                                         </StackPanel>
                                         <snet:TextBoxEx Style="{StaticResource PackageField}" Grid.Row="1" Grid.Column="3" Margin="0,4,0,0"
                                             IsReadOnly="{Binding AutoSource}" Text="{Binding Publish.ReleaseVersion,UpdateSourceTrigger=PropertyChanged}"/>
                                         <StackPanel Grid.Row="2" Margin="0,4,0,0" Orientation="Horizontal">
                                             <md:PackIcon Kind="HeartPulse" Style="{StaticResource FieldIcon}"/>
-                                            <snet:TextBlockEx Text="{local:Text '健康检查','Health URL'}"/>
+                                            <snet:TextBlockEx Text="{snet:Loc 健康检查}"/>
                                         </StackPanel>
                                         <Grid Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,4,0,0">
                                             <snet:TextBoxEx x:Name="HealthField" Style="{StaticResource PackageField}"
                                                 Text="{Binding Publish.HealthUrl,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
-                                                AutomationProperties.Name="{local:Text 'HTTP 健康检查地址','HTTP health check URL'}"
-                                                ToolTip="{local:Text '使用服务器本机回环地址，例如 http://127.0.0.1:7000/health。','Use a loopback URL on the server, e.g. http://127.0.0.1:7000/health.'}"/>
+                                                AutomationProperties.Name="{snet:Loc HealthCheckUrl}"
+                                                ToolTip="{snet:Loc HealthLoopbackHint}"/>
                                             <snet:TextBlockEx x:Name="HealthExample" Margin="8,0" Opacity=".75" IsHitTestVisible="False"
-                                                TextTrimming="CharacterEllipsis" Text="{local:Text '示例 http://127.0.0.1:7000/health','e.g. http://127.0.0.1:7000/health'}">
+                                                TextTrimming="CharacterEllipsis" Text="{snet:Loc HealthUrlExample}">
                                                 <snet:TextBlockEx.Style>
                                                     <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
                                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -188,7 +190,7 @@
                                             <md:PackIcon Kind="InformationOutline" Style="{StaticResource FieldIcon}"/>
                                             <snet:TextBlockEx x:Name="HealthHint"
                                                 Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                                Text="{local:Text '留空仅检查 systemd。回环地址返回 HTTP 200–299 即通过。','Leave blank for systemd only. Loopback URLs must return HTTP 2xx.'}"/>
+                                                Text="{snet:Loc HealthCheckPassHint}"/>
                                         </DockPanel>
                                     </Grid>
                                 </GroupBox>
@@ -211,17 +213,17 @@
                             <RowDefinition Height="10"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <snet:PropertyControl x:Name="PublishPanel" SectionTitle="{local:Text '启动选项', 'Startup options'}" BasicsData="{Binding Publish,Mode=OneWay}"/>
+                        <snet:PropertyControl x:Name="PublishPanel" SectionTitle="{snet:Loc Snet.Deploy:Language:启动选项}" BasicsData="{Binding Publish,Mode=OneWay}"/>
                         <GroupBox x:Name="EnvironmentGroup" Grid.Row="2" Style="{StaticResource EditorGroup}" md:GroupBoxAssist.HeaderPadding="5,0,3,0">
                             <GroupBox.Header>
                                 <DockPanel Height="31">
                                     <md:PackIcon Kind="CodeBraces" Margin="0,0,5,0"/>
-                                    <snet:TextBlockEx Text="{local:Text '环境变量', 'Environment'}"/>
+                                    <snet:TextBlockEx Text="{snet:Loc 环境变量}"/>
                                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource CompactButton}" Command="{Binding AddEnvironmentCommand}"
-                                        ToolTip="{local:Text '补入缺少的 NO_PROXY 和 ASPNETCORE_URLS', 'Insert missing NO_PROXY and ASPNETCORE_URLS'}">
+                                        ToolTip="{snet:Loc InsertEnvironmentDefaults}">
                                         <md:PackIcon Kind="Plus"/>
                                     </ui:Button>
-                                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" Text="{local:Text '每行一个 NAME=value，+ 补入示例', 'One NAME=value per line · + inserts examples'}"/>
+                                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" Text="{snet:Loc EnvironmentLineHint}"/>
                                 </DockPanel>
                             </GroupBox.Header>
                             <DockPanel Margin="12">
@@ -245,9 +247,9 @@
                 <GroupBox.Header>
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding CopyUnitCommand}" IsEnabled="{Binding ShowUnit}" ToolTip="{local:Text '复制全部', 'Copy all'}"><md:PackIcon Kind="ContentCopy"/></ui:Button>
-                            <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding PasteUnitCommand}" ToolTip="{local:Text '粘贴完整配置', 'Paste entire unit'}"><md:PackIcon Kind="ContentPaste"/></ui:Button>
-                            <ui:Button Command="{Binding UnitCommand}" Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '编辑或应用配置', 'Edit or apply unit'}">
+                            <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding CopyUnitCommand}" IsEnabled="{Binding ShowUnit}" ToolTip="{snet:Loc 复制全部}"><md:PackIcon Kind="ContentCopy"/></ui:Button>
+                            <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding PasteUnitCommand}" ToolTip="{snet:Loc 粘贴完整配置}"><md:PackIcon Kind="ContentPaste"/></ui:Button>
+                            <ui:Button Command="{Binding UnitCommand}" Style="{StaticResource ToolbarButton}" ToolTip="{snet:Loc 编辑或应用配置}">
                                 <md:PackIcon>
                                     <md:PackIcon.Style>
                                         <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
@@ -257,16 +259,16 @@
                                     </md:PackIcon.Style>
                                 </md:PackIcon>
                             </ui:Button>
-                            <ui:Button Command="{Binding DiscardUnitCommand}" Visibility="{Binding EditingUnit,Converter={StaticResource Visible}}" Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '撤销文本修改', 'Discard text edits'}"><md:PackIcon Kind="Undo"/></ui:Button>
+                            <ui:Button Command="{Binding DiscardUnitCommand}" Visibility="{Binding EditingUnit,Converter={StaticResource Visible}}" Style="{StaticResource ToolbarButton}" ToolTip="{snet:Loc 撤销文本修改}"><md:PackIcon Kind="Undo"/></ui:Button>
                         </StackPanel>
                         <md:PackIcon Kind="FileDocumentEditOutline" Margin="0,0,8,0"/>
-                        <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text 'systemd 服务配置', 'systemd unit'}" TextTrimming="CharacterEllipsis"/>
+                        <snet:TextBlockEx Style="{StaticResource Heading}" Text="{snet:Loc SystemdUnit}" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                 </GroupBox.Header>
                 <DockPanel x:Name="UnitBody" Margin="12">
                     <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                         <md:PackIcon Kind="PencilOutline" Style="{StaticResource FieldIcon}"/>
-                        <snet:TextBlockEx TextWrapping="Wrap" Style="{StaticResource Muted}" Text="{local:Text '点击铅笔整段编辑。WantedBy 决定用户级或系统级服务，用户、目录和 dotnet 路径按服务器自动适配。', 'Edit the unit with the pencil. WantedBy sets the user or system scope. User, directory and dotnet follow the target.'}"/>
+                        <snet:TextBlockEx TextWrapping="Wrap" Style="{StaticResource Muted}" Text="{snet:Loc SystemdUnitEditHint}"/>
                     </DockPanel>
                     <Grid>
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="340">
@@ -279,9 +281,9 @@
                             </StackPanel.Style>
                             <md:PackIcon Kind="FileDocumentOutline" Width="46" Height="46" Opacity=".7" HorizontalAlignment="Center"/>
                             <snet:TextBlockEx Style="{StaticResource Heading}" HorizontalAlignment="Center" Margin="0,14,0,6"
-                                Text="{local:Text '等待发布配置','Waiting for package settings'}"/>
+                                Text="{snet:Loc 等待发布配置}"/>
                             <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
-                                Text="{local:Text '选择项目或 ZIP，填写目录和服务名后，这里将预览完整的 systemd 配置。','Select a project or ZIP and enter a directory and service name to preview the systemd unit.'}"/>
+                                Text="{snet:Loc SystemdPreviewHint}"/>
                         </StackPanel>
                         <Border Style="{StaticResource CodeSurface}" Visibility="{Binding ShowUnit,Converter={StaticResource Visible}}">
                             <snet:TextBoxEx x:Name="UnitEditor" Text="{Binding UnitText,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap">

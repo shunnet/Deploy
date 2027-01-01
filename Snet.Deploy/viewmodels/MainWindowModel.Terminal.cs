@@ -16,7 +16,13 @@ internal sealed partial class MainWindowModel
     {
         if (closing || !TerminalVisible || !ReferenceEquals(Current, target) || command.ServiceAction is not ("start" or "stop" or "restart"))
             return;
-        await RunOperationAsync(target, command.Name, async token =>
+        var state = command.ServiceAction switch
+        {
+            "start" => TargetState.StartService,
+            "stop" => TargetState.StopService,
+            _ => TargetState.RestartService
+        };
+        await RunOperationAsync(target, state, async token =>
         {
             target.RequireVerifiedConnection();
             await using var remote = new Remote(target);

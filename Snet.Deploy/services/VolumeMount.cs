@@ -32,7 +32,7 @@ internal static class VolumeMount
     /// <returns>用户确认框和远端操作共用的绝对路径。</returns>
     public static string MountPoint(DiskVolume volume) => HasValidIdentity(volume)
         ? "/mnt/snet-" + volume.Uuid.ToLowerInvariant()
-        : throw new InvalidDataException(Translate("分区标识无效，请刷新磁盘。", "Invalid partition identity. Refresh disks."));
+        : throw new InvalidDataException(App.Translate("InvalidPartitionIdentityRefreshDisks"));
 
     /// <summary>向脚本传递严格校验的设备标识与读写模式，sudo 凭据仅通过 SSH 标准输入发送。</summary>
     /// <param name="session">此次挂载专用的命令通道。</param>
@@ -42,8 +42,7 @@ internal static class VolumeMount
     internal static string Command(Remote session, DiskVolume volume, bool writable)
     {
         if (!CanMount(volume) || writable && volume.ReadOnly)
-            throw new InvalidOperationException(Translate("当前分区不允许此挂载模式，请刷新磁盘。",
-                "This mount mode is not available for the partition. Refresh disks."));
+            throw new InvalidOperationException(App.Translate("MountModeNotAvailablePartitionRefresh"));
         string arguments = FormattableString.Invariant(
             $"set -- '{volume.Name}' '{volume.DeviceId}' '{volume.Uuid.ToLowerInvariant()}' '{volume.FileSystem}' '{volume.Size}' '{(writable ? "rw" : "ro")}'\n");
         return Remote.Script("volume-mount", session.AdminPrefix(true) + arguments);
@@ -69,8 +68,7 @@ internal static class VolumeMount
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
         {
-            throw new IOException(Translate("无法确认挂载结果，请刷新磁盘并检查 sudo 授权。",
-                "Mount result unknown. Refresh disks and check sudo authorization.") + " " + ex.Message, ex);
+            throw new IOException(App.Translate("MountResultUnknownRefreshDisksCheck") + " " + ex.Message, ex);
         }
         CheckResult(result);
         return MountPoint(volume);
@@ -84,15 +82,11 @@ internal static class VolumeMount
             return;
         throw new IOException(result switch
         {
-            "SNET_CHANGED" => Translate("设备身份变化或 UUID 重复，请刷新磁盘后重新核对。",
-                "Device identity changed or the UUID is duplicated. Refresh and verify the partition."),
-            "SNET_BUSY" => Translate("磁盘已在使用、只读或正在挂载，请刷新磁盘。",
-                "Disk is in use, read-only or being mounted. Refresh disks."),
-            "SNET_DIRECTORY" => Translate("挂载目录非空、不受信任或不可用，已停止操作。",
-                "Mount stopped. The directory is not empty, is untrusted or is unavailable."),
-            "SNET_FAILED" => Translate("挂载失败，请检查文件系统状态及服务器内核支持。",
-                "Mount failed. Check the file system and kernel support."),
-            _ => Translate("无法确认挂载结果，请先刷新磁盘。", "Mount result unknown. Refresh disks first.")
+            "SNET_CHANGED" => App.Translate("DeviceIdentityChangedOrUUIDDuplicated"),
+            "SNET_BUSY" => App.Translate("DiskUseReadOnlyOrBeing"),
+            "SNET_DIRECTORY" => App.Translate("MountStoppedDirectoryNotEmptyUntrusted"),
+            "SNET_FAILED" => App.Translate("MountFailedCheckFileSystemKernel"),
+            _ => App.Translate("MountResultUnknownRefreshDisksFirst")
         });
     }
 }

@@ -16,7 +16,7 @@ internal sealed partial class MainWindowModel
                 deploying++;
             if (browsers.TryGetValue(target, out var browser) && browser.Running)
                 transferring++;
-            if (target.State is "离线" or "操作失败" or "部署失败" || target.LastDeployment == DeploymentOutcome.Failed)
+            if (target.State is TargetState.Offline or TargetState.Failed or TargetState.DeploymentFailed || target.LastDeployment == DeploymentOutcome.Failed)
                 failed++;
         }
         return TrayStatus.Create(items.Count, online, deploying, transferring, failed);
@@ -62,8 +62,8 @@ internal sealed partial class MainWindowModel
         string name = package.Name ??
             packages.FirstOrDefault(profile => profile.Id == target.ActivePackageId)?.Name ?? target.Service;
         var operation = active.GetValueOrDefault(target);
-        var stage = operation is { IsCancellationRequested: true } ? Translate("正在取消", "Cancelling") :
-            DeploymentStage(target.Stage) ?? Translate("部署中", "Deploying");
+        var stage = operation is { IsCancellationRequested: true } ? App.Translate("正在取消") :
+            DeploymentStage(target.Stage) ?? App.Translate("部署中");
         var progress = TrayTaskInfo.DescribeUpload(target.Stage == 3 ? package.Upload : null);
         return new TrayTaskInfo(target, true, name, stage, progress.Percent, progress.Size, progress.Speed, false, false,
             operation is { IsCancellationRequested: false }) { Operation = operation };
@@ -101,7 +101,7 @@ internal sealed partial class MainWindowModel
             return;
         if (saving || IsBusy(target) || !browser.CanResume || !task.Row.Paused || !browser.Queue.Contains(task.Row))
         {
-            Log(target.Name + Translate(" · 暂不可继续，请在磁盘页核对任务。", " · Cannot resume. Check the queue in Disks."), "Warn", target);
+            Log(target.Name + App.Translate("CannotResumeCheckQueueDisks"), "Warn", target);
             return;
         }
         await browser.QueueActionAsync(task.Row, "resume");

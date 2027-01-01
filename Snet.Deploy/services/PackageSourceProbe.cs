@@ -17,7 +17,7 @@ internal sealed class PackageSourceProbe(PackageProfile package)
         {
             var settings = package.Settings;
             if (!SourceInfo.IsLocalPath(settings.Source))
-                throw new InvalidDataException(Translate("请选择本机项目或 ZIP 的绝对路径", "Use a local absolute .csproj or ZIP path"));
+                throw new InvalidDataException(App.Translate("UseLocalAbsoluteCsprojOrZIP"));
             var file = new FileInfo(settings.Source);
             if (!file.Exists)
             {
@@ -25,7 +25,7 @@ internal sealed class PackageSourceProbe(PackageProfile package)
                 if (missing)
                     return null;
                 missing = true;
-                return (Translate("项目或 ZIP 不存在或无法访问", "Project or ZIP missing or inaccessible"), "");
+                return (App.Translate("ProjectOrZIPMissingOrInaccessible"), "");
             }
 
             missing = false;

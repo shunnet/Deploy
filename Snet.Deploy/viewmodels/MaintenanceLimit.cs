@@ -56,7 +56,7 @@ internal sealed class MaintenanceLimit : BindNotify
     public int Value
     {
         get => Valid ? int.Parse(Text, CultureInfo.InvariantCulture) :
-            throw new InvalidDataException(Translate("请输入范围内的整数 · ", "Enter a whole number in range · ") + Hint);
+            throw new InvalidDataException(App.Format("EnterWholeNumberRangeFormat", Hint));
         set => Text = value.ToString(CultureInfo.InvariantCulture);
     }
 

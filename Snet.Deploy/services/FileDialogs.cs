@@ -15,8 +15,8 @@ internal sealed class FileDialogs
     {
         var picker = new OpenFileDialog
         {
-            Title = Translate("选择要上传的文件", "Select files to upload"),
-            Filter = Translate("所有文件|*.*", "All files|*.*"),
+            Title = App.Translate("选择要上传的文件"),
+            Filter = App.Translate("AllFiles"),
             Multiselect = true,
             CheckFileExists = true,
             DereferenceLinks = false
@@ -39,8 +39,8 @@ internal sealed class FileDialogs
     {
         var picker = new OpenFolderDialog
         {
-            Title = upload ? Translate("选择要上传的文件夹", "Select folders to upload")
-                           : Translate("选择下载目录", "Select download folder"),
+            Title = upload ? App.Translate("选择要上传的文件夹")
+                           : App.Translate("选择下载目录"),
             Multiselect = upload
         };
         return picker.ShowDialog(Owner) == true ? picker.FolderNames : [];
@@ -67,7 +67,7 @@ internal sealed class FileDialogs
     public (ConflictChoice Choice, bool ApplyAll) Resolve(string path)
     {
         var editor = new FileConflictViewModel(path);
-        var dialog = new WorkspaceDialog(Owner, Translate("发现同名文件", "File already exists"), 540, 372, editor);
+        var dialog = new WorkspaceDialog(Owner, App.Translate("发现同名文件"), 540, 372, editor);
         dialog.Accept.SetBinding(UIElement.IsEnabledProperty, new Binding(nameof(editor.CanAccept)));
         return dialog.ShowDialog() == true && editor.CanAccept
             ? (editor.Choice, editor.ApplyAll)
@@ -78,10 +78,10 @@ internal sealed class FileDialogs
     /// <param name="entry">用户指定的目录条目。</param>
     public void Properties(RemoteEntry entry)
     {
-        var dialog = new WorkspaceDialog(Owner, Translate("属性", "Properties"), 560, 386, new RemotePropertiesViewModel(entry));
+        var dialog = new WorkspaceDialog(Owner, App.Translate("属性"), 560, 386, new RemotePropertiesViewModel(entry));
         dialog.Accept.Visibility = Visibility.Collapsed;
         dialog.CancelButton.Margin = default;
-        dialog.CancelButton.ToolTip = Translate("关闭", "Close");
+        dialog.CancelButton.ToolTip = App.Translate("关闭");
         dialog.ShowDialog();
     }
 }

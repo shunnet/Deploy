@@ -21,11 +21,17 @@ internal sealed partial class MainWindowModel
     public bool CanRestoreRelease => ReleaseItems is [_, { HasRelease: true }];
 
     /// <summary>当前服务器所选部署包的可复制版本记录或查询提示。</summary>
-    public string VersionText
+    public string VersionText => ReleaseItems.Count == 0 ? versionNotice?.Invoke() ?? ""
+        : string.Join("\n\n", ReleaseItems.Select(item => item.Description));
+
+    Func<string>? versionNotice;
+
+    /// <summary>仅保存版本页提示的取词方式，切换语言无需重新查询目录。</summary>
+    /// <param name="notice">本地提示，清空时为空。</param>
+    void SetVersionNotice(Func<string>? notice)
     {
-        get => ReleaseItems.Count == 0 ? GetProperty(() => VersionText) ?? ""
-            : string.Join("\n\n", ReleaseItems.Select(item => item.Description));
-        private set => SetProperty(() => VersionText, value);
+        versionNotice = notice;
+        OnPropertyChanged(nameof(VersionText));
     }
 
     /// <summary>切换页签、主机或部署包时取消请求并清除旧结果。</summary>
@@ -35,7 +41,7 @@ internal sealed partial class MainWindowModel
         versionSource = null;
         ReleaseItems = [];
         UiCancellation.Request(previous);
-        VersionText = "";
+        SetVersionNotice(null);
     }
 
     /// <summary>仅在脚本响应完整时同时替换当前版本与上一版本。</summary>
@@ -50,9 +56,9 @@ internal sealed partial class MainWindowModel
         if (closing || !VersionsVisible || !ReferenceEquals(Current, target))
             return;
         CancelVersionRead();
-        if (active.ContainsKey(target) && target.State is "部署中" or "回滚中")
+        if (active.ContainsKey(target) && target.State is TargetState.Deploying or TargetState.Restoring)
         {
-            VersionText = Translate("操作结束后自动读取版本记录…", "Releases will load when this operation finishes…");
+            SetVersionNotice(static () => App.Translate("ReleasesWillLoadWhenOperationFinishes"));
             return;
         }
         if (preview)
@@ -62,7 +68,7 @@ internal sealed partial class MainWindowModel
         }
         await using var source = new UiCancellation(lifetime.Token);
         versionSource = source;
-        VersionText = Translate("正在读取版本记录…", "Loading releases…");
+        SetVersionNotice(static () => App.Translate("LoadingReleases"));
         await using var remote = new Remote(target);
         bool connecting = false;
         try
@@ -80,7 +86,7 @@ internal sealed partial class MainWindowModel
             if (connecting && !remote.IsConnected && !IsolatedReadFailure(target))
                 MarkDisconnected(target);
             else
-                VersionText = Translate("版本读取失败，请检查部署目录和权限后重新打开此页。", "Check the deployment directory and permissions, then reopen this tab.");
+                SetVersionNotice(static () => App.Translate("CheckDeploymentDirectoryPermissionsThenReopen"));
             Log(target.Name + " · " + error.Message, "Error", target: target);
         }
         finally

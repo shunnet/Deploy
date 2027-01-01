@@ -31,7 +31,7 @@ internal sealed class WorkspaceStore(string destination)
     public async Task SaveAsync(IEnumerable<Target> servers, List<PackageProfile> packages, CancellationToken token, ServerGroupPath[]? directory = null)
     {
         if (Interlocked.Exchange(ref writing, 1) != 0)
-            throw new InvalidOperationException(Translate("正在保存配置，请稍后重试。", "Configuration is being saved. Please retry."));
+            throw new InvalidOperationException(App.Translate("ConfigurationBeingSavedPleaseRetry"));
         try
         {
             token.ThrowIfCancellationRequested();
@@ -42,7 +42,7 @@ internal sealed class WorkspaceStore(string destination)
             {
                 using var lease = Acquire();
                 if (revision == null || revision != Revision())
-                    throw new InvalidOperationException(Translate("本机配置已更改，请重新打开程序后再保存。", "Configuration changed. Reopen the application before saving."));
+                    throw new InvalidOperationException(App.Translate("ConfigurationChangedReopenApplicationBeforeSaving"));
                 Config.SaveWorkspace(destination, snapshot, catalog, token, nextGroups);
                 groups = nextGroups;
                 revision = Revision();
@@ -63,7 +63,7 @@ internal sealed class WorkspaceStore(string destination)
         }
         catch (IOException error)
         {
-            throw new IOException(Translate("无法锁定配置文件，请检查目录或等待其他实例完成保存。", "Cannot lock configuration. Check the folder or wait for other instances."), error);
+            throw new IOException(App.Translate("CannotLockConfigurationCheckFolderOr"), error);
         }
     }
 

@@ -33,7 +33,7 @@ public sealed record PackageProfile(Guid Id, string Name, Target Settings)
         LastDeployment = host.LastDeployment, LastDeploymentError = host.LastDeploymentError,
         Arch = host.Arch, DotnetPath = host.DotnetPath, PackageIds = host.PackageIds, PackageOverrides = host.PackageOverrides,
         Snapshot = host.Snapshot, History = host.History, SshVerified = host.SshVerified, State = host.State,
-        Report = host.Report, CheckResults = host.CheckResults, Stage = host.Stage, Interrupted = host.Interrupted
+        Preflight = host.Preflight, Stage = host.Stage, Interrupted = host.Interrupted
     };
 
     /// <summary>获取指定服务器上的生效发布设置，不写回共享包或复制 SSH 凭据。</summary>
@@ -57,7 +57,7 @@ public sealed record PackageProfile(Guid Id, string Name, Target Settings)
 
     /// <summary>发布版本缺省时由清单读取。</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public string Version => Settings.ReleaseVersion == "" ? Translate("自动", "Auto") : Settings.ReleaseVersion;
+    public string Version => Settings.ReleaseVersion == "" ? App.Translate("自动") : Settings.ReleaseVersion;
 
     /// <summary>包列表第二行的入口与监听信息。</summary>
     [System.Text.Json.Serialization.JsonIgnore]

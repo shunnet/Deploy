@@ -12,16 +12,14 @@ public partial class MaintenanceConfirmation : WindowBase
         InitializeComponent();
         Owner = owner;
         Icon = owner.Icon;
-        Title = Translate("核对批量运维清单", "Review batch maintenance");
+        Title = App.Translate("核对批量运维清单");
         Width = Math.Min(860, SystemParameters.WorkArea.Width - 30);
         Height = Math.Min(600, SystemParameters.WorkArea.Height - 35);
         MinWidth = Math.Min(640, Width);
         MinHeight = Math.Min(400, Height);
         int count = steps.Select(step => step.Host.SessionId).Distinct().Count();
         int skipped = steps.Count(step => step.SkipReason.Length > 0);
-        Summary.Text = Translate(
-            $"{count} 台 · 执行 {steps.Count - skipped} 项 · 跳过 {skipped} 项 · 并发 {options.Concurrency} · 间隔 {options.IntervalSeconds} s · 超时 {options.TimeoutSeconds} s",
-            $"{count} servers · {steps.Count - skipped} to run · {skipped} skipped · Parallel {options.Concurrency} · Delay {options.IntervalSeconds} s · Timeout {options.TimeoutSeconds} s");
+        Summary.Text = App.Format("ServersRunSkippedParallelDelaySFormat", count, steps.Count - skipped, skipped, options.Concurrency, options.IntervalSeconds, options.TimeoutSeconds);
         PreviewList.ItemsSource = steps.Select(step => new
         {
             Server = $"{step.Target.Name} · {step.Target.User}@{step.Target.Host}:{step.Target.Port}",
@@ -30,7 +28,7 @@ public partial class MaintenanceConfirmation : WindowBase
                 (step.PackageName.Length == 0 ? "" : $" · {step.PackageName} · {step.Target.Unit}") +
                 (step.Template?.RequiresAdmin == true || MaintenanceEngine.IsServiceChange(step.Task) && !step.Target.UserService ? " · sudo" : ""),
             Skipped = step.SkipReason.Length > 0,
-            Detail = step.SkipReason.Length == 0 ? step.Command : Translate("跳过 · ", "Skip · ") + step.SkipReason
+            Detail = step.SkipReason.Length == 0 ? step.Command : App.Format("SkipReasonFormat", step.SkipReason)
         }).ToArray();
         Confirm.Command = new RelayCommand(() => DialogResult = true);
     }

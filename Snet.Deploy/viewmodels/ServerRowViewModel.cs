@@ -90,40 +90,40 @@ internal sealed class ServerRowViewModel : BindNotify
     public bool CanTest => !Busy && !owner.Saving;
 
     /// <summary>诊断过程结束后仍要显示尚未解决的部署失败。</summary>
-    bool DeploymentFailed => !Busy && Server.State != "离线" && Server.LastDeployment == DeploymentOutcome.Failed;
+    bool DeploymentFailed => !Busy && Server.State != TargetState.Offline && Server.LastDeployment == DeploymentOutcome.Failed;
 
     /// <summary>本地化状态。</summary>
-    public string Status => Display(DeploymentFailed ? "部署失败" : Server.State);
+    public string Status => (DeploymentFailed ? TargetState.DeploymentFailed : Server.State).Text(Server.UserService);
 
     /// <summary>使用原始操作状态选择图标，保留历史部署失败的优先级。</summary>
     public PackIconKind StatusIcon => Server.State switch
     {
         _ when Failure => PackIconKind.AlertCircleOutline,
         _ when Success => PackIconKind.CheckCircleOutline,
-        "部署中" => PackIconKind.CloudUploadOutline,
-        "连接中" => PackIconKind.LanConnect,
-        "设置网络" => PackIconKind.IpNetworkOutline,
-        "预检中" => PackIconKind.ClipboardCheckOutline,
-        "回滚中" => PackIconKind.Undo,
+        TargetState.Deploying => PackIconKind.CloudUploadOutline,
+        TargetState.Connecting => PackIconKind.LanConnect,
+        TargetState.ConfiguringNetwork => PackIconKind.IpNetworkOutline,
+        TargetState.Checking => PackIconKind.ClipboardCheckOutline,
+        TargetState.Restoring => PackIconKind.Undo,
         _ when Busy => PackIconKind.ProgressClock,
         _ => PackIconKind.ClockOutline
     };
 
     /// <summary>显示最新诊断状态及保留的部署错误。</summary>
-    public string StatusDetail => string.Join("\n", new[] { Display(Server.State), Server.LastDeploymentError }.Where(text => text.Length > 0));
+    public string StatusDetail => string.Join("\n", new[] { Server.State.Text(Server.UserService), Server.LastDeploymentError }.Where(text => text.Length > 0));
 
     /// <summary>显示本行正在管理的服务器、服务及 systemd 范围。</summary>
     public string ServiceContext => $"{Server.Name}  ·  {Connection}\n{Server.Unit}  ·  " +
-        (Server.UserService ? Translate("用户级", "User") : Translate("系统级", "System"));
+        (Server.UserService ? App.Translate("用户级") : App.Translate("系统级"));
 
     /// <summary>连接地址。</summary>
     public string Connection => $"{Server.User}@{Server.Host}:{Server.Port}";
 
     /// <summary>显示异常提示色。</summary>
-    public bool Failure => DeploymentFailed || Server.State.Contains("失败") || Server.State == "离线";
+    public bool Failure => DeploymentFailed || Server.State is TargetState.DeploymentFailed or TargetState.Failed or TargetState.Offline;
 
     /// <summary>显示成功状态。</summary>
-    public bool Success => !Failure && Server.State is "已连接" or "已部署" or "预检通过" or "已完成";
+    public bool Success => !Failure && Server.State is TargetState.Connected or TargetState.Deployed or TargetState.Ready or TargetState.Completed;
 
     /// <summary>刷新服务状态及指示颜色。</summary>
     public void Update()
@@ -134,7 +134,7 @@ internal sealed class ServerRowViewModel : BindNotify
             Parent.AdjustOnline(Online ? 1 : -1);
         }
         // 其他主机发布结束或保存配置会刷新整表，仅在本菜单中的远程操作失效时收起。
-        if (MenuOpen && menuIncludesRemoteActions && Server.State == "离线")
+        if (MenuOpen && menuIncludesRemoteActions && Server.State == TargetState.Offline)
             MenuOpen = false;
         OnPropertyChanged(string.Empty);
     }
@@ -144,7 +144,7 @@ internal sealed class ServerRowViewModel : BindNotify
     {
         if (MenuOpen || !owner.SelectActionRow(this))
             return;
-        menuIncludesRemoteActions = Server.State != "离线";
+        menuIncludesRemoteActions = Server.State != TargetState.Offline;
         Actions.Clear();
         owner.AddOperations(Server, (glyph, title, action) => Actions.Add(new MenuAction(glyph, title, new AsyncRelayCommand(async () =>
         {

@@ -53,8 +53,8 @@ internal sealed record QuickCommand
 
     /// <summary>悬浮提示不包含真实服务器信息。</summary>
     [JsonIgnore] public string Hint => (Description.Length == 0 ? "" : Description + "\n") + Command + "\n" +
-        (IsTrustedReadOnly ? Translate("单击填入 · 双击运行", "Click to fill · Double-click to run")
-                           : Translate("单击填入 · 核对后发送", "Click to fill · Review before sending"));
+        (IsTrustedReadOnly ? App.Translate("ClickFillDoubleClickRun")
+                           : App.Translate("ClickFillReviewBeforeSending"));
 
     /// <summary>选择控件中显示的文件夹和名称。</summary>
     /// <returns>便于区分同名命令的显示文本。</returns>

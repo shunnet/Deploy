@@ -2,6 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:snet="https://snet.cn"
+    snet:ResxLocalizationProvider.DefaultAssembly="Snet.Deploy"
+    snet:ResxLocalizationProvider.DefaultDictionary="Language"
     xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:local="clr-namespace:Snet.Deploy"
@@ -27,33 +29,33 @@
             <DockPanel Margin="9,0,3,0">
                 <StackPanel Orientation="Horizontal">
                     <md:PackIcon Kind="LayersOutline" Margin="0,0,8,0"/>
-                    <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '批量操作','Batch actions'}"/>
+                    <snet:TextBlockEx Style="{StaticResource Heading}" Text="{snet:Loc 批量操作}"/>
                     <Border Style="{StaticResource CommandSeparator}"/>
-                    <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '全部部署', 'Deploy project'}"
+                    <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{snet:Loc 全部部署}"
                                Command="{Binding DeployAllCommand}">
                         <md:PackIcon Kind="PlayCircleOutline"/>
                     </ui:Button>
-                    <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '停止全部任务', 'Stop all tasks'}"
+                    <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{snet:Loc 停止全部任务}"
                                Command="{Binding CancelAllCommand}">
                         <md:PackIcon Kind="StopCircleOutline"/>
                     </ui:Button>
-                    <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{local:Text '重试失败项', 'Retry failures'}"
+                    <ui:Button Style="{StaticResource ToolbarButton}" ToolTip="{snet:Loc 重试失败项}"
                                Command="{Binding RetryCommand}">
                         <md:PackIcon Kind="Refresh"/>
                     </ui:Button>
                     <ui:Button x:Name="MaintenanceButton" Style="{StaticResource ToolbarButton}"
-                               ToolTip="{local:Text '批量运维', 'Batch maintenance'}" Command="{Binding MaintenanceCommand}">
+                               ToolTip="{snet:Loc 批量运维}" Command="{Binding MaintenanceCommand}">
                         <md:PackIcon Kind="LightningBoltOutline"/>
                     </ui:Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <md:PackIcon x:Name="ProjectScopeIcon" Kind="FolderOpenOutline" Margin="0,0,8,0"/>
-                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="0,0,10,0" Text="{local:Text '项目范围', 'Project scope'}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="0,0,10,0" Text="{snet:Loc 项目范围}"/>
                     <snet:ComboBoxControl x:Name="ProjectPicker" Width="198" Height="34" VerticalAlignment="Center"
-                        Icon="{DynamicResource ObjectsFolder}" ToolTip="{local:Text '项目范围', 'Project scope'}"
+                        Icon="{DynamicResource ObjectsFolder}" ToolTip="{snet:Loc 项目范围}"
                         DisplayMemberPath="Label" ItemsSource="{Binding Projects}" SelectedItem="{Binding Project,Mode=TwoWay}"/>
                     <Border Style="{StaticResource CommandSeparator}"/>
-                    <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding ImportCommand}" ToolTip="{local:Text '导入并自检或恢复完整配置','Import and check or restore a backup'}">
+                    <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding ImportCommand}" ToolTip="{snet:Loc 导入并自检或恢复完整配置}">
                         <md:PackIcon Kind="FileImportOutline"/>
                     </ui:Button>
                     <Grid>
@@ -63,35 +65,35 @@
                                 <Border Style="{StaticResource MenuHeading}">
                                     <StackPanel Orientation="Horizontal">
                                         <md:PackIcon Kind="FileExportOutline" Margin="0,0,12,0"/>
-                                        <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '导出配置','Export configuration'}"/>
+                                        <snet:TextBlockEx FontWeight="SemiBold" Text="{snet:Loc Snet.Deploy:Language:导出配置}"/>
                                     </StackPanel>
                                 </Border>
                                 <StackPanel Margin="{StaticResource MenuListInset}">
                                     <ui:Button Style="{StaticResource WorkspaceMenuItem}" Command="{Binding ExportCommand}" CommandParameter="backup"
-                                               ToolTip="{local:Text '包含本机加密凭据，仅当前 Windows 账户可恢复。','Includes protected credentials. Restore with this Windows account only.'}">
+                                               ToolTip="{snet:Loc Snet.Deploy:Language:EncryptedCredentialsHint}">
                                         <StackPanel Orientation="Horizontal">
                                             <md:PackIcon Kind="ShieldLockOutline" Margin="0,0,12,0"/>
-                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '完整配置备份（本机加密）','Full backup (encrypted locally)'}"/>
+                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{snet:Loc Snet.Deploy:Language:FullBackupLocalEncryption}"/>
                                         </StackPanel>
                                     </ui:Button>
                                     <ui:Button Style="{StaticResource WorkspaceMenuItem}" Command="{Binding ExportCommand}" CommandParameter="manifest"
-                                               ToolTip="{local:Text '可跨设备导入，不含 SSH 和 sudo 凭据。','Share across devices without SSH or sudo credentials.'}">
+                                               ToolTip="{snet:Loc Snet.Deploy:Language:ShareManifestHint}">
                                         <StackPanel Orientation="Horizontal">
                                             <md:PackIcon Kind="ServerNetwork" Margin="0,0,12,0"/>
-                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '服务器与部署包清单（JSON）','Server and package list (JSON)'}"/>
+                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{snet:Loc Snet.Deploy:Language:ServerPackageListJson}"/>
                                         </StackPanel>
                                     </ui:Button>
                                 </StackPanel>
                             </StackPanel>
                         </ui:Flyout>
                         <ui:Button x:Name="ExportButton" Style="{StaticResource ToolbarButton}" Command="{Binding ExportCommand}"
-                                   ToolTip="{local:Text '导出完整配置或服务器清单','Export a full backup or server list'}">
+                                   ToolTip="{snet:Loc 导出完整配置或服务器清单}">
                             <md:PackIcon Kind="FileExportOutline"/>
                         </ui:Button>
                     </Grid>
                     <ui:Button x:Name="RolloutButton" Style="{StaticResource ToolbarButton}" Command="{Binding RolloutCommand}"
-                               ToolTip="{local:Text '发布策略设置','Rollout settings'}"
-                               AutomationProperties.Name="{local:Text '发布策略设置','Rollout settings'}">
+                               ToolTip="{snet:Loc 发布策略设置}"
+                               AutomationProperties.Name="{snet:Loc 发布策略设置}">
                         <md:PackIcon Kind="CogOutline"/>
                     </ui:Button>
                 </StackPanel>
@@ -112,15 +114,15 @@
                         <DockPanel>
                             <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}"
                                 Visibility="{Binding CanAct,Converter={StaticResource Visible}}"
-                                Command="{Binding EditCommand}" ToolTip="{local:Text '编辑服务器','Edit server'}">
+                                Command="{Binding EditCommand}" ToolTip="{snet:Loc 编辑服务器}">
                                 <md:PackIcon Kind="PencilOutline"/>
                             </ui:Button>
                             <ui:Button DockPanel.Dock="Right" Visibility="{Binding InfoVisible,Converter={StaticResource Visible}}"
                                        Style="{StaticResource ToolbarButton}" Command="{Binding RefreshSnapshotCommand}"
-                                       AutomationProperties.Name="{local:Text '刷新服务器信息', 'Refresh server information'}">
+                                       AutomationProperties.Name="{snet:Loc 刷新服务器信息}">
                                 <ui:Button.ToolTip>
                                     <StackPanel>
-                                        <snet:TextBlockEx Text="{local:Text '刷新服务器信息', 'Refresh server information'}"/>
+                                        <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:刷新服务器信息}"/>
                                         <snet:TextBlockEx Style="{StaticResource Muted}" Text="{Binding SnapshotTime}"/>
                                     </StackPanel>
                                 </ui:Button.ToolTip>
@@ -167,7 +169,7 @@
                                     </ui:Button.Style>
                                     <StackPanel Orientation="Horizontal">
                                         <md:PackIcon Kind="Server"/>
-                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '服务器信息', 'Server'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{snet:Loc 服务器信息}"/>
                                     </StackPanel>
                                 </ui:Button>
                                 <ui:Button Command="{Binding TabCommand}" CommandParameter="1">
@@ -185,7 +187,7 @@
                                     </ui:Button.Style>
                                     <StackPanel Orientation="Horizontal">
                                         <md:PackIcon Kind="ChartAreaspline"/>
-                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '资源监控', 'Resources'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{snet:Loc 资源监控}"/>
                                     </StackPanel>
                                 </ui:Button>
                                 <ui:Button Command="{Binding TabCommand}" CommandParameter="2">
@@ -203,7 +205,7 @@
                                     </ui:Button.Style>
                                     <StackPanel Orientation="Horizontal">
                                         <md:PackIcon Kind="ClipboardCheckOutline"/>
-                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '部署预检', 'Preflight'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{snet:Loc 部署预检}"/>
                                     </StackPanel>
                                 </ui:Button>
                                 <ui:Button Command="{Binding TabCommand}" CommandParameter="4">
@@ -221,7 +223,7 @@
                                     </ui:Button.Style>
                                     <StackPanel Orientation="Horizontal">
                                         <md:PackIcon Kind="History"/>
-                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '版本记录', 'Versions'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{snet:Loc 版本记录}"/>
                                     </StackPanel>
                                 </ui:Button>
                                 <ui:Button Command="{Binding TabCommand}" CommandParameter="5">
@@ -239,7 +241,7 @@
                                     </ui:Button.Style>
                                     <StackPanel Orientation="Horizontal">
                                         <md:PackIcon Kind="Console"/>
-                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '命令台', 'Terminal'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{snet:Loc 命令台}"/>
                                     </StackPanel>
                                 </ui:Button>
                                 <ui:Button Command="{Binding TabCommand}" CommandParameter="6">
@@ -257,7 +259,7 @@
                                     </ui:Button.Style>
                                     <StackPanel Orientation="Horizontal">
                                         <md:PackIcon Kind="Harddisk"/>
-                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '磁盘', 'Disks'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{snet:Loc 磁盘}"/>
                                     </StackPanel>
                                 </ui:Button>
                                 <ui:Button Command="{Binding TabCommand}" CommandParameter="3">
@@ -275,7 +277,7 @@
                                     </ui:Button.Style>
                                     <StackPanel Orientation="Horizontal">
                                         <md:PackIcon Kind="CogOutline"/>
-                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{local:Text '设置', 'Settings'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource PrimaryText}" Margin="6,0,0,0" Text="{snet:Loc 设置}"/>
                                     </StackPanel>
                                 </ui:Button>
                             </StackPanel>
@@ -322,7 +324,7 @@
                                 Opacity=".6"/>
                             <snet:TextBlockEx
                                 Margin="0,12"
-                                Text="{local:Text '添加或选择一台服务器', 'Add or select a server'}"/>
+                                Text="{snet:Loc 添加或选择一台服务器}"/>
                         </StackPanel>
                         <ui:DynamicScrollViewer
                             Visibility="{Binding InfoVisible,Converter={StaticResource Visible}}"
@@ -338,7 +340,7 @@
                                         <md:PackIcon Kind="Connection" Width="17" Height="17" Margin="0,0,8,0"/>
                                         <snet:TextBlockEx
                                         Style="{StaticResource Muted}"
-                                        Text="{local:Text 'SSH', 'SSH'}"/>
+                                        Text="{snet:Loc SSH}"/>
                                     </DockPanel>
                                     <snet:TextBlockEx Grid.Column="1" Text="{Binding Endpoint}" TextWrapping="Wrap"/>
                                 </Grid>
@@ -357,32 +359,32 @@
                                     </Grid.RowDefinitions>
                                     <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,5">
                                         <md:PackIcon Kind="ServerNetwork" Width="17" Height="17" Margin="0,0,8,0"/>
-                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '系统', 'System'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{snet:Loc 系统}"/>
                                     </StackPanel>
                                     <snet:TextBlockEx Grid.Row="0" Grid.Column="1" Margin="0,5" TextWrapping="Wrap" Text="{Binding SnapshotSystem}"/>
                                     <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,5">
                                         <md:PackIcon Kind="CogOutline" Width="17" Height="17" Margin="0,0,8,0"/>
-                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '内核 / 架构', 'Kernel / Arch'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{snet:Loc KernelArchitecture}"/>
                                     </StackPanel>
                                     <snet:TextBlockEx Grid.Row="1" Grid.Column="1" Margin="0,5" TextWrapping="Wrap" Text="{Binding SnapshotKernel}"/>
                                     <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,5">
                                         <md:PackIcon Kind="Chip" Width="17" Height="17" Margin="0,0,8,0"/>
-                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text 'CPU', 'CPU'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{snet:Loc CPU}"/>
                                     </StackPanel>
                                     <snet:TextBlockEx Grid.Row="2" Grid.Column="1" Margin="0,5" TextWrapping="Wrap" Text="{Binding SnapshotCpu}"/>
                                     <StackPanel Grid.Row="3" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,5">
                                         <md:PackIcon Kind="Memory" Width="17" Height="17" Margin="0,0,8,0"/>
-                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '内存', 'Memory'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{snet:Loc 内存}"/>
                                     </StackPanel>
                                     <snet:TextBlockEx Grid.Row="3" Grid.Column="1" Margin="0,5" TextWrapping="Wrap" Text="{Binding SnapshotMemory}"/>
                                     <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,5">
                                         <md:PackIcon Kind="Harddisk" Width="17" Height="17" Margin="0,0,8,0"/>
-                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '磁盘 /', 'Disk /'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{snet:Loc RootDisk}"/>
                                     </StackPanel>
                                     <snet:TextBlockEx Grid.Row="4" Grid.Column="1" Margin="0,5" TextWrapping="Wrap" Text="{Binding SnapshotDisk}"/>
                                     <StackPanel Grid.Row="5" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,5">
                                         <md:PackIcon Kind="ExpansionCard" Width="17" Height="17" Margin="0,0,8,0"/>
-                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text 'GPU / 显存', 'GPU / VRAM'}"/>
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Text="{snet:Loc GpuAndMemory}"/>
                                     </StackPanel>
                                     <snet:TextBlockEx Grid.Row="5" Grid.Column="1" Margin="0,5" TextWrapping="Wrap" Text="{Binding SnapshotGpu}"/>
                                 </Grid>
@@ -395,7 +397,7 @@
                                         <md:PackIcon Kind="FolderOpenOutline" Width="17" Height="17" Margin="0,0,8,0"/>
                                         <snet:TextBlockEx
                                         Style="{StaticResource Muted}"
-                                        Text="{local:Text '发布来源', 'Source'}"/>
+                                        Text="{snet:Loc 发布来源}"/>
                                     </DockPanel>
                                     <snet:TextBlockEx
                                         Grid.Column="1"
@@ -411,7 +413,7 @@
                                         <md:PackIcon Kind="Chip" Width="17" Height="17" Margin="0,0,8,0"/>
                                         <snet:TextBlockEx
                                         Style="{StaticResource Muted}"
-                                        Text="{local:Text '运行环境', 'Runtime'}"/>
+                                        Text="{snet:Loc 运行环境}"/>
                                     </DockPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal">
                                         <snet:TextBlockEx Text=".NET "/>
@@ -429,7 +431,7 @@
                                         <md:PackIcon Kind="CogOutline" Width="17" Height="17" Margin="0,0,8,0"/>
                                         <snet:TextBlockEx
                                         Style="{StaticResource Muted}"
-                                        Text="{local:Text '系统服务', 'Service'}"/>
+                                        Text="{snet:Loc 系统服务}"/>
                                     </DockPanel>
                                     <snet:TextBlockEx
                                         Grid.Column="1"
@@ -445,7 +447,7 @@
                                         <md:PackIcon Kind="RocketLaunchOutline" Width="17" Height="17" Margin="0,0,8,0"/>
                                         <snet:TextBlockEx
                                         Style="{StaticResource Muted}"
-                                        Text="{local:Text '启动策略', 'Startup'}"/>
+                                        Text="{snet:Loc 启动策略}"/>
                                     </DockPanel>
                                     <snet:TextBlockEx
                                         Grid.Column="1"
@@ -461,7 +463,7 @@
                                         <md:PackIcon Kind="Console" Width="17" Height="17" Margin="0,0,8,0"/>
                                         <snet:TextBlockEx
                                         Style="{StaticResource Muted}"
-                                        Text="{local:Text '启动命令', 'ExecStart'}"/>
+                                        Text="{snet:Loc 启动命令}"/>
                                     </DockPanel>
                                     <snet:TextBlockEx
                                         Grid.Column="1"
@@ -477,7 +479,7 @@
                                         <md:PackIcon Kind="LanConnect" Width="17" Height="17" Margin="0,0,8,0"/>
                                         <snet:TextBlockEx
                                         Style="{StaticResource Muted}"
-                                        Text="{local:Text '监听地址', 'Listen URL'}"/>
+                                        Text="{snet:Loc 监听地址}"/>
                                     </DockPanel>
                                     <snet:TextBlockEx Grid.Column="1" Text="{Binding Listen}" TextWrapping="Wrap"/>
                                 </Grid>
@@ -490,7 +492,7 @@
                                         <md:PackIcon Kind="HeartPulse" Width="17" Height="17" Margin="0,0,8,0"/>
                                         <snet:TextBlockEx
                                         Style="{StaticResource Muted}"
-                                        Text="{local:Text '健康检查', 'Health URL'}"/>
+                                        Text="{snet:Loc 健康检查}"/>
                                     </DockPanel>
                                     <snet:TextBlockEx
                                         Grid.Column="1"
@@ -506,7 +508,7 @@
                                         <md:PackIcon Kind="Fingerprint" Width="17" Height="17" Margin="0,0,8,0"/>
                                         <snet:TextBlockEx
                                         Style="{StaticResource Muted}"
-                                        Text="{local:Text '主机指纹', 'Fingerprint'}"/>
+                                        Text="{snet:Loc 主机指纹}"/>
                                     </DockPanel>
                                     <snet:TextBlockEx
                                         Grid.Column="1"
@@ -653,7 +655,7 @@
                             <ui:Button Style="{StaticResource ActionButton}" HorizontalAlignment="Center"
                                 Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                 Visibility="{Binding CanTestConnection,Converter={StaticResource Visible}}"
-                                Command="{Binding ConnectDetailsCommand}" ToolTip="{local:Text '测试连接', 'Test connection'}">
+                                Command="{Binding ConnectDetailsCommand}" ToolTip="{snet:Loc 测试连接}">
                                 <md:PackIcon Kind="PowerPlug"/>
                             </ui:Button>
                         </StackPanel>
@@ -684,7 +686,7 @@
                         </md:PackIcon.Style>
                     </md:PackIcon>
                     <snet:TextBlockEx Style="{StaticResource Heading}" Margin="0,18,0,8" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" FontSize="22" Text="{Binding Welcome}"/>
-                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="16,0" TextAlignment="Center" TextWrapping="Wrap" Text="{local:Text '选择项目或 ZIP，再为每台服务器勾选一个或多个包。','Choose a project or ZIP, then assign packages to each server.'}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Margin="16,0" TextAlignment="Center" TextWrapping="Wrap" Text="{snet:Loc AssignPackagesHint}"/>
                     <ui:Button Command="{Binding WelcomeCommand}" Style="{StaticResource ActionButton}" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" HorizontalAlignment="Center" Margin="0,20,0,0" ToolTip="{Binding Welcome}"><md:PackIcon Kind="Plus"/></ui:Button>
                 </StackPanel>
             </ui:Card>
@@ -706,7 +708,7 @@
                                 <md:PackIcon Kind="Console" Margin="0,0,10,0"/>
                                 <snet:TextBlockEx
                                     Style="{StaticResource Heading}"
-                                    Text="{local:Text '运行日志', 'Activity log'}"/>
+                                    Text="{snet:Loc 运行日志}"/>
                             </StackPanel>
                             <ui:Button
                                 Style="{StaticResource ToolbarButton}"
@@ -724,20 +726,20 @@
                                 <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding FollowLogCommand}" ToolTip="{Binding LogFollowHint}">
                                     <md:PackIcon Kind="{Binding LogFollowIcon}"/>
                                 </ui:Button>
-                                <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding SaveLogCommand}" ToolTip="{local:Text '导出所示日志','Export visible log'}">
+                                <ui:Button Style="{StaticResource ToolbarButton}" Command="{Binding SaveLogCommand}" ToolTip="{snet:Loc 导出所示日志}">
                                     <md:PackIcon Kind="ContentSaveOutline"/>
                                 </ui:Button>
                             </StackPanel>
                             <ui:Button
                                 Style="{StaticResource ToolbarButton}"
-                                ToolTip="{local:Text '复制所示日志', 'Copy visible log'}"
+                                ToolTip="{snet:Loc 复制所示日志}"
                                 Command="{Binding CopyCommand}"
                                 Grid.Column="3">
                                 <md:PackIcon Kind="ContentCopy"/>
                             </ui:Button>
                             <ui:Button
                                 Style="{StaticResource ToolbarButton}"
-                                ToolTip="{local:Text '清空日志', 'Clear log'}"
+                                ToolTip="{snet:Loc 清空日志}"
                                 Command="{Binding ClearCommand}"
                                 Grid.Column="4">
                                 <md:PackIcon Kind="Eraser"/>
@@ -761,9 +763,9 @@
                             <RowDefinition Height="Auto" MinHeight="40" SharedSizeGroup="WorkspaceHeader"/>
                         </Grid.RowDefinitions>
                         <DockPanel>
-                            <ui:Button x:Name="AddPackage" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Command="{Binding AddPackageCommand}" ToolTip="{local:Text '添加部署包','Add package'}"><md:PackIcon Kind="Plus"/></ui:Button>
+                            <ui:Button x:Name="AddPackage" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Command="{Binding AddPackageCommand}" ToolTip="{snet:Loc 添加部署包}"><md:PackIcon Kind="Plus"/></ui:Button>
                             <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,10,0"/>
-                            <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '部署包','Packages'}"/>
+                            <snet:TextBlockEx Style="{StaticResource Heading}" Text="{snet:Loc 部署包}"/>
                             <snet:TextBlockEx Text="{Binding PackageCount}" Margin="10,0,0,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                         </DockPanel>
                     </Grid>
@@ -779,7 +781,7 @@
                             </Style>
                         </DockPanel.Style>
                         <md:PackIcon Kind="FolderOpenOutline" Style="{StaticResource FieldIcon}"/>
-                        <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{local:Text '点击右上角 + 添加项目或 ZIP','Use + to add a project or ZIP'}"/>
+                        <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{snet:Loc AddProjectOrZipHint}"/>
                     </DockPanel>
                     <ui:ListView ItemsSource="{Binding PackageRows}" SelectedItem="{Binding SelectedPackageRow,Mode=TwoWay}" Style="{StaticResource PackageList}">
                         <ui:ListView.ItemTemplate>
@@ -803,35 +805,35 @@
                                                 <StackPanel Margin="{StaticResource MenuListInset}" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
                                                     <ui:Button Style="{StaticResource WorkspaceMenuItem}"
                                                                Command="{Binding Tag.EditPackageCommand,ElementName=PackageFlyout}"
-                                                               AutomationProperties.Name="{local:Text '编辑部署包','Edit package'}">
+                                                               AutomationProperties.Name="{snet:Loc Snet.Deploy:Language:编辑部署包}">
                                                         <StackPanel Orientation="Horizontal">
                                                             <md:PackIcon Kind="PencilOutline" Margin="0,0,12,0"/>
-                                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '编辑部署包','Edit package'}"/>
+                                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{snet:Loc Snet.Deploy:Language:编辑部署包}"/>
                                                         </StackPanel>
                                                     </ui:Button>
                                                     <ui:Button Style="{StaticResource WorkspaceMenuItem}"
                                                                Command="{Binding Tag.VisitPackageCommand,ElementName=PackageFlyout}"
                                                                Visibility="{Binding Selected,Converter={StaticResource Visible}}"
                                                                ToolTip="{Binding VisitHint}" ToolTipService.ShowOnDisabled="True"
-                                                               AutomationProperties.Name="{local:Text '在浏览器中访问','Open in browser'}">
+                                                               AutomationProperties.Name="{snet:Loc Snet.Deploy:Language:在浏览器中访问}">
                                                         <StackPanel Orientation="Horizontal">
                                                             <md:PackIcon Kind="OpenInNew" Margin="0,0,12,0"/>
-                                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{local:Text '在浏览器中访问','Open in browser'}"/>
+                                                            <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{snet:Loc Snet.Deploy:Language:在浏览器中访问}"/>
                                                         </StackPanel>
                                                     </ui:Button>
                                                     <ui:Button Style="{StaticResource WorkspaceMenuItem}"
                                                                Command="{Binding Tag.RemovePackageCommand,ElementName=PackageFlyout}"
-                                                               AutomationProperties.Name="{local:Text '删除部署包','Delete package'}">
+                                                               AutomationProperties.Name="{snet:Loc Snet.Deploy:Language:删除部署包}">
                                                         <StackPanel Orientation="Horizontal">
                                                             <md:PackIcon Kind="DeleteOutline" Margin="0,0,12,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
-                                                            <snet:TextBlockEx Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{local:Text '删除部署包','Delete package'}"/>
+                                                            <snet:TextBlockEx Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{snet:Loc Snet.Deploy:Language:删除部署包}"/>
                                                         </StackPanel>
                                                     </ui:Button>
                                                 </StackPanel>
                                             </DockPanel>
                                         </ui:Flyout>
                                         <ui:Button Style="{StaticResource PackageAction}" HorizontalAlignment="Stretch"
-                                                   ToolTip="{local:Text '更多操作','More actions'}"
+                                                   ToolTip="{snet:Loc Snet.Deploy:Language:更多操作}"
                                                    Command="{Binding DataContext.PackageMenuCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
                                                    CommandParameter="{Binding}">
                                             <md:PackIcon Kind="DotsHorizontal"/>
@@ -846,11 +848,11 @@
                                                Visibility="{Binding HasSourceProblem,Converter={StaticResource Visible}}"
                                                Command="{Binding DataContext.RelocatePackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}"
                                                ToolTip="{Binding SourceProblemTip}" ToolTipService.ShowOnDisabled="True" ToolTipService.InitialShowDelay="150"
-                                               AutomationProperties.Name="{local:Text '重新定位项目或 ZIP','Locate project or ZIP'}"
+                                               AutomationProperties.Name="{snet:Loc Snet.Deploy:Language:RelocateProjectOrZip}"
                                                AutomationProperties.HelpText="{Binding SourceProblemTip}">
                                         <md:PackIcon Kind="AlertCircleOutline" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
                                     </ui:Button>
-                                    <ui:Button Style="{StaticResource FlatAction}" Height="Auto" MinHeight="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding DataContext.ActivatePackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{local:Text '切换当前服务，在服务器编辑中修改关联','Switch active service. Edit server to change assignments.'}">
+                                    <ui:Button Style="{StaticResource FlatAction}" Height="Auto" MinHeight="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding DataContext.ActivatePackageCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}" ToolTip="{snet:Loc Snet.Deploy:Language:SwitchServiceHint}">
                                         <DockPanel>
                                             <md:PackIcon>
                                                 <md:PackIcon.Style>
@@ -864,9 +866,9 @@
                                             </md:PackIcon>
                                             <StackPanel>
                                                 <DockPanel>
-                                                    <snet:TextBlockEx DockPanel.Dock="Left" Style="{StaticResource Muted}" Margin="0,0,6,0" Visibility="{Binding IsActive,Converter={StaticResource Visible}}" Text="{local:Text '当前','Active'}"/>
+                                                    <snet:TextBlockEx DockPanel.Dock="Left" Style="{StaticResource Muted}" Margin="0,0,6,0" Visibility="{Binding IsActive,Converter={StaticResource Visible}}" Text="{snet:Loc Snet.Deploy:Language:当前}"/>
                                                     <md:PackIcon Kind="Tune" Style="{StaticResource FieldIcon}" Visibility="{Binding HasOverride,Converter={StaticResource Visible}}"
-                                                                 ToolTip="{local:Text '此服务器使用专属配置，在编辑服务器中修改','Server overrides active. Change them in Edit server.'}"/>
+                                                                 ToolTip="{snet:Loc Snet.Deploy:Language:ServerOverridesActive}"/>
                                                     <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Package.Name}" ToolTip="{Binding Package.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                 </DockPanel>
                                                 <snet:TextBlockEx Text="{Binding EffectivePackage.Detail}" ToolTip="{Binding EffectivePackage.Detail}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
@@ -892,13 +894,13 @@
                 <Border Style="{StaticResource BarSeparator}"/>
                 <StackPanel x:Name="ProjectTotals" Orientation="Horizontal" DataContext="{Binding Summary}">
                     <md:PackIcon Kind="ServerNetwork" Style="{StaticResource FieldIcon}"/>
-                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '服务器', 'Servers'}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{snet:Loc 服务器}"/>
                     <snet:TextBlockEx Style="{StaticResource StatusValue}" Text="{Binding Total}"/>
                     <md:PackIcon Kind="CloudUploadOutline" Style="{StaticResource FieldIcon}" Margin="20,0,6,0"/>
-                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '部署中', 'Deploying'}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{snet:Loc 部署中}"/>
                     <snet:TextBlockEx Style="{StaticResource StatusValue}" Text="{Binding Running}"/>
                     <md:PackIcon Kind="AlertCircleOutline" Style="{StaticResource FieldIcon}" Margin="20,0,6,0"/>
-                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{local:Text '失败', 'Failed'}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" Text="{snet:Loc 失败}"/>
                     <snet:TextBlockEx Text="{Binding Failed}">
                         <snet:TextBlockEx.Style>
                             <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource StatusValue}">

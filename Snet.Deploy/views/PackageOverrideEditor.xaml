@@ -2,6 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:snet="https://snet.cn"
+    snet:ResxLocalizationProvider.DefaultAssembly="Snet.Deploy"
+    snet:ResxLocalizationProvider.DefaultDictionary="Language"
     xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:local="clr-namespace:Snet.Deploy"
@@ -82,7 +84,7 @@
                 <Border DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
                     <DockPanel>
                         <ui:Button x:Name="ResetButton" DockPanel.Dock="Right" Command="{Binding ResetCommand}"
-                                   Style="{StaticResource ToolbarButton}" Margin="0" ToolTip="{local:Text '全部恢复为部署包默认值','Restore all package defaults'}">
+                                   Style="{StaticResource ToolbarButton}" Margin="0" ToolTip="{snet:Loc 全部恢复为部署包默认值}">
                             <md:PackIcon Kind="Restore"/>
                         </ui:Button>
                         <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,8,0"/>
@@ -95,7 +97,7 @@
                         <DockPanel Margin="4,0,4,10">
                             <md:PackIcon Kind="InformationOutline" Style="{StaticResource FieldIcon}"/>
                             <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                Text="{local:Text '勾选要单独设置的属性，其余跟随部署包。启动 IP 和端口只影响首个监听地址。','Check fields to customize. Others follow the package. IP and port apply to the first URL.'}"/>
+                                Text="{snet:Loc ServerOverrideHint}"/>
                         </DockPanel>
                         <ContentPresenter Content="{Binding ListenHost}" ContentTemplate="{StaticResource TextRow}"/>
                         <ContentPresenter Content="{Binding ListenPort}" ContentTemplate="{StaticResource TextRow}"/>
@@ -124,7 +126,7 @@
                                 <DockPanel Margin="0,4,0,0">
                                     <md:PackIcon Kind="FormatListBulleted" Style="{StaticResource FieldIcon}"/>
                                     <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                        Text="{local:Text '每行一个 NAME=value。勾选后整段替换，留空则清除。','One NAME=value per line. Replaces all variables when checked. Leave blank to clear.'}"/>
+                                        Text="{snet:Loc OverrideEnvironmentHint}"/>
                                 </DockPanel>
                             </StackPanel>
                         </DockPanel>

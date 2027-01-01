@@ -18,19 +18,19 @@ internal sealed class PackageOverrideEditorViewModel : EditorViewModel
         defaults = choice.Package.Settings;
         var saved = choice.Override;
         var listener = Target.ParseListener(defaults.ListenUrl.Split(';', 2)[0]);
-        Title = Translate("服务器专属配置", "Server-specific settings") + (string.IsNullOrWhiteSpace(serverName) ? "" : " · " + serverName.Trim());
+        Title = App.Translate("服务器专属配置") + (string.IsNullOrWhiteSpace(serverName) ? "" : " · " + serverName.Trim());
         PackageName = choice.Package.Name;
-        ListenHost = TextField(Translate("启动 IP", "Listen IP"), PackIconKind.IpNetworkOutline, listener?.Host ?? "", saved?.ListenHost);
-        ListenPort = TextField(Translate("启动端口", "Listen port"), PackIconKind.Ethernet, listener?.Port.ToString() ?? "", saved?.ListenPort?.ToString());
-        Folder = TextField(Translate("Ubuntu 目录", "Ubuntu Folder"), PackIconKind.FolderOutline, defaults.Folder, saved?.Folder);
-        Service = TextField(Translate("服务名", "Service"), PackIconKind.CogOutline, defaults.Service, saved?.Service);
-        Arguments = TextField(Translate("启动参数", "Arguments"), PackIconKind.Console, defaults.Arguments, saved?.Arguments);
-        HealthUrl = TextField(Translate("健康检查", "Health URL"), PackIconKind.HeartPulse,
+        ListenHost = TextField(App.Translate("ListenIP"), PackIconKind.IpNetworkOutline, listener?.Host ?? "", saved?.ListenHost);
+        ListenPort = TextField(App.Translate("启动端口"), PackIconKind.Ethernet, listener?.Port.ToString() ?? "", saved?.ListenPort?.ToString());
+        Folder = TextField(App.Translate("UbuntuFolder"), PackIconKind.FolderOutline, defaults.Folder, saved?.Folder);
+        Service = TextField(App.Translate("服务名"), PackIconKind.CogOutline, defaults.Service, saved?.Service);
+        Arguments = TextField(App.Translate("启动参数"), PackIconKind.Console, defaults.Arguments, saved?.Arguments);
+        HealthUrl = TextField(App.Translate("健康检查"), PackIconKind.HeartPulse,
             PackageOverride.InheritHealthUrl(defaults, saved?.ListenPort), saved?.HealthUrl);
-        Variables = TextField(Translate("环境变量", "Environment"), PackIconKind.CodeBraces,
+        Variables = TextField(App.Translate("环境变量"), PackIconKind.CodeBraces,
             defaults.EnvironmentLines.ReplaceLineEndings(), saved?.EnvironmentLines?.ReplaceLineEndings());
-        Enable = new(Translate("开机自启", "Auto-start"), PackIconKind.Power, defaults.Enable, saved?.Enable != null, saved?.Enable ?? defaults.Enable);
-        RestartOnFailure = new(Translate("异常退出自动重启", "Restart on failure"), PackIconKind.RestartAlert, defaults.RestartOnFailure,
+        Enable = new(App.Translate("开机自启"), PackIconKind.Power, defaults.Enable, saved?.Enable != null, saved?.Enable ?? defaults.Enable);
+        RestartOnFailure = new(App.Translate("异常退出自动重启"), PackIconKind.RestartAlert, defaults.RestartOnFailure,
             saved?.RestartOnFailure != null, saved?.RestartOnFailure ?? defaults.RestartOnFailure);
         ListenPort.PropertyChanged += (_, change) =>
         {
@@ -108,7 +108,7 @@ internal sealed class PackageOverrideEditorViewModel : EditorViewModel
         if (ListenPort.IsCustom)
         {
             if (!int.TryParse(ListenPort.Value, out int number) || number is < 1 or > 65535)
-                throw new InvalidDataException(Translate("启动端口必须为 1 至 65535 的整数。", "Enter a listen port from 1 to 65535."));
+                throw new InvalidDataException(App.Translate("EnterListenPortFrom165535"));
             port = number;
         }
         var customization = new PackageOverride

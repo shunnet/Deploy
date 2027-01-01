@@ -14,7 +14,7 @@ internal static class RemotePath
     public static string Normalize(string path)
     {
         if (string.IsNullOrEmpty(path) || path[0] != '/')
-            throw new InvalidDataException(Translate("请输入以 / 开头的 Ubuntu 绝对路径。", "Enter an absolute Ubuntu path starting with /."));
+            throw new InvalidDataException(App.Translate("EnterAbsoluteUbuntuPathStarting"));
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         foreach (var name in parts)
             ValidateName(name);
@@ -26,12 +26,10 @@ internal static class RemotePath
     static void ValidateName(string name)
     {
         if (string.IsNullOrWhiteSpace(name) || name is "." or ".." || Encoding.UTF8.GetByteCount(name) > 255)
-            throw new InvalidDataException(Translate("请填写有效名称，UTF-8 编码后不得超过 255 字节。",
-                "Enter a valid name of up to 255 UTF-8 bytes."));
+            throw new InvalidDataException(App.Translate("EnterValidNameUp255UTF"));
         foreach (var symbol in name.EnumerateRunes())
             if (symbol.Value is '/' or '\\' || symbol == Rune.ReplacementChar || Rune.IsControl(symbol))
-                throw new InvalidDataException(Translate("名称不能包含路径分隔符、无效字符或控制字符。",
-                    "Names cannot contain path separators, invalid characters or control characters."));
+                throw new InvalidDataException(App.Translate("NamesCannotContainPathSeparatorsInvalid"));
     }
 
     /// <summary>限制发送至 Ubuntu 的路径长度，为结尾空字符留出一个字节。</summary>
@@ -40,7 +38,7 @@ internal static class RemotePath
     static string CheckLength(string path)
     {
         if (Encoding.UTF8.GetByteCount(path) >= 4096)
-            throw new InvalidDataException(Translate("Ubuntu 路径过长。", "The Ubuntu path is too long."));
+            throw new InvalidDataException(App.Translate("UbuntuPathTooLong"));
         return path;
     }
 
@@ -63,7 +61,7 @@ internal static class RemotePath
     {
         ValidateName(name);
         if (!fullPath.StartsWith(prefix, StringComparison.Ordinal) || !fullPath.AsSpan(prefix.Length).SequenceEqual(name))
-            throw new InvalidDataException(Translate("目录路径已改变，请刷新。", "Directory path changed. Refresh the listing."));
+            throw new InvalidDataException(App.Translate("DirectoryPathChangedRefreshListing"));
         return CheckLength(fullPath);
     }
 
@@ -114,7 +112,7 @@ internal static class RemotePath
         {
             var file = await client.GetAsync(path, token).ConfigureAwait(false);
             if (file.IsSymbolicLink || file.FullName != path)
-                throw new InvalidDataException(Translate("不能通过符号链接访问文件或目录。", "Symbolic links cannot be used to access files or folders."));
+                throw new InvalidDataException(App.Translate("SymbolicLinksCannotUsedAccessFiles"));
             return file;
         }
         catch (SftpPathNotFoundException)
@@ -139,11 +137,11 @@ internal static class RemotePath
             if (file != null)
             {
                 if (!file.IsDirectory)
-                    throw new InvalidDataException(Translate("目标不是文件夹。", "The target is not a folder.") + " " + path);
+                    throw new InvalidDataException(App.Translate("TargetNotFolder") + " " + path);
                 break;
             }
             if (!create || !CanModify(path))
-                throw new DirectoryNotFoundException(Translate("远程目录不存在或不允许创建。", "Remote folder missing or creation not allowed.") + " " + path);
+                throw new DirectoryNotFoundException(App.Translate("RemoteFolderMissingOrCreationNot") + " " + path);
             missing.Push(path);
             path = Parent(path);
         }
@@ -151,7 +149,7 @@ internal static class RemotePath
         {
             await client.CreateDirectoryAsync(folder, token).ConfigureAwait(false);
             if (await TryGetAsync(client, folder, token).ConfigureAwait(false) is not { IsDirectory: true })
-                throw new IOException(Translate("无法确认新建目录。", "Could not verify the new folder.") + " " + folder);
+                throw new IOException(App.Translate("CouldNotVerifyNewFolder") + " " + folder);
         }
     }
 

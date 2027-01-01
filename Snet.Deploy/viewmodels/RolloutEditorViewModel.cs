@@ -112,8 +112,7 @@ internal sealed class RolloutEditorViewModel : BindNotify
     public int BatchCount => (targetCount + ParallelLimit - 1) / ParallelLimit;
 
     /// <summary>当前项目范围及全部部署的批次预估。</summary>
-    public string PolicyText => Translate($"当前范围 {targetCount} 台    ·    预计 {BatchCount} 批",
-        $"{targetCount} targets    ·    {BatchCount} batches");
+    public string PolicyText => App.Format("TargetsBatchesFormat", targetCount, BatchCount);
 
     /// <summary>同步步进按钮状态和批次预估，不修改正在执行的任务。</summary>
     /// <param name="delta">本次并发数变化量。</param>

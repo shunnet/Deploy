@@ -2,6 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:snet="https://snet.cn"
+    snet:ResxLocalizationProvider.DefaultAssembly="Snet.Deploy"
+    snet:ResxLocalizationProvider.DefaultDictionary="Language"
     xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:local="clr-namespace:Snet.Deploy"
@@ -31,11 +33,11 @@
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <snet:PropertyControl x:Name="ConnectionPanel" IsEnabled="{Binding CanEdit}"
-            SectionTitle="{local:Text '服务器与 SSH', 'Server and SSH'}" BasicsData="{Binding Connection,Mode=OneWay}"/>
+            SectionTitle="{snet:Loc Snet.Deploy:Language:ServerAndSsh}" BasicsData="{Binding Connection,Mode=OneWay}"/>
         <!-- Snet 属性标题只接收文本。操作区与右侧标题对齐，锁定表单时仍可取消测试。 -->
         <Grid x:Name="ConnectionActions" HorizontalAlignment="Right" VerticalAlignment="Top"
               Height="{Binding Height,ElementName=PackagesHeader}" Margin="0,1,3,0">
-            <ui:Button x:Name="TestConnectionButton" Command="{Binding TestCommand}" ToolTip="{local:Text '测试 SSH 连接','Test SSH connection'}">
+            <ui:Button x:Name="TestConnectionButton" Command="{Binding TestCommand}" ToolTip="{snet:Loc TestSshConnection}">
                 <ui:Button.Style>
                     <Style TargetType="ui:Button" BasedOn="{StaticResource CompactButton}">
                         <Style.Triggers>
@@ -48,7 +50,7 @@
                 <md:PackIcon Kind="LanConnect"/>
             </ui:Button>
             <ui:Button x:Name="CancelTestButton" Style="{StaticResource CompactButton}" Command="{Binding CancelTestCommand}"
-                       Visibility="{Binding IsTesting,Converter={StaticResource Visible}}" ToolTip="{local:Text '取消连接测试','Cancel SSH test'}">
+                       Visibility="{Binding IsTesting,Converter={StaticResource Visible}}" ToolTip="{snet:Loc 取消连接测试}">
                 <md:PackIcon Kind="StopCircleOutline"/>
             </ui:Button>
         </Grid>
@@ -60,7 +62,7 @@
                         <Setter Property="Text" Value="{Binding ConnectionStatus}"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding ConnectionStatus}" Value="">
-                                <Setter Property="Text" Value="{local:Text '点击右上角图标测试 SSH，首次连接请核对主机指纹。','Test SSH from the header. Verify the host key on first connection.'}"/>
+                                <Setter Property="Text" Value="{snet:Loc Snet.Deploy:Language:VerifySshHostHint}"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -70,7 +72,7 @@
         <DockPanel Grid.Row="1" Grid.Column="2" Margin="8,8,8,0">
             <md:PackIcon Kind="SortVariant" Style="{StaticResource FieldIcon}"/>
             <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap"
-                Text="{local:Text '勾选后点齿轮设置专属配置。清空搜索后可用箭头排序。','Select a package and use the gear to customize it. Clear search to reorder.'}"/>
+                Text="{snet:Loc PackageOverridesAndOrderHint}"/>
         </DockPanel>
         <!-- 与 Snet PropertyControl 的 31 DIP 分组标题对齐，保留右侧添加按钮。 -->
         <GroupBox x:Name="SelectionGroup" Grid.Column="2" IsEnabled="{Binding CanEdit}" Margin="0,1,0,0" Style="{StaticResource WorkspaceGroup}"
@@ -78,13 +80,13 @@
             <GroupBox.Header>
                 <DockPanel x:Name="PackagesHeader" Height="31">
                     <ui:Button x:Name="AddPackageButton" DockPanel.Dock="Right" Style="{StaticResource CompactButton}"
-                               Command="{Binding AddPackageCommand}" ToolTip="{local:Text '新建并勾选部署包','Create and select package'}">
+                               Command="{Binding AddPackageCommand}" ToolTip="{snet:Loc 新建并勾选部署包}">
                         <md:PackIcon Kind="Plus"/>
                     </ui:Button>
                     <snet:TextBlockEx DockPanel.Dock="Right" Text="{Binding SelectionText}" Style="{StaticResource Muted}" Margin="0,0,10,0"/>
                     <md:PackIcon DockPanel.Dock="Right" Kind="CheckboxMultipleMarkedOutline" Style="{StaticResource FieldIcon}"/>
                     <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,5,0"/>
-                    <snet:TextBlockEx VerticalAlignment="Center" Text="{local:Text '选择部署包', 'Packages'}"/>
+                    <snet:TextBlockEx VerticalAlignment="Center" Text="{snet:Loc 选择部署包}"/>
                 </DockPanel>
             </GroupBox.Header>
             <DockPanel>
@@ -92,12 +94,12 @@
                     <DockPanel Height="32">
                         <md:PackIcon Kind="Magnify" Margin="8,0" Opacity=".7"/>
                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource CompactButton}" Width="24" Height="24" Margin="0,0,4,0" Command="{Binding ClearSearchCommand}"
-                                   ToolTip="{local:Text '清空搜索','Clear search'}" Visibility="{Binding HasSearch,Converter={StaticResource Visible}}">
+                                   ToolTip="{snet:Loc 清空搜索}" Visibility="{Binding HasSearch,Converter={StaticResource Visible}}">
                             <md:PackIcon Kind="Close"/>
                         </ui:Button>
                         <Grid>
                             <snet:TextBlockEx IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
-                                Text="{local:Text '搜索包名、服务、入口或地址','Search package, service, entry or URL'}">
+                                Text="{snet:Loc SearchPackageHint}">
                                 <snet:TextBlockEx.Style>
                                     <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
                                         <Style.Triggers>
@@ -111,7 +113,7 @@
                             <snet:TextBoxEx x:Name="PackageSearch" VerticalContentAlignment="Center" BorderThickness="0"
                                 Background="Transparent" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                 CaretBrush="{DynamicResource TextFillColorPrimaryBrush}" Padding="0"
-                                AutomationProperties.Name="{local:Text '搜索部署包', 'Search packages'}"
+                                AutomationProperties.Name="{snet:Loc 搜索部署包}"
                                 Text="{Binding Search,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"/>
                         </Grid>
                     </DockPanel>
@@ -128,7 +130,7 @@
                         </Style>
                     </DockPanel.Style>
                     <md:PackIcon Kind="PackageVariantClosed" Style="{StaticResource FieldIcon}"/>
-                    <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{local:Text '暂无部署包。点击右上角 + 新建，保存后将自动勾选。','No packages yet. Use + above to create and select one.'}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{snet:Loc AddFirstPackageHint}"/>
                 </DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="10,8">
                     <DockPanel.Style>
@@ -145,7 +147,7 @@
                         </Style>
                     </DockPanel.Style>
                     <md:PackIcon Kind="Magnify" Style="{StaticResource FieldIcon}"/>
-                    <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{local:Text '没有匹配的部署包', 'No matching packages'}"/>
+                    <snet:TextBlockEx Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{snet:Loc 没有匹配的部署包}"/>
                 </DockPanel>
                 <ui:ListView x:Name="Packages" Style="{StaticResource PackageList}" Margin="4,0,4,4" ItemsSource="{Binding FilteredChoices}">
                     <ui:ListView.ItemContainerStyle>
@@ -165,7 +167,7 @@
                                     IsChecked="{Binding Selected,Mode=TwoWay}" VerticalAlignment="Center"/>
                                 <ui:Button x:Name="OverrideButton" DockPanel.Dock="Right" Style="{StaticResource VisitPackageAction}" Width="32" Height="32"
                                            Command="{Binding DataContext.EditOverrideCommand,RelativeSource={RelativeSource AncestorType={x:Type local:ServerEditor}}}"
-                                           CommandParameter="{Binding}" ToolTip="{local:Text '当前服务器专属配置','Server-specific settings'}">
+                                           CommandParameter="{Binding}" ToolTip="{snet:Loc Snet.Deploy:Language:当前服务器专属配置}">
                                     <md:PackIcon Kind="CogOutline"/>
                                 </ui:Button>
                                 <!-- 固定排序列宽度，避免勾选或移动时版本号和开关左右跳动。 -->
@@ -184,12 +186,12 @@
                                     </StackPanel.Resources>
                                     <ui:Button
                                                Command="{Binding DataContext.MoveUpCommand,RelativeSource={RelativeSource AncestorType={x:Type local:ServerEditor}}}"
-                                               CommandParameter="{Binding}" ToolTip="{local:Text '提前部署','Move earlier'}">
+                                               CommandParameter="{Binding}" ToolTip="{snet:Loc Snet.Deploy:Language:提前部署}">
                                         <md:PackIcon Kind="ChevronUp"/>
                                     </ui:Button>
                                     <ui:Button
                                                Command="{Binding DataContext.MoveDownCommand,RelativeSource={RelativeSource AncestorType={x:Type local:ServerEditor}}}"
-                                               CommandParameter="{Binding}" ToolTip="{local:Text '推后部署','Move later'}">
+                                               CommandParameter="{Binding}" ToolTip="{snet:Loc Snet.Deploy:Language:推后部署}">
                                         <md:PackIcon Kind="ChevronDown"/>
                                     </ui:Button>
                                 </StackPanel>
@@ -200,7 +202,7 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <DockPanel>
                                         <md:PackIcon Kind="PackageVariantClosed" Margin="0,0,8,0"/>
-                                        <snet:TextBlockEx Style="{StaticResource Muted}" Margin="0,0,6,0" Text="{local:Text '自定义','Custom'}"
+                                        <snet:TextBlockEx Style="{StaticResource Muted}" Margin="0,0,6,0" Text="{snet:Loc Snet.Deploy:Language:自定义}"
                                                           Visibility="{Binding HasOverride,Converter={StaticResource Visible}}"/>
                                         <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding Package.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Package.Name}"/>
                                     </DockPanel>

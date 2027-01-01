@@ -49,8 +49,8 @@ internal sealed class MaintenanceTargets : BindNotify
     }
 
     /// <summary>显示全量和搜索隐藏项数量，防止误操作。</summary>
-    public string Selection => Translate($"已选 {selected.Count} / {hosts.Length}", $"Selected {selected.Count} / {hosts.Length}") +
-        (HiddenCount > 0 ? Translate($" · 隐藏 {HiddenCount}", $" · {HiddenCount} hidden") : "");
+    public string Selection => App.Format("SelectedFormat", selected.Count, hosts.Length) +
+        (HiddenCount > 0 ? App.Format("HiddenFormat", HiddenCount) : "");
 
     /// <summary>筛选时只增加匹配设备。</summary>
     public IRelayCommand SelectVisibleCommand { get; }
@@ -88,7 +88,7 @@ internal sealed class MaintenanceTargets : BindNotify
             ? new[] { "/" } : server.GroupPath.Split('/', StringSplitOptions.RemoveEmptyEntries))).ToArray();
         foreach (var project in branches.GroupBy(pair => pair.Server.Project, StringComparer.Ordinal).OrderBy(group => group.Key))
         {
-            string title = project.Key.Length > 0 ? project.Key : Translate("未指定项目", "No project");
+            string title = project.Key.Length > 0 ? project.Key : App.Translate("未指定项目");
             AddBranch(project.ToArray(), title, project.Key + "\0", 0);
         }
         nodes = rows.ToArray();
@@ -112,11 +112,11 @@ internal sealed class MaintenanceTargets : BindNotify
             if (!open)
                 return;
             foreach (var group in branch.Where(pair => pair.Parts.Length > depth).GroupBy(pair => pair.Parts[depth], StringComparer.Ordinal).OrderBy(group => group.Key))
-                AddBranch(group.ToArray(), group.Key == "/" ? Translate("未分组", "Ungrouped") : group.Key, key + group.Key + "/", depth + 1);
+                AddBranch(group.ToArray(), group.Key == "/" ? App.Translate("未分组") : group.Key, key + group.Key + "/", depth + 1);
             foreach (var server in branch.Where(pair => pair.Parts.Length == depth).Select(pair => pair.Server))
             {
                 string tags = string.Join(" ", server.Tags.Select(tag => "#" + tag));
-                string status = server.SshVerified ? Translate("已连接", "Online") : Translate("未连接", "Offline");
+                string status = server.SshVerified ? App.Translate("Online") : App.Translate("未连接");
                 rows.Add(new(server.Name, $"{server.Host}:{server.Port} · {status}  {tags}".TrimEnd(), depth + 1, null,
                     selected.Contains(server.SessionId) ? 1 : 0, 1,
                     new RelayCommand(() => Select([server], !selected.Contains(server.SessionId))), null));

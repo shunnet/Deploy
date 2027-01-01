@@ -125,24 +125,24 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     }
 
     /// <summary>工作区标题。</summary>
-    public string CurrentName => Current?.Name ?? Translate("请选择服务器", "Select a server");
+    public string CurrentName => Current?.Name ?? App.Translate("请选择服务器");
 
     /// <summary>服务启动命令预览。</summary>
     public string StartCommand => Current is { } target ? (target with { DotnetPath = "" }).StartCommand : "";
 
     /// <summary>监听端口及地址。</summary>
-    public string Listen => string.IsNullOrEmpty(Current?.ListenUrl) ? Translate("沿用应用设置", "Application default") : Current.ListenUrl;
+    public string Listen => string.IsNullOrEmpty(Current?.ListenUrl) ? App.Translate("沿用应用设置") : Current.ListenUrl;
 
     /// <summary>未配置 HTTP 探测时使用 systemd 状态。</summary>
-    public string HealthText => string.IsNullOrEmpty(Current?.HealthUrl) ? Translate("systemd 运行状态", "systemd status") : Current.HealthUrl;
+    public string HealthText => string.IsNullOrEmpty(Current?.HealthUrl) ? App.Translate("SystemdStatus") : Current.HealthUrl;
 
     /// <summary>未信任目标时说明首次核验要求。</summary>
-    public string Fingerprint => string.IsNullOrEmpty(Current?.Pin) ? Translate("待测试连接并核对 SHA256", "Test SSH to verify SHA256") : Current.Pin;
+    public string Fingerprint => string.IsNullOrEmpty(Current?.Pin) ? App.Translate("TestSSHVerifySHA256") : Current.Pin;
 
     /// <summary>目标的预检报告。</summary>
     public string StatusReport => pendingPreflight != null
-        ? Translate("当前任务结束后自动预检…", "Preflight will start when the current task finishes…")
-        : Current is { CheckResults.Count: > 0 } target ? target.Report : DisplayReport(Current?.Report ?? "尚未检查");
+        ? App.Translate("PreflightWillStartWhenCurrentTask")
+        : Current?.Report ?? App.Translate("尚未检查");
 
     /// <summary>仅展示当前服务器的有效结果，等待任务完成时不复用旧卡片。</summary>
     public IReadOnlyList<PreflightResult> PreflightItems => ReportVisible && pendingPreflight == null ? Current!.CheckResults : [];
@@ -155,12 +155,12 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     }
 
     /// <summary>服务作用域和启动策略。</summary>
-    public string ServiceMode => (Current?.UserService == true ? Translate("用户级", "User") : Translate("系统级", "System")) + (Current?.Enable == true ? Translate("  ·  自启", "  ·  Enabled") : Translate("  ·  手动", "  ·  Manual"))
+    public string ServiceMode => (Current?.UserService == true ? App.Translate("用户级") : App.Translate("系统级")) + (Current?.Enable == true ? App.Translate("Enabled") : App.Translate("Manual"))
         + (Current?.RestartPolicy switch
         {
-            "always" => Translate("  ·  始终重启", "  ·  Always restart"),
-            "on-failure" => Translate("  ·  异常重启", "  ·  Restart on failure"),
-            _ => Translate("  ·  不自动重启", "  ·  No automatic restart")
+            "always" => App.Translate("AlwaysRestart"),
+            "on-failure" => App.Translate("RestartFailure"),
+            _ => App.Translate("NoAutomaticRestart")
         });
 
     /// <summary>当前页签序号。</summary>
@@ -192,23 +192,23 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     public bool Empty => resultCount == 0 && ServerEntries.Count == 0;
 
     /// <summary>页码和筛选数量。</summary>
-    public string PageText => TreeMode ? Translate($"共 {resultCount} 台    ·    {roots.Count} 个项目", $"{resultCount} servers    ·    {roots.Count} projects")
-        : Translate($"共 {resultCount} 台    ·    {page + 1} / {Math.Max(1, (resultCount + 19) / 20)} 页", $"{resultCount} servers    ·    {page + 1} / {Math.Max(1, (resultCount + 19) / 20)}");
+    public string PageText => TreeMode ? App.Format("ServersProjectsFormat", resultCount, roots.Count)
+        : App.Format("ServerPagination", resultCount, page + 1, Math.Max(1, (resultCount + 19) / 20));
 
     /// <summary>是否正在实时查看。</summary>
     public bool Watching => watching.Count > 0;
 
     /// <summary>实时查看停止按钮文本。</summary>
-    public string WatchText => Translate($"停止实时查看 · {watching.Count}", $"Stop watching · {watching.Count}");
+    public string WatchText => App.Format("StopWatchingFormat", watching.Count);
 
     /// <summary>窗口标题。</summary>
-    public string Caption => "Snet.Deploy    /    " + Translate("Ubuntu 部署工具", "Ubuntu deployment");
+    public string Caption => "Snet.Deploy    /    " + App.Translate("UbuntuDeployment");
 
     /// <summary>客户端版本。</summary>
     public string Version => "Snet.Deploy   v" + typeof(MainWindowModel).Assembly.GetName().Version!.ToString(3);
 
     /// <summary>当前会话模式。</summary>
-    public string Session => preview ? Translate("离线演示", "Offline preview") : "SSH   /   SFTP   /   systemd";
+    public string Session => preview ? App.Translate("离线演示") : "SSH   /   SFTP   /   systemd";
 
     /// <summary>确定可部署的项目范围。</summary>
     /// <returns>属于当前项目范围的全部服务器。</returns>
@@ -225,14 +225,35 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     /// <summary>语言切换后重新生成本地化文本，保留运行任务。</summary>
     public void Relocalize()
     {
-        Projects = ProjectScope.Create(items);
-        RefreshRows();
+        if (closing)
+            return;
+        replacingProjects = true;
+        try
+        {
+            Projects = ProjectScope.Create(items);
+            OnPropertyChanged(nameof(Projects));
+            OnPropertyChanged(nameof(Project));
+        }
+        finally { replacingProjects = false; }
+        foreach (var row in rows)
+            row.Update();
+        foreach (var node in nodes.Values)
+            node.Relocalize();
         SyncPackages();
         foreach (var row in PackageRows)
             row.RefreshVersionLabel();
-        RefreshPackageSources();
+        // 健康包不需要重新解析 ZIP。失败项重新取本地诊断，更新后台产生的错误文案。
+        if (PackageRows.Any(row => row.HasSourceProblem))
+            RefreshPackageSources();
+        // 不可变记录的标签由当前语言计算，替换展示集合使已生成的卡片重新绑定。
+        if (ReleaseItems.Count > 0)
+            ReleaseItems = ReleaseItems.Select(item => item with { }).ToArray();
+        if (Current is { CheckResults.Count: > 0 } current)
+            current.CheckResults = current.CheckResults.Select(item => item with { }).ToArray();
+        quickCommands?.Relocalize();
         Terminal?.Relocalize();
         Files?.Relocalize();
+        RelocalizeNetwork();
         OnPropertyChanged(string.Empty);
     }
 
@@ -411,7 +432,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
     {
         if (!preview && !readOnly)
             return true;
-        Log(Translate("当前为只读模式", "Read-only mode"));
+        Log(App.Translate("当前为只读模式"));
         return false;
     }
 
@@ -424,7 +445,7 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
         {
             await work();
         }
-        catch (OperationCanceledException) { Log(Translate("已取消", "Cancelled"), "Warn"); }
+        catch (OperationCanceledException) { Log(App.Translate("已取消"), "Warn"); }
         catch (Exception error) { Log(error.Message, "Error"); }
     }
 
@@ -459,14 +480,14 @@ internal sealed partial class MainWindowModel : BindNotify, IDisposable
                     pendingViewSave = quickCommands.FlushAsync();
                 return pendingViewSave == null;
             }
-            Log(Translate("正在读写本地文件，请稍后关闭。", "Local file operations are in progress. Close again shortly."));
+            Log(App.Translate("LocalFileOperationsProgressCloseAgain"));
             return false;
         }
         foreach (var server in active.Keys.ToArray())
             if (browsers.TryGetValue(server, out var browser))
                 browser.RequestPause();
         StopAll();
-        Log(Translate("正在取消任务，请稍后关闭。", "Cancelling, close again shortly."));
+        Log(App.Translate("CancellingCloseAgainShortly"));
         return false;
     }
 

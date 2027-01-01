@@ -61,11 +61,10 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
         if (checkpoint != null)
             options.Journal?.Remove(checkpoint.Id);
         var summary = directories == 0 && skipped > 0
-            ? Translate("已跳过同名文件，保留原件。", "Skipped the existing file and kept the original.")
-            : Translate($"完成 {files.Count} 个文件，{directories} 个文件夹，跳过 {skipped} 个文件。",
-                $"Files completed: {files.Count}, folders: {directories}, skipped: {skipped}.");
+            ? App.Translate("SkippedExistingFileKeptOriginal")
+            : App.Format("FilesCompletedFoldersSkippedFormat", files.Count, directories, skipped);
         if (!spaceKnown)
-            summary += Translate(" 部分目标无法预查可用空间，已按实际写入结果确认。", " Some targets did not report free space. Writes were checked directly.");
+            summary += App.Translate("SomeTargetsDidNotReportFree");
         return new(files.Count, skipped, (directories == 0 ? name : Path.GetFileName(path)) + " · " + summary);
     }
 
@@ -143,9 +142,7 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
     /// <summary>报告无法继续的文件，保留已有数据供用户检查。</summary>
     /// <param name="path">与断点不一致的文件。</param>
     /// <returns>说明需要重新选择传输的错误。</returns>
-    private static IOException Changed(string path) => new(Translate(
-        "来源、目标或临时文件与断点不符。请检查文件，或移除任务后重新传输。",
-        "Source, destination or partial file no longer matches. Check the files or remove the task and start again.") + " " + path);
+    private static IOException Changed(string path) => new(App.Translate("SourceDestinationOrPartialFileNo") + " " + path);
 
     /// <summary>重新验证上次选择的目录、原件和分片，只统计仍需写入的空间。</summary>
     /// <param name="path">重新枚举得到的来源。</param>
@@ -241,7 +238,7 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
         var stamp = state.Stamp;
         var name = Path.GetFileName(target);
         if (await source.StatAsync(path, token) != stamp)
-            throw new IOException(Translate("源文件已变化，请重试。", "Source changed. Retry the transfer.") + " " + name);
+            throw new IOException(App.Translate("SourceChangedRetryTransfer") + " " + name);
         var id = state.TemporaryId ?? state.ReservedId ?? Guid.NewGuid();
         var temp = destination.PartialPath(target, id);
         long offset = partial?.Length ?? 0;
@@ -271,7 +268,7 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
             }
             var received = await destination.StatAsync(temp, token);
             if (await source.StatAsync(path, token) != stamp || received == null || received.Length != stamp.Length)
-                throw new IOException(Translate("文件发生变化或写入不完整。", "File changed or incomplete write.") + " " + name);
+                throw new IOException(App.Translate("FileChangedOrIncompleteWrite") + " " + name);
             if (recovering)
                 await VerifyContentAsync(path, temp, stamp, received, token);
             else if (expected != null)
@@ -279,7 +276,7 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
                 await using var check = await destination.OpenAsync(temp, false, token);
                 var actual = await StreamAsync(check, null, stamp.Length, name, token);
                 if (!expected.AsSpan().SequenceEqual(actual))
-                    throw new IOException(Translate("SHA256 校验失败。", "SHA256 mismatch.") + " " + name);
+                    throw new IOException(App.Translate("SHA256Mismatch") + " " + name);
             }
             await ResumeAsync(token);
             await destination.CommitAsync(temp, target, state.Previous, token);
@@ -305,7 +302,7 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
             catch (Exception cleanupError)
             {
                 throw new IOException(transferError.Message + " " +
-                    Translate("无法确认已清理临时文件。", "Temporary file cleanup could not be confirmed.") + " " + temp,
+                    App.Translate("TemporaryFileCleanupCouldNotConfirmed") + " " + temp,
                     new AggregateException(transferError, cleanupError));
             }
             throw;
@@ -327,7 +324,7 @@ internal sealed class TransferBatch(TransferStore source, TransferStore destinat
             await ResumeAsync(token);
             int count = await input.ReadAsync(buffer, token);
             if (count > size || count == 0 && size > 0)
-                throw new IOException(Translate("文件长度已变化。", "File length changed.") + " " + name);
+                throw new IOException(App.Translate("FileLengthChanged") + " " + name);
             if (count == 0)
                 return hash?.GetHashAndReset();
             size -= count;

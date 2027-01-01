@@ -3,7 +3,7 @@ using MaterialDesignThemes.Wpf;
 namespace Snet.Deploy;
 
 /// <summary>设置页左侧的网卡和右侧按地址合并的详情。</summary>
-internal sealed class NetworkDeviceViewModel
+internal sealed class NetworkDeviceViewModel : BindNotify
 {
     readonly NetworkReceipt? lastChange;
     readonly string bootId;
@@ -51,25 +51,25 @@ internal sealed class NetworkDeviceViewModel
     /// <summary>网卡类别和已知链路速率。</summary>
     public string Summary => (Info.Kind switch
     {
-        "wifi" => Translate("无线", "Wi-Fi"),
-        "ethernet" => Translate("有线", "Ethernet"),
-        "bridge" => Translate("网桥", "Bridge"),
-        "virtual" => Translate("虚拟网卡", "Virtual"),
-        "loopback" => Translate("本机回环", "Loopback"),
-        _ => Translate("其他", "Other")
+        "wifi" => App.Translate("无线"),
+        "ethernet" => App.Translate("有线"),
+        "bridge" => App.Translate("网桥"),
+        "virtual" => App.Translate("虚拟网卡"),
+        "loopback" => App.Translate("本机回环"),
+        _ => App.Translate("其他")
     }) + (Info.Connected && Info.SpeedMbps > 0 ? Info.SpeedMbps % 1000 == 0
         ? $" · {Info.SpeedMbps / 1000} Gbps" : $" · {Info.SpeedMbps} Mbps" : "");
 
     /// <summary>链路连接状态与 SSH 身份验证彼此独立。</summary>
-    public string Link => Info.Connected ? Translate("已连接", "Up") : Translate("未连接", "Down");
+    public string Link => Info.Connected ? App.Translate("Up") : App.Translate("Down");
 
     /// <summary>区分 DHCP、固定地址和混合配置。</summary>
     public string Mode => Info.Dhcp4 switch
     {
-        true when Info.ConfiguredAddresses.Any(ip => !ip.Contains(':')) => Translate("DHCP + 固定", "DHCP + static"),
+        true when Info.ConfiguredAddresses.Any(ip => !ip.Contains(':')) => App.Translate("DHCPStatic"),
         true => "DHCP",
-        false when Info.ConfiguredAddresses.Any(ip => !ip.Contains(':')) => Translate("手动配置", "Manual"),
-        false => Translate("关闭 DHCP", "DHCP off"),
+        false when Info.ConfiguredAddresses.Any(ip => !ip.Contains(':')) => App.Translate("手动配置"),
+        false => App.Translate("DHCPOff"),
         _ => "—"
     };
 
@@ -84,6 +84,18 @@ internal sealed class NetworkDeviceViewModel
 
     /// <summary>解释只读限制，或说明当前管理地址的保护方式。</summary>
     public string Hint => !Info.Editable ? NetworkInventory.DescribeReason(Info.Reason) :
-        IsSsh ? Translate("当前 SSH 地址已锁定，新增 IP 不会替换原地址。", "The SSH address is locked. Adding an IP keeps existing addresses.") :
-        Translate("可添加多个固定 IPv4，保留现有网关、DNS 和 DHCP。", "Add static IPv4 addresses without replacing the gateway, DNS or DHCP.");
+        IsSsh ? App.Translate("SSHAddressLockedAddingIPKeeps") :
+        App.Translate("AddStaticIPv4AddressesWithoutReplacing");
+
+    /// <summary>仅通知依赖语言的绑定，避免重建地址集合或改变滚动位置。</summary>
+    internal void Relocalize()
+    {
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(Link));
+        OnPropertyChanged(nameof(Mode));
+        OnPropertyChanged(nameof(Hint));
+        OnPropertyChanged(nameof(Verification));
+        foreach (var row in Rows)
+            row.Relocalize();
+    }
 }

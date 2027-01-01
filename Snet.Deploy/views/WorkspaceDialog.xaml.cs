@@ -35,7 +35,7 @@ public partial class WorkspaceDialog : WindowBase
     {
         var dialog = new WorkspaceDialog(this, editor.Title, 710, 636, editor);
         dialog.Accept.Command = editor.SaveCommand;
-        dialog.Accept.ToolTip = Translate("应用到服务器草稿", "Apply to server draft");
+        dialog.Accept.ToolTip = App.Translate("应用到服务器草稿");
         editor.Saved += dialog.Close;
         try { dialog.ShowDialog(); }
         finally { editor.Saved -= dialog.Close; }

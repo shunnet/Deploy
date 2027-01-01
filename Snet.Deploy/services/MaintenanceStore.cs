@@ -31,7 +31,7 @@ internal sealed class MaintenanceStore(string root)
         value.Validate();
         using var lease = Lock(settings);
         if (revision == null || !ReadBytes(settings).AsSpan().SequenceEqual(revision))
-            throw new InvalidOperationException(Translate("运维设置已变更，请重新打开窗口。", "Maintenance settings changed. Reopen the window."));
+            throw new InvalidOperationException(App.Translate("MaintenanceSettingsChangedReopenWindow"));
         revision = Write(settings, value);
     }
 
@@ -45,7 +45,7 @@ internal sealed class MaintenanceStore(string root)
         var rows = JsonSerializer.Deserialize<MaintenanceSummary[]>(bytes, format);
         if (rows is not { Length: <= 100 } || rows.Any(row => row?.Tasks is not { Length: > 0 and <= 32 }
             || row.Tasks.Any(task => !Enum.IsDefined(task))))
-            throw new InvalidDataException(Translate("运维历史损坏。", "Invalid maintenance history."));
+            throw new InvalidDataException(App.Translate("InvalidMaintenanceHistory"));
         return rows;
     }
 
@@ -66,7 +66,7 @@ internal sealed class MaintenanceStore(string root)
             return [];
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         if (file.Length is <= 0 or > 1048576)
-            throw new InvalidDataException(Translate("运维文件大小异常。", "Invalid maintenance file length."));
+            throw new InvalidDataException(App.Translate("InvalidMaintenanceFileLength"));
         var bytes = new byte[(int)file.Length];
         file.ReadExactly(bytes);
         return bytes;

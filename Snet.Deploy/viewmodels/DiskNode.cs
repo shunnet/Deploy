@@ -34,16 +34,16 @@ internal sealed class DiskNode(DiskDrive drive, DiskVolume? volume = null) : Bin
         Mounted ? PackIconKind.FolderOpenOutline : PackIconKind.FolderOutline;
 
     /// <summary>只在有可靠类型时使用硬件类别标签。</summary>
-    public string Kind => Drive.Kind is "Unknown" or "" ? Translate("未知", "Unknown") : Drive.Kind;
+    public string Kind => Drive.Kind is "Unknown" or "" ? App.Translate("未知") : Drive.Kind;
 
     /// <summary>显示真实设备名或可进入的完整挂载点。</summary>
     public string Label => !IsDrive ? Mounted ? Volume!.MountPoint : Volume!.Name :
-        Drive.SystemDisk ? Translate("系统盘", "System") :
-        Drive.Volumes.Any(item => item.MountPoint.StartsWith('/')) ? Translate("数据盘", "Data") : Translate("扩展盘", "Extra");
+        Drive.SystemDisk ? App.Translate("系统盘") :
+        Drive.Volumes.Any(item => item.MountPoint.StartsWith('/')) ? App.Translate("数据盘") : App.Translate("扩展盘");
 
     /// <summary>右侧显示设备类型或挂载点剩余空间。</summary>
-    public string Caption => IsDrive ? Kind : !Mounted ? Translate("未挂载", "Unmounted") :
-        Volume!.Available is { } bytes ? FileBrowserViewModel.SizeText(bytes) + Translate(" 可用", " free") : "—";
+    public string Caption => IsDrive ? Kind : !Mounted ? App.Translate("未挂载") :
+        Volume!.Available is { } bytes ? FileBrowserViewModel.SizeText(bytes) + App.Translate("Free") : "—";
 
     /// <summary>主机报告的产品型号，缺失时退回设备名。</summary>
     public string Model => string.IsNullOrWhiteSpace(Drive.Model) ? Drive.Name : Drive.Model;
@@ -66,18 +66,18 @@ internal sealed class DiskNode(DiskDrive drive, DiskVolume? volume = null) : Bin
     /// <summary>只有明确通过健康检查时才显示正常。</summary>
     public string Health => Drive.Healthy switch
     {
-        true => Translate("正常", "Passed"),
-        false => Translate("异常", "Failed"),
-        _ => Translate("未知", "Unknown")
+        true => App.Translate("正常"),
+        false => App.Translate("异常"),
+        _ => App.Translate("未知")
     };
 
     /// <summary>卷标识和文件系统格式。</summary>
-    public string FileSystem => Volume == null ? Translate($"卷  {Drive.Volumes.Length}", $"Volumes  {Drive.Volumes.Length}") :
+    public string FileSystem => Volume == null ? App.Format("VolumesFormat", Drive.Volumes.Length) :
         Volume.Name + (Volume.FileSystem.Length > 0 ? " · " + Volume.FileSystem : "");
 
     /// <summary>挂载路径及访问模式或未挂载的容量信息。</summary>
     public string Location => Volume == null ? Drive.Path : Mounted ?
-        Volume.MountPoint + (Volume.ReadOnly ? Translate(" · 只读", " · Read only") : "") :
+        Volume.MountPoint + (Volume.ReadOnly ? App.Translate("ReadOnly") : "") :
         Caption + " · " + FileBrowserViewModel.SizeText(Volume.Size);
 
     /// <summary>是否有足够的文件系统用量数据绘制占比。</summary>
@@ -105,11 +105,11 @@ internal sealed class DiskNode(DiskDrive drive, DiskVolume? volume = null) : Bin
         {
             var issues = new List<string>();
             if (Drive.Healthy == false)
-                issues.Add(Translate("SMART 异常", "SMART failed"));
+                issues.Add(App.Translate("SMARTFailed"));
             if (Drive.Temperature >= (Drive.Kind == "HDD" ? 55 : 70))
-                issues.Add(Translate($"温度偏高 {Temperature}", $"High temperature {Temperature}"));
+                issues.Add(App.Format("HighTemperatureFormat", Temperature));
             if (Mounted && Volume is { Total: > 0, Available: >= 0 } && Volume.Available < Volume.Total * 0.1)
-                issues.Add(Translate("可用空间不足 10%", "Less than 10% free"));
+                issues.Add(App.Translate("LessThan10Free"));
             return string.Join(" · ", issues);
         }
     }
@@ -122,7 +122,7 @@ internal sealed class DiskNode(DiskDrive drive, DiskVolume? volume = null) : Bin
 
     /// <summary>鼠标悬停时提供完整信息，长路径不会丢失。</summary>
     public string Hint => string.Join("\n", new[] { Model + " · " + Capacity, Volume?.Path, FileSystem, Location, Warning,
-        Translate("右键查看磁盘详情", "Right-click for disk details") }.Where(line => !string.IsNullOrEmpty(line)));
+        App.Translate("右键查看磁盘详情") }.Where(line => !string.IsNullOrEmpty(line)));
 
     /// <summary>允许用量和温度更新，但设备、文件系统、挂载点或写入资格改变就视作新选择。</summary>
     /// <param name="other">重新探测后的行。</param>

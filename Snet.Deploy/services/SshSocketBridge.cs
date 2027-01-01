@@ -134,7 +134,7 @@ internal sealed class SshSocketBridge : IDisposable
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            throw new TimeoutException(Translate("连接 SSH 服务器超时。", "The SSH server connection timed out."));
+            throw new TimeoutException(App.Translate("SSHServerConnectionTimedOut"));
         }
     }
 

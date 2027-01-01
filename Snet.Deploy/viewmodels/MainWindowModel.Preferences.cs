@@ -59,7 +59,7 @@ internal sealed partial class MainWindowModel
             if (closing)
                 return null;
             if (startup == null)
-                Log(Translate("无法读取当前用户的 Windows 启动项。", "Could not read Windows startup settings for this user."), "Warn");
+                Log(App.Translate("CouldNotReadWindowsStartupSettings"), "Warn");
             TraySettings = preferences.TraySettings with { StartWithWindows = startup == true };
             OnPropertyChanged(nameof(TraySettings));
             selected = restored;
@@ -76,7 +76,7 @@ internal sealed partial class MainWindowModel
         }
         catch (Exception error) when (!closing)
         {
-            Log(Translate("工作台偏好加载失败，使用默认设置", "Could not load workspace preferences, using defaults") +
+            Log(App.Translate("CouldNotLoadWorkspacePreferencesUsing") +
                 " · " + error.Message, "Warn");
         }
         var visible = workspace.Servers.Where(server => project == "" || server.Project == project);
@@ -94,7 +94,7 @@ internal sealed partial class MainWindowModel
     {
         ArgumentNullException.ThrowIfNull(value);
         if (!savingTray.IsCompleted || closing || !preview && (loading || readOnly || importCommand?.IsRunning == true || exportCommand?.IsRunning == true))
-            throw new InvalidOperationException(Translate("暂时无法修改托盘设置，请稍后重试。", "Tray settings are unavailable. Try again later."));
+            throw new InvalidOperationException(App.Translate("TraySettingsUnavailableTryAgainLater"));
         if (TraySettings == value)
             return;
         if (preview)
@@ -105,7 +105,7 @@ internal sealed partial class MainWindowModel
         }
         savingTray = SaveTraySettingsAsync(value);
         if (!await savingTray)
-            throw new IOException(Translate("无法保存托盘设置，请查看运行日志。", "Could not save tray settings. Check the activity log."));
+            throw new IOException(App.Translate("CouldNotSaveTraySettingsCheck"));
     }
 
     /// <summary>先写入本机偏好，再按明确的开关变更调整启动项。失败时恢复原快照。</summary>
@@ -122,14 +122,14 @@ internal sealed partial class MainWindowModel
             try
             {
                 var registration = (Application.Current as App)?.StartupRegistration ??
-                    throw new InvalidOperationException(Translate("当前环境无法修改启动项。", "Windows startup settings are not available."));
+                    throw new InvalidOperationException(App.Translate("WindowsStartupSettingsNotAvailable"));
                 await Task.Run(() => registration.SetEnabled(value.StartWithWindows), lifetime.Token);
             }
             catch (Exception error)
             {
                 saved = false;
                 if (!closing)
-                    Log(Translate("Windows 启动项更新失败", "Windows startup update failed") + " · " + error.Message, "Warn");
+                    Log(App.Translate("WindowsStartupUpdateFailed") + " · " + error.Message, "Warn");
             }
         }
         if (!saved)
@@ -216,7 +216,7 @@ internal sealed partial class MainWindowModel
             {
                 saved = false;
                 if (!closing)
-                    Log(Translate("工作台偏好保存失败", "Could not save workspace preferences") + " · " + error.Message, "Warn", Current);
+                    Log(App.Translate("工作台偏好保存失败") + " · " + error.Message, "Warn", Current);
             }
         }
         return saved;

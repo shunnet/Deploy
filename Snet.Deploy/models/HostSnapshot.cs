@@ -20,7 +20,7 @@ public sealed record HostSnapshot(string Host, string SystemName, string Kernel,
     {
         var rows = raw.ReplaceLineEndings("\n").Split('\n', 9);
         if (rows.Length != 9 || !rows[8].Contains('\n'))
-            throw new InvalidDataException(Translate("系统快照数据不完整", "Incomplete system snapshot"));
+            throw new InvalidDataException(App.Translate("系统快照数据不完整"));
         static int? Count(string value) => int.TryParse(value, out var count) && count > 0 ? count : null;
         return new(rows[0], rows[1], rows[2], rows[3], rows[4], Count(rows[5]), Count(rows[6]),
             int.TryParse(rows[7], out var seconds) && seconds >= 0 ? TimeSpan.FromSeconds(seconds) : null,

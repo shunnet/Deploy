@@ -20,8 +20,7 @@ internal sealed partial class MainWindowModel
         try { return (await Task.Run(QuickCommandStore.Load, lifetime.Token)).Commands; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
-            Log(Translate("无法读取 config/commands.json，本次批量运维已停用快捷命令。",
-                "Cannot read config/commands.json. Quick commands are unavailable for this batch."), "Warn");
+            Log(App.Translate("CannotReadConfigCommandsJsonQuick"), "Warn");
             return [];
         }
     }
@@ -43,7 +42,7 @@ internal sealed partial class MainWindowModel
         var hosts = node == null ? Visible().ToArray() : items.Where(host => InMaintenanceGroup(host, node.Location)).ToArray();
         if (node != null && hosts.Length == 0)
         {
-            Log(Translate("当前项目或分组暂无服务器。", "This project or group has no servers."), "Warn");
+            Log(App.Translate("ProjectOrGroupHasNoServers"), "Warn");
             return;
         }
         // 打开窗口时记录对象位置。规划与预约均按引用核对，避免多台设备反复扫描整个列表。
@@ -58,9 +57,9 @@ internal sealed partial class MainWindowModel
         if (node != null)
             dialog.Title += node.Location.Path switch
             {
-                "" => Translate(" · 整个项目", " · Entire project"),
-                "/" => Translate(" · 仅未分组", " · Ungrouped only"),
-                _ => " · " + node.Location.Path + Translate("（含下级）", " (including subgroups)")
+                "" => App.Translate("EntireProject"),
+                "/" => App.Translate("UngroupedOnly"),
+                _ => " · " + node.Location.Path + App.Translate("IncludingSubgroups")
             };
         try { dialog.ShowDialog(); }
         finally

@@ -118,7 +118,7 @@ public partial class MainWindow
                 }
             }
             exitConfirmed = exitRequested = false;
-            Model.TrayWarning(Translate("仍在清理任务，窗口已保留，请稍后再退出。", "Tasks are still finishing. The window will stay open. Try exiting again later."));
+            Model.TrayWarning(App.Translate("TasksStillFinishingWindowWillStay"));
         }
         finally
         {

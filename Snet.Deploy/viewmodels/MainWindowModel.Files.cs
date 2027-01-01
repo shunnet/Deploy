@@ -32,11 +32,11 @@ internal sealed partial class MainWindowModel
             var owner = items.FirstOrDefault(other => browsers.TryGetValue(other, out var open) && open.OwnsTransfers(identity));
             browser = new FileBrowserViewModel(target, preview, dialogs,
                 (host, state, run, token) => RunOperationAsync(host, state, run,
-                    host.State is "已部署" or "预检通过" ? host.State : "已连接", token),
+                    host.State is TargetState.Deployed or TargetState.Ready ? host.State : TargetState.Connected, token),
                 (host, message) => Log(DeploymentLog.Server(host.Name) + message, "SFTP", host),
                 host =>
                 {
-                    if (host.State is "传输中" or "管理文件" or "解压中" || !IsolatedReadFailure(host))
+                    if (host.State is TargetState.Transferring or TargetState.ManagingFiles or TargetState.Extracting || !IsolatedReadFailure(host))
                         MarkDisconnected(host);
                 }, owner?.Name, PrepareInstall);
             browser.TransferCompleted += host => QueueTrayNotice(host, TrayNoticeKind.Transfer);
@@ -54,7 +54,7 @@ internal sealed partial class MainWindowModel
         if (closing || !FilesVisible || Files != browser || !ReferenceEquals(Current, browser.Server) || !browser.Ready)
             return;
         if (saving || IsBusy(browser.Server))
-            throw new InvalidOperationException(Translate("当前服务器忙，请稍后再安装。", "Server busy. Try installing again later."));
+            throw new InvalidOperationException(App.Translate("ServerBusyTryInstallingAgainLater"));
         ShowTab(5, installer);
     }
 

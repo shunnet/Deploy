@@ -13,10 +13,10 @@ internal sealed record MaintenanceVersion(ReleaseRecord Current, ReleaseRecord P
     {
         var rows = raw.ReplaceLineEndings("\n").Split('\n');
         if (rows.Length is not (4 or 5) || rows.Length == 5 && rows[4] != "-" && (rows[4].Length != 64 || !rows[4].All(char.IsAsciiHexDigit)))
-            throw new InvalidDataException(Translate("版本摘要异常", "Invalid release digest"));
+            throw new InvalidDataException(App.Translate("版本摘要异常"));
         var slots = ReleaseRecord.Parse(string.Join('\n', rows.Take(4)));
         if (slots.Any(slot => slot.Version.Length > 0 && !Target.ValidVersion(slot.Version)))
-            throw new InvalidDataException(Translate("版本标识异常", "Invalid release number"));
+            throw new InvalidDataException(App.Translate("版本标识异常"));
         return new(slots[0], slots[1], rows.Length == 5 && rows[4] != "-" ? rows[4] : "");
     }
 
@@ -33,11 +33,11 @@ internal sealed record MaintenanceVersion(ReleaseRecord Current, ReleaseRecord P
             var distinct = versions.Select(v => v.Current.Version).Where(value => value != "").Distinct().Count();
             var hashes = versions.Select(v => v.Digest).Where(value => value != "").Distinct().Count();
             bool complete = versions.Length == group.Count() && versions.All(v => v.Current.Version != "" && v.Digest != "");
-            summary[group.Key] = distinct > 1 ? Translate("版本号不同", "Different versions")
-                : hashes > 1 ? Translate("入口文件内容不同", "Different entry binaries")
-                : !complete ? Translate("比对数据不完整", "Incomplete comparison")
-                : versions.Length < 2 ? Translate("单台记录", "One server")
-                : Translate("版本号和入口文件一致", "Matching versions and entry binaries");
+            summary[group.Key] = distinct > 1 ? App.Translate("版本号不同")
+                : hashes > 1 ? App.Translate("入口文件内容不同")
+                : !complete ? App.Translate("比对数据不完整")
+                : versions.Length < 2 ? App.Translate("单台记录")
+                : App.Translate("版本号和入口文件一致");
         }
         return summary;
     }

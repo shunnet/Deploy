@@ -32,7 +32,7 @@ internal sealed partial class MaintenanceWindowModel
                 foreach (var item in Tasks)
                     item.Selected = false;
                 UpdateFields();
-                Notice = Translate("该方案的包或快捷命令已不存在，请重新设置。", "A package or command is missing. Reconfigure the plan.");
+                Notice = App.Translate("PackageOrCommandMissingReconfigurePlan");
                 return;
             }
             PlanName = value.Name;
@@ -48,7 +48,7 @@ internal sealed partial class MaintenanceWindowModel
             OnPropertyChanged(nameof(To));
             SetPolicy(options.Concurrency, options.IntervalSeconds, options.TimeoutSeconds, options.StopOnFailure);
             UpdateFields();
-            Notice = Translate("已载入方案，请核对勾选的目标设备。", "Plan loaded. Review the selected servers.");
+            Notice = App.Translate("PlanLoadedReviewSelectedServers");
         }
     }
 
@@ -133,12 +133,12 @@ internal sealed partial class MaintenanceWindowModel
         {
             string name = remove ? Plan?.Name ?? "" : PlanName.Trim();
             if (name.Length == 0)
-                throw new InvalidOperationException(Translate("请选择方案或输入名称。", "Select a plan or enter its name."));
+                throw new InvalidOperationException(App.Translate("SelectPlanOrEnterItsName"));
             var items = Plans.ToList();
             int index = items.FindIndex(item => item.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
             if (index >= 0)
             {
-                string action = remove ? Translate("删除方案", "Delete plan") : Translate("覆盖方案", "Replace plan");
+                string action = remove ? App.Translate("删除方案") : App.Translate("覆盖方案");
                 if (ConfirmPlan == null || !await ConfirmPlan(action + " · " + name))
                     return;
                 items.RemoveAt(index);
@@ -156,7 +156,7 @@ internal sealed partial class MaintenanceWindowModel
             OnPropertyChanged(nameof(Plan));
             PlanName = updated?.Name ?? "";
             OnPropertyChanged(nameof(PlanName));
-            Notice = remove ? Translate("已删除方案", "Plan deleted") : Translate("已保存方案", "Plan saved");
+            Notice = remove ? App.Translate("已删除方案") : App.Translate("已保存方案");
         }
         catch (Exception error) { Notice = error.Message; }
         finally { Busy = false; }
@@ -168,7 +168,7 @@ internal sealed partial class MaintenanceWindowModel
     async Task PersistAsync(MaintenancePreferences next)
     {
         if (!preferencesAvailable && store != null)
-            throw new InvalidOperationException(Translate("运维配置读取失败，未覆盖原件。", "Preferences unavailable. Original left unchanged."));
+            throw new InvalidOperationException(App.Translate("PreferencesUnavailableOriginalLeftUnchanged"));
         next.Validate();
         if (store != null)
             await Task.Run(() => store.Save(next));
@@ -213,7 +213,7 @@ internal sealed partial class MaintenanceWindowModel
         try
         {
             MaintenanceSummary[] list = store == null ? [.. previewHistory] : await Task.Run(store.History);
-            HistoryText = list.Length == 0 ? Translate("暂无运维历史。", "No maintenance history yet.") :
+            HistoryText = list.Length == 0 ? App.Translate("NoMaintenanceHistoryYet") :
                 string.Join(Environment.NewLine + Environment.NewLine, list.Select(row => row.Description));
             HistoryVisible = true;
         }

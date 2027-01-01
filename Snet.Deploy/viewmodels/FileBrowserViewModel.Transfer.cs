@@ -121,7 +121,7 @@ internal sealed partial class FileBrowserViewModel
                     TransferStore.RejectLinks(full);
                     var attributes = File.GetAttributes(full);
                     if (Path.GetFileName(full).Length == 0 || attributes.HasFlag(FileAttributes.ReparsePoint))
-                        throw new IOException(Translate("请选择普通文件或文件夹，不能上传驱动器根目录或链接。", "Choose a file or folder. Drive roots and links are not supported."));
+                        throw new IOException(App.Translate("ChooseFileOrFolderDriveRoots"));
                     bool folder = attributes.HasFlag(FileAttributes.Directory);
                     rows.Add((full, folder, folder ? null : new FileInfo(full).Length));
                 }
@@ -288,7 +288,7 @@ internal sealed partial class FileBrowserViewModel
             return;
         if (preview)
         {
-            Message = Translate("离线演示，不执行实际传输。", "Offline preview. No files transferred.");
+            SetLocalMessage(static () => App.Translate("OfflinePreviewNoFilesTransferred"));
             return;
         }
         await using var source = new UiCancellation();
@@ -312,7 +312,7 @@ internal sealed partial class FileBrowserViewModel
                 token.ThrowIfCancellationRequested();
                 if (!visible)
                 {
-                    log(target, Translate("目标重名，请回到「磁盘」页重试并确认。", "Name conflict. Return to Disks and retry to confirm."));
+                    log(target, App.Translate("NameConflictReturnDisksRetryConfirm"));
                     return ConflictChoice.Cancel;
                 }
                 var result = dialogs.Resolve(path);
@@ -326,7 +326,7 @@ internal sealed partial class FileBrowserViewModel
         }
         try
         {
-            bool succeeded = await operate(target, "传输中", async token =>
+            bool succeeded = await operate(target, TargetState.Transferring, async token =>
             {
                 await using var service = new FileTransfer(target);
                 if (rows[0].LocalDestination != null && !Queue.Contains(rows[0]))
@@ -360,7 +360,7 @@ internal sealed partial class FileBrowserViewModel
                     checkpoint.InFlight = false;
                     row.Begin(destination);
                     elapsed.Restart();
-                    Speed = recovering ? Translate("核对断点…", "Checking progress…") : "";
+                    Speed = recovering ? App.Translate("CheckingProgress") : "";
                     long? initialBytes = null;
                     long nextLog = 3000;
                     var progress = new Progress<TransferProgress>(value =>
@@ -371,17 +371,17 @@ internal sealed partial class FileBrowserViewModel
                         initialBytes ??= value.Completed;
                         var rate = (value.Completed - initialBytes.Value) / Math.Max(0.1, elapsed.Elapsed.TotalSeconds);
                         if (value.Total == value.Completed && verify)
-                            Speed = Translate("正在校验…", "Verifying…");
+                            Speed = App.Translate("Verifying");
                         else if (rate > 0)
                         {
                             Speed = TransferSpeed(value.Completed, value.Total, rate);
                             if (elapsed.ElapsedMilliseconds >= nextLog && value.Completed < value.Total)
                             {
                                 nextLog = elapsed.ElapsedMilliseconds + 3000;
-                                var action = row.LocalDestination == null ? Translate("上传", "Uploading") : Translate("下载", "Downloading");
-                                var scope = row.Folder ? Translate("目录总进度 ", "folder progress ") : "";
+                                var action = row.LocalDestination == null ? App.Translate("Uploading") : App.Translate("下载");
+                                var scope = row.Folder ? App.Translate("FolderProgress") : "";
                                 var percent = Math.Min(99, (int)row.Percent);
-                                log(target, Translate($"文件「{value.Name}」", $"File [{value.Name}]") +
+                                log(target, App.Format("FileFormat", value.Name) +
                                     $" - {action} {scope}{percent}% · {SizeText((long)rate)}/s");
                             }
                         }
@@ -441,8 +441,8 @@ internal sealed partial class FileBrowserViewModel
                     }
                 }
                 if (failed > 0)
-                    throw new IOException(Translate($"{failed} 项传输失败，可逐项重试。", $"{failed} transfers failed. Retry individual items."));
-                return Translate("传输结束", "Transfer finished") + " · " + destination;
+                    throw new IOException(App.Format("TransfersFailedRetryIndividualItemsFormat", failed));
+                return App.Translate("传输结束") + " · " + destination;
             }, source.Token);
             if (succeeded && !source.IsCancellationRequested && rows.All(row => row.State == "done"))
                 TransferCompleted?.Invoke(target);
@@ -500,7 +500,7 @@ internal sealed partial class FileBrowserViewModel
         if (rate <= 0 || !double.IsFinite(rate))
             return "";
         var seconds = Math.Ceiling(Math.Max(0, total - completed) / rate);
-        return SizeText((long)rate) + "/s · " + Translate($"剩余 {seconds:0} 秒", $"{seconds:0}s left");
+        return SizeText((long)rate) + "/s · " + App.Format("SLeftFormat", seconds);
     }
 
     /// <summary>在文件或块边界退出传输，等待流关闭后再保存断点。</summary>
@@ -522,7 +522,7 @@ internal sealed partial class FileBrowserViewModel
         pause = true;
         UiCancellation.Request(pauseSignal);
         elapsed.Stop();
-        Speed = Translate("正在保存断点…", "Saving progress…");
+        Speed = App.Translate("SavingProgress");
         OnPropertyChanged(nameof(Paused));
         OnPropertyChanged(nameof(CanPause));
     }

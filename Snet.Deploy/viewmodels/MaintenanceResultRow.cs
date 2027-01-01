@@ -28,11 +28,11 @@ internal sealed record MaintenanceResultRow(MaintenanceResult Result)
     /// <summary>统一完成状态，未知项禁止自动重试。</summary>
     public string State => Result.Status switch
     {
-        "success" => Translate("成功", "Passed"),
-        "failed" => Translate("失败", "Failed"),
-        "skipped" => Translate("已跳过", "Skipped"),
-        "canceled" => Translate("已取消", "Canceled"),
-        _ => Translate("待核对", "Unknown")
+        "success" => App.Translate("成功"),
+        "failed" => App.Translate("失败"),
+        "skipped" => App.Translate("已跳过"),
+        "canceled" => App.Translate("Canceled"),
+        _ => App.Translate("待核对")
     };
 
     /// <summary>与执行日志一致的完成时间，不随选中或刷新改变。</summary>

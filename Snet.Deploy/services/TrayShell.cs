@@ -37,11 +37,11 @@ internal sealed class TrayShell
         message = Limit(notice?.Message ?? "", 255);
         title = notice == null ? "" : "Snet.Deploy · " + (notice.Kind switch
         {
-            TrayNoticeKind.DeploymentSuccess => Translate("部署完成", "Deployment completed"),
-            TrayNoticeKind.DeploymentFailure => Translate("部署失败", "Deployment failed"),
-            TrayNoticeKind.Transfer => Translate("文件传输", "File transfer"),
-            TrayNoticeKind.Disconnect => Translate("连接中断", "Disconnected"),
-            _ => Translate("连接恢复", "Reconnected")
+            TrayNoticeKind.DeploymentSuccess => App.Translate("部署完成"),
+            TrayNoticeKind.DeploymentFailure => App.Translate("部署失败"),
+            TrayNoticeKind.Transfer => App.Translate("文件传输"),
+            TrayNoticeKind.Disconnect => App.Translate("连接中断"),
+            _ => App.Translate("连接恢复")
         });
         informationFlags = notice?.Kind is TrayNoticeKind.DeploymentFailure or TrayNoticeKind.Disconnect ? 2u : 1u;
     }

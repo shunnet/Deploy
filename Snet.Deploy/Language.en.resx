@@ -1,0 +1,3906 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AbsolutePathHint" xml:space="preserve">
+    <value>Enter an absolute path and press Enter</value>
+  </data>
+  <data name="ActiveSSHAddressCannotEditedOr" xml:space="preserve">
+    <value>The active SSH address cannot be edited or removed.</value>
+  </data>
+  <data name="AdapterReadOnly" xml:space="preserve">
+    <value>This adapter is read-only.</value>
+  </data>
+  <data name="AddFirstPackageHint" xml:space="preserve">
+    <value>No packages yet. Use + above to create and select one.</value>
+  </data>
+  <data name="AddFoldersHint" xml:space="preserve">
+    <value>Add folders including empty subfolders</value>
+  </data>
+  <data name="AddNumberIncomingFileName" xml:space="preserve">
+    <value>Add a number to the incoming file name.</value>
+  </data>
+  <data name="AddProjectOrZipHint" xml:space="preserve">
+    <value>Use + to add a project or ZIP</value>
+  </data>
+  <data name="AddStaticAddressAction" xml:space="preserve">
+    <value>Add static IPv4</value>
+  </data>
+  <data name="AddStaticIPv4AddressesWithoutReplacing" xml:space="preserve">
+    <value>Add static IPv4 addresses without replacing the gateway, DNS or DHCP.</value>
+  </data>
+  <data name="AddStaticIpv4" xml:space="preserve">
+    <value>Add static IPv4</value>
+  </data>
+  <data name="AddressAlreadyUseChooseAnotherIP" xml:space="preserve">
+    <value>Address already in use. Choose another IP.</value>
+  </data>
+  <data name="AddressesDifferFromLastChangeReview" xml:space="preserve">
+    <value>Addresses differ from the last change. Review live and saved addresses.</value>
+  </data>
+  <data name="AdminSudo" xml:space="preserve">
+    <value>Admin (sudo)</value>
+  </data>
+  <data name="AdministratorCommandTooLong" xml:space="preserve">
+    <value>Administrator command is too long.</value>
+  </data>
+  <data name="AllFiles" xml:space="preserve">
+    <value>All files|*.*</value>
+  </data>
+  <data name="AllPropertiesCopied" xml:space="preserve">
+    <value>All properties copied.</value>
+  </data>
+  <data name="AllowBatchNonInteractive" xml:space="preserve">
+    <value>Batch (non-interactive)</value>
+  </data>
+  <data name="AlwaysRestart" xml:space="preserve">
+    <value>  ·  Always restart</value>
+  </data>
+  <data name="AnotherNetworkChangeProgress" xml:space="preserve">
+    <value>Another network change is in progress.</value>
+  </data>
+  <data name="AnotherTaskProgressTryAgainLater" xml:space="preserve">
+    <value> · Another task is in progress. Try again later.</value>
+  </data>
+  <data name="AppFormat" xml:space="preserve">
+    <value>App [{0}] - </value>
+  </data>
+  <data name="ArchitectureRuntimeUnitDirectoryChecked" xml:space="preserve">
+    <value>Architecture, runtime, unit and directory checked</value>
+  </data>
+  <data name="ArchiveExcelZipExcelSummaryXlsx" xml:space="preserve">
+    <value>Archive with Excel|*.zip|Excel summary|*.xlsx</value>
+  </data>
+  <data name="AssignPackagesHint" xml:space="preserve">
+    <value>Choose a project or ZIP, then assign packages to each server.</value>
+  </data>
+  <data name="Autostart" xml:space="preserve">
+    <value>Autostart on</value>
+  </data>
+  <data name="AvailableSpaceFormat" xml:space="preserve">
+    <value>Free {0}</value>
+  </data>
+  <data name="BackupCleanupHint" xml:space="preserve">
+    <value>After deployment succeeds, remove only older registered backups. Keep the current and previous releases.</value>
+  </data>
+  <data name="BackupConfirmationDoNotMatch" xml:space="preserve">
+    <value>Backup and confirmation do not match.</value>
+  </data>
+  <data name="BackupDamagedOrBelongsAnotherWindows" xml:space="preserve">
+    <value>Backup is damaged or belongs to another Windows account.</value>
+  </data>
+  <data name="BackupPathUnavailableVerifyServerSettings" xml:space="preserve">
+    <value>Backup path unavailable. Verify server settings.</value>
+  </data>
+  <data name="BatchEstimateHint" xml:space="preserve">
+    <value>The estimate covers the selected project. Search and pagination do not limit deployment.</value>
+  </data>
+  <data name="BatchFinished" xml:space="preserve">
+    <value>Batch finished.</value>
+  </data>
+  <data name="BatchIncompleteSubsequentBatchesStopped" xml:space="preserve">
+    <value>Batch incomplete. Subsequent batches stopped.</value>
+  </data>
+  <data name="BatchInterruptedReviewDispatchedTasks" xml:space="preserve">
+    <value>Batch interrupted. Review dispatched tasks.</value>
+  </data>
+  <data name="BatchStartedStepsFormat" xml:space="preserve">
+    <value>Batch started with {0} steps.</value>
+  </data>
+  <data name="BusyChangedOrUnapprovedTargetDeployment" xml:space="preserve">
+    <value> · Busy, changed or unapproved target. Deployment was not started.</value>
+  </data>
+  <data name="BytesFormat" xml:space="preserve">
+    <value>{0:N0} bytes</value>
+  </data>
+  <data name="CPU" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="CPUMemory" xml:space="preserve">
+    <value>CPU and memory</value>
+  </data>
+  <data name="CUDAToolkit" xml:space="preserve">
+    <value>CUDA toolkit</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>Canceled</value>
+  </data>
+  <data name="CanceledReviewDispatchedTasks" xml:space="preserve">
+    <value>Canceled. Review dispatched tasks.</value>
+  </data>
+  <data name="CancelingWaitingActiveTasks" xml:space="preserve">
+    <value>Canceling. Waiting for active tasks.</value>
+  </data>
+  <data name="CancellingCloseAgainShortly" xml:space="preserve">
+    <value>Cancelling, close again shortly.</value>
+  </data>
+  <data name="CannotChangeInterfaceCheckNetplanPrivileges" xml:space="preserve">
+    <value>Cannot change the interface. Check Netplan, privileges and configuration ownership.</value>
+  </data>
+  <data name="CannotCheckConflictsCheckLinkArping" xml:space="preserve">
+    <value>Cannot check for conflicts. Check the link and arping.</value>
+  </data>
+  <data name="CannotCreateFoldersChooseWritableLocationFormat" xml:space="preserve">
+    <value>{0} cannot create folders in {1}. Choose a writable location or contact your administrator.</value>
+  </data>
+  <data name="CannotDecryptCredentialsUseOriginalWindows" xml:space="preserve">
+    <value>Cannot decrypt credentials. Use the original Windows account or restore a backup.</value>
+  </data>
+  <data name="CannotDetermineUniqueEntryOrNET" xml:space="preserve">
+    <value>Cannot determine a unique entry or .NET version</value>
+  </data>
+  <data name="CannotIdentifyCurrentSSHAddressRefresh" xml:space="preserve">
+    <value>Cannot identify the current SSH address. Refresh the adapters.</value>
+  </data>
+  <data name="CannotIdentifySSHAddressViewOnly" xml:space="preserve">
+    <value>Cannot identify the SSH address. View only.</value>
+  </data>
+  <data name="CannotLockConfigurationCheckFolderOr" xml:space="preserve">
+    <value>Cannot lock configuration. Check the folder or wait for other instances.</value>
+  </data>
+  <data name="CannotReadConfigCommandsJsonQuick" xml:space="preserve">
+    <value>Cannot read config/commands.json. Quick commands are unavailable for this batch.</value>
+  </data>
+  <data name="CannotReadDisksRefreshRetry" xml:space="preserve">
+    <value>Cannot read disks. Refresh to retry.</value>
+  </data>
+  <data name="CannotReadNetplanCheckSudoAccess" xml:space="preserve">
+    <value>Cannot read Netplan. Check sudo access.</value>
+  </data>
+  <data name="CannotResumeCheckQueueDisks" xml:space="preserve">
+    <value> · Cannot resume. Check the queue in Disks.</value>
+  </data>
+  <data name="CannotSafelyParseNetworkConfigurationView" xml:space="preserve">
+    <value>Cannot safely parse the network configuration. View only.</value>
+  </data>
+  <data name="CannotSeekSavedOffset" xml:space="preserve">
+    <value>Cannot seek to the saved offset.</value>
+  </data>
+  <data name="CannotUndoneContinue" xml:space="preserve">
+    <value>This cannot be undone. Continue?</value>
+  </data>
+  <data name="CannotVerifySavedConfiguration" xml:space="preserve">
+    <value>Cannot verify the saved configuration.</value>
+  </data>
+  <data name="CannotWritePath" xml:space="preserve">
+    <value>Cannot write to this path.</value>
+  </data>
+  <data name="CheckArchiveReadFolderWritePermissions" xml:space="preserve">
+    <value>Check archive read and folder write permissions.</value>
+  </data>
+  <data name="CheckDeploymentDirectoryPermissionsThenReopen" xml:space="preserve">
+    <value>Check the deployment directory and permissions, then reopen this tab.</value>
+  </data>
+  <data name="CheckDescriptionDLLRestartDelay0" xml:space="preserve">
+    <value>Check description, DLL and restart delay (0–86400 s)</value>
+  </data>
+  <data name="CheckExecStartRuntimeDLLRestartSecSeconds" xml:space="preserve">
+    <value>Check ExecStart runtime, DLL and RestartSec seconds</value>
+  </data>
+  <data name="CheckIpPython3ThenRefreshAdapters" xml:space="preserve">
+    <value>Check ip and python3, then refresh the adapters.</value>
+  </data>
+  <data name="CheckListenHostPort165535" xml:space="preserve">
+    <value>Check the listen host and port (1–65535)</value>
+  </data>
+  <data name="CheckLogRetry" xml:space="preserve">
+    <value>Check the log and retry.</value>
+  </data>
+  <data name="CheckNetworkReconnect" xml:space="preserve">
+    <value>. Check the network and reconnect.</value>
+  </data>
+  <data name="CheckRemainingListenersConflictsFirstURL" xml:space="preserve">
+    <value>Check the remaining listeners for conflicts with the first URL</value>
+  </data>
+  <data name="CheckRuntimeVersionArgumentsNoShell" xml:space="preserve">
+    <value>Check runtime, version and arguments. No shell syntax.</value>
+  </data>
+  <data name="CheckSourceOrSetEntryVersion" xml:space="preserve">
+    <value>. Check source or set entry and version manually.</value>
+  </data>
+  <data name="CheckTasksConcurrencyIntervalTimeout" xml:space="preserve">
+    <value>Check tasks, concurrency, interval and timeout.</value>
+  </data>
+  <data name="CheckTemporaryFileFormat" xml:space="preserve">
+    <value>Check temporary file {0}</value>
+  </data>
+  <data name="CheckThatSnetDeployExeExists" xml:space="preserve">
+    <value>Check that Snet.Deploy.exe exists and its path is not too long.</value>
+  </data>
+  <data name="CheckingInstalledSDK" xml:space="preserve">
+    <value>Checking the installed SDK</value>
+  </data>
+  <data name="CheckingPackageStoppingServiceRetainLocal" xml:space="preserve">
+    <value>Checking the package, stopping the service to retain local files and verifying the release</value>
+  </data>
+  <data name="CheckingProgress" xml:space="preserve">
+    <value>Checking progress…</value>
+  </data>
+  <data name="CheckingServiceFormat" xml:space="preserve">
+    <value>Checking {0}</value>
+  </data>
+  <data name="ChecksContactListedSSHHostsContinue" xml:space="preserve">
+    <value>
+Checks contact listed SSH hosts. Continue only for a trusted list.</value>
+  </data>
+  <data name="ChooseCsprojOrZip" xml:space="preserve">
+    <value>Choose a .csproj or .zip</value>
+  </data>
+  <data name="ChooseDedicatedSubdirectoryOptSrvHome" xml:space="preserve">
+    <value>Choose a dedicated subdirectory in /opt, /srv, /home or /var/www and a valid runtime</value>
+  </data>
+  <data name="ChooseFileOrFolderDriveRoots" xml:space="preserve">
+    <value>Choose a file or folder. Drive roots and links are not supported.</value>
+  </data>
+  <data name="ChooseLocalProjectOrZIP" xml:space="preserve">
+    <value>Choose a local project or ZIP</value>
+  </data>
+  <data name="ChooseLocalSSHPrivateKeyFile" xml:space="preserve">
+    <value>Choose a local SSH private key file</value>
+  </data>
+  <data name="ChooseLocationOutsideConfigurationDirectory" xml:space="preserve">
+    <value>Choose a location outside the configuration directory.</value>
+  </data>
+  <data name="ChoosePackageFirst" xml:space="preserve">
+    <value>Choose a package first.</value>
+  </data>
+  <data name="ChoosePastLogIntervalUpSeven" xml:space="preserve">
+    <value>Choose a past log interval of up to seven days.</value>
+  </data>
+  <data name="ChooseQuickCommand" xml:space="preserve">
+    <value>Choose a quick command.</value>
+  </data>
+  <data name="ChooseRegularArchiveFile" xml:space="preserve">
+    <value>Choose a regular archive file.</value>
+  </data>
+  <data name="ChooseSourceFile" xml:space="preserve">
+    <value>Choose .csproj or .zip</value>
+  </data>
+  <data name="ChooseTargetPackage" xml:space="preserve">
+    <value>Choose a target package.</value>
+  </data>
+  <data name="ChooseTask" xml:space="preserve">
+    <value>Choose a task.</value>
+  </data>
+  <data name="ChooseTxtOrLogFile" xml:space="preserve">
+    <value>Choose a .txt or .log file</value>
+  </data>
+  <data name="ChooseZIPOrXLSXFile" xml:space="preserve">
+    <value>Choose a ZIP or XLSX file.</value>
+  </data>
+  <data name="ClearAllTargetsHint" xml:space="preserve">
+    <value>Clear all including hidden selections</value>
+  </data>
+  <data name="ClickFillDoubleClickRun" xml:space="preserve">
+    <value>Click to fill · Double-click to run</value>
+  </data>
+  <data name="ClickFillReviewBeforeSending" xml:space="preserve">
+    <value>Click to fill · Review before sending</value>
+  </data>
+  <data name="ClickLocateProjectOrZIPSettings" xml:space="preserve">
+    <value>Click to locate the project or ZIP. Settings and server links are kept.</value>
+  </data>
+  <data name="ClipboardUnavailableTryAgain" xml:space="preserve">
+    <value>Clipboard unavailable. Try again.</value>
+  </data>
+  <data name="CombineChecksHint" xml:space="preserve">
+    <value>Combine checks. Run service changes and quick commands separately.</value>
+  </data>
+  <data name="CommandChangedReviewAgain" xml:space="preserve">
+    <value>Command changed. Review again.</value>
+  </data>
+  <data name="CommandLibraryExported" xml:space="preserve">
+    <value>Command library exported.</value>
+  </data>
+  <data name="CommandMissingOrNotEnabledBatch" xml:space="preserve">
+    <value>Command missing or not enabled for batch use.</value>
+  </data>
+  <data name="CompletedFormat" xml:space="preserve">
+    <value>Completed {0}/{1}</value>
+  </data>
+  <data name="ConfigurationBeingSavedPleaseRetry" xml:space="preserve">
+    <value>Configuration is being saved. Please retry.</value>
+  </data>
+  <data name="ConfigurationChangedRefreshTryAgain" xml:space="preserve">
+    <value>Configuration changed. Refresh and try again.</value>
+  </data>
+  <data name="ConfigurationChangedReopenApplicationBeforeSaving" xml:space="preserve">
+    <value>Configuration changed. Reopen the application before saving.</value>
+  </data>
+  <data name="ConfigurationUnavailableShowingLiveDataOnly" xml:space="preserve">
+    <value>Configuration unavailable. Showing live data only.</value>
+  </data>
+  <data name="ConfirmInstallHint" xml:space="preserve">
+    <value>Verify the source and command, then press Enter.</value>
+  </data>
+  <data name="ConfirmStaticIPChange" xml:space="preserve">
+    <value>Confirm static IP change</value>
+  </data>
+  <data name="ConfirmationUnavailableRecoveryRequestedReconnectAfterFormat" xml:space="preserve">
+    <value>Confirmation unavailable. Recovery requested. Reconnect after the 120-second safety period and check the configuration. Backup {0}</value>
+  </data>
+  <data name="ConnectAdapterBeforeCheckingDuplicateIP" xml:space="preserve">
+    <value>Connect the adapter before checking for duplicate IP addresses.</value>
+  </data>
+  <data name="ConnectSSHWaitPrompt" xml:space="preserve">
+    <value>Connect SSH and wait for the prompt.</value>
+  </data>
+  <data name="ConnectViaSSHLoadAllNetwork" xml:space="preserve">
+    <value>Connect via SSH to load all network adapters and IP addresses automatically.</value>
+  </data>
+  <data name="ConnectViaSSHLoadRemoteDirectory" xml:space="preserve">
+    <value>Connect via SSH to load the remote directory automatically.</value>
+  </data>
+  <data name="ConnectViaSSHOpenTerminal" xml:space="preserve">
+    <value>Connect via SSH to open the terminal.</value>
+  </data>
+  <data name="ConnectingMonitoringSession" xml:space="preserve">
+    <value>Connecting to monitoring session…</value>
+  </data>
+  <data name="ConnectingSSH" xml:space="preserve">
+    <value>Connecting to SSH…</value>
+  </data>
+  <data name="ConnectionLostVerifyRemoteDeploymentBefore" xml:space="preserve">
+    <value>Connection lost. Verify the remote deployment before retrying.</value>
+  </data>
+  <data name="Console" xml:space="preserve">
+    <value>Console</value>
+  </data>
+  <data name="CopyNameFormat" xml:space="preserve">
+    <value>{0} copy</value>
+  </data>
+  <data name="CoresFormat" xml:space="preserve">
+    <value>  ·  {0} cores</value>
+  </data>
+  <data name="CouldNotArmAutomaticRollbackNo" xml:space="preserve">
+    <value>Could not arm automatic rollback. No changes applied.</value>
+  </data>
+  <data name="CouldNotConfirmCreationCheckSudoFormat" xml:space="preserve">
+    <value>Could not confirm creation of {0}. Check sudo authorization, password and parent permissions.</value>
+  </data>
+  <data name="CouldNotConfirmExtractionRefreshFolder" xml:space="preserve">
+    <value>Could not confirm extraction. Refresh the folder to check.</value>
+  </data>
+  <data name="CouldNotCopyTryAgain" xml:space="preserve">
+    <value>Could not copy. Try again.</value>
+  </data>
+  <data name="CouldNotLoadSettingsCheckConfiguration" xml:space="preserve">
+    <value>Could not load settings. Check the configuration file.</value>
+  </data>
+  <data name="CouldNotLoadWorkspacePreferencesUsing" xml:space="preserve">
+    <value>Could not load workspace preferences, using defaults</value>
+  </data>
+  <data name="CouldNotPrepareCommandCheckConnection" xml:space="preserve">
+    <value>Could not prepare command. Check the connection and deployment directory.</value>
+  </data>
+  <data name="CouldNotReadCommandsJsonLibrary" xml:space="preserve">
+    <value>Could not read commands.json. Library is read-only.</value>
+  </data>
+  <data name="CouldNotReadProgressResumeWill" xml:space="preserve">
+    <value>Could not read progress. Resume will recheck it.</value>
+  </data>
+  <data name="CouldNotReadWindowsStartupSettings" xml:space="preserve">
+    <value>Could not read Windows startup settings for this user.</value>
+  </data>
+  <data name="CouldNotSaveLocalRebootVerification" xml:space="preserve">
+    <value>Could not save the local reboot verification record.</value>
+  </data>
+  <data name="CouldNotSaveProgressKeepApp" xml:space="preserve">
+    <value>Could not save progress. Keep the app open and check config permissions and free space.</value>
+  </data>
+  <data name="CouldNotSaveTraySettingsCheck" xml:space="preserve">
+    <value>Could not save tray settings. Check the activity log.</value>
+  </data>
+  <data name="CouldNotVerifyNewFolder" xml:space="preserve">
+    <value>Could not verify the new folder.</value>
+  </data>
+  <data name="CouldNotVerifyNewFolderRefresh" xml:space="preserve">
+    <value>Could not verify the new folder. Refresh to check.</value>
+  </data>
+  <data name="CreateFolderSudo" xml:space="preserve">
+    <value>Create folder with sudo</value>
+  </data>
+  <data name="CreateSubgroupUnderSelectedGroup" xml:space="preserve">
+    <value>Create the subgroup under the selected group.</value>
+  </data>
+  <data name="CreatedFolderFormat" xml:space="preserve">
+    <value>Created folder {0}</value>
+  </data>
+  <data name="CurrentSSHAddressProtected" xml:space="preserve">
+    <value>The current SSH address is protected.</value>
+  </data>
+  <data name="CurrentSsh" xml:space="preserve">
+    <value>SSH</value>
+  </data>
+  <data name="DHCPOff" xml:space="preserve">
+    <value>DHCP off</value>
+  </data>
+  <data name="DHCPStatic" xml:space="preserve">
+    <value>DHCP + static</value>
+  </data>
+  <data name="DNSConfiguration" xml:space="preserve">
+    <value>DNS configuration</value>
+  </data>
+  <data name="DamagedEncryptedOrUnsupportedArchive" xml:space="preserve">
+    <value>Damaged, encrypted or unsupported archive.</value>
+  </data>
+  <data name="DefaultGateway" xml:space="preserve">
+    <value>Default gateway</value>
+  </data>
+  <data name="DelayS" xml:space="preserve">
+    <value>Delay (s)</value>
+  </data>
+  <data name="DeleteGroupItsChildrenKeepAllFormat" xml:space="preserve">
+    <value>
+Delete this group and its children. Keep all {0} servers in the parent.</value>
+  </data>
+  <data name="DeleteProjectAllServersTheirGroupsFormat" xml:space="preserve">
+    <value>Delete project “{0}”? All {1} servers and their groups will move to “{2}” with package assignments intact.</value>
+  </data>
+  <data name="DeletedFormat" xml:space="preserve">
+    <value>Deleted {0}</value>
+  </data>
+  <data name="DependencyMissingFormat" xml:space="preserve">
+    <value>Missing {0}</value>
+  </data>
+  <data name="DeployTargetsSearchOnlyLocatesServersFormat" xml:space="preserve">
+    <value>Deploy to {0} targets? Search only locates servers and does not restrict the project scope.
+</value>
+  </data>
+  <data name="DeployedPackagesFormat" xml:space="preserve">
+    <value>Deployed {0} packages</value>
+  </data>
+  <data name="DeploymentFailedCheckActivityLog" xml:space="preserve">
+    <value>Deployment failed. Check the activity log.</value>
+  </data>
+  <data name="DescriptionExecStartWantedByRequired" xml:space="preserve">
+    <value>Description, ExecStart and WantedBy are required</value>
+  </data>
+  <data name="DestinationAlreadyExistsChooseAnotherFolder" xml:space="preserve">
+    <value>Destination already exists. Choose another folder name.</value>
+  </data>
+  <data name="DestinationChangedRetryTransfer" xml:space="preserve">
+    <value>Destination changed. Retry the transfer.</value>
+  </data>
+  <data name="DetectEntryHint" xml:space="preserve">
+    <value>Entry and .NET are detected. A blank version uses the manifest.</value>
+  </data>
+  <data name="DetectingRuntime" xml:space="preserve">
+    <value>Detecting…</value>
+  </data>
+  <data name="DeviceIdentityChangedOrUUIDDuplicated" xml:space="preserve">
+    <value>Device identity changed or the UUID is duplicated. Refresh and verify the partition.</value>
+  </data>
+  <data name="DirectoryOccupiesConfigurationFilePath" xml:space="preserve">
+    <value>A directory occupies a configuration file path.</value>
+  </data>
+  <data name="DirectoryPathChangedRefreshListing" xml:space="preserve">
+    <value>Directory path changed. Refresh the listing.</value>
+  </data>
+  <data name="DirectoryReadTimedOutReconnecting" xml:space="preserve">
+    <value>Directory read timed out. Reconnecting…</value>
+  </data>
+  <data name="Disk" xml:space="preserve">
+    <value>Disk</value>
+  </data>
+  <data name="DiskOrOperationChangedReviewAgain" xml:space="preserve">
+    <value>Disk or operation changed. Review it again.</value>
+  </data>
+  <data name="DiskRateHint" xml:space="preserve">
+    <value>Device read and write rates, sampled every 2 seconds</value>
+  </data>
+  <data name="DiskRatesUnavailableFormat" xml:space="preserve">
+    <value>Disk rates unavailable · {0}</value>
+  </data>
+  <data name="DiskSamplingTimeUnavailable" xml:space="preserve">
+    <value>Disk sampling time unavailable.</value>
+  </data>
+  <data name="DiskUseReadOnlyOrBeing" xml:space="preserve">
+    <value>Disk is in use, read-only or being mounted. Refresh disks.</value>
+  </data>
+  <data name="DiskWarningFormat" xml:space="preserve">
+    <value>Disk warning · {0}</value>
+  </data>
+  <data name="DoNotStoreCredentialsCommands" xml:space="preserve">
+    <value>Do not store credentials in commands.</value>
+  </data>
+  <data name="DotNetMajorVersion" xml:space="preserve">
+    <value>.NET major version</value>
+  </data>
+  <data name="DotnetPath" xml:space="preserve">
+    <value>dotnet path</value>
+  </data>
+  <data name="Down" xml:space="preserve">
+    <value>Down</value>
+  </data>
+  <data name="DownloadOfficialScriptFromDotNet" xml:space="preserve">
+    <value>
+Download the official script from dot.net and run</value>
+  </data>
+  <data name="DownloadedMiBCheckingFileSizeFormat" xml:space="preserve">
+    <value>Downloaded {0:F1} MiB. Checking file size</value>
+  </data>
+  <data name="DownloadingNETInstallScript" xml:space="preserve">
+    <value>Downloading the .NET install script</value>
+  </data>
+  <data name="DownloadingNETSDK" xml:space="preserve">
+    <value>Downloading the .NET SDK</value>
+  </data>
+  <data name="DropServerFromProjectMoveHere" xml:space="preserve">
+    <value>
+Drop a server from this project to move it here.</value>
+  </data>
+  <data name="DuplicateBuiltCommandBeforeMovingDifferent" xml:space="preserve">
+    <value>Duplicate a built-in command before moving it to a different group.</value>
+  </data>
+  <data name="DuplicateOrConflictingEntriesArchive" xml:space="preserve">
+    <value>Duplicate or conflicting entries in the archive.</value>
+  </data>
+  <data name="EditBuiltinCopy" xml:space="preserve">
+    <value>Edit (copy built-in)</value>
+  </data>
+  <data name="EditStaticIPv4" xml:space="preserve">
+    <value>Edit static IPv4</value>
+  </data>
+  <data name="EditStaticIp" xml:space="preserve">
+    <value>Edit static IP</value>
+  </data>
+  <data name="Elapsed" xml:space="preserve">
+    <value> · Elapsed </value>
+  </data>
+  <data name="ElapsedSFormat" xml:space="preserve">
+    <value> · Elapsed {0} s</value>
+  </data>
+  <data name="EmptyOrOversizedTransferRecord" xml:space="preserve">
+    <value>Empty or oversized transfer record.</value>
+  </data>
+  <data name="Enabled" xml:space="preserve">
+    <value>  ·  Enabled</value>
+  </data>
+  <data name="EncryptedCredentialsHint" xml:space="preserve">
+    <value>Includes protected credentials. Restore with this Windows account only.</value>
+  </data>
+  <data name="EnterAbsoluteUbuntuPathStarting" xml:space="preserve">
+    <value>Enter an absolute Ubuntu path starting with /.</value>
+  </data>
+  <data name="EnterCommandPreview" xml:space="preserve">
+    <value>Enter a command to preview it.</value>
+  </data>
+  <data name="EnterGroupAndName" xml:space="preserve">
+    <value>Enter a group and name.</value>
+  </data>
+  <data name="EnterGroupName" xml:space="preserve">
+    <value>Enter a group name.</value>
+  </data>
+  <data name="EnterListenPortFrom165535" xml:space="preserve">
+    <value>Enter a listen port from 1 to 65535.</value>
+  </data>
+  <data name="EnterNameProjectSourceHostValid" xml:space="preserve">
+    <value>Enter name, project, source, host, valid port and non-root deploy user</value>
+  </data>
+  <data name="EnterNameWithoutPath" xml:space="preserve">
+    <value>Enter a name without a path.</value>
+  </data>
+  <data name="EnterNameWithoutPathSeparatorsOr" xml:space="preserve">
+    <value>Enter a name without path separators or control characters.</value>
+  </data>
+  <data name="EnterOneCommandLineUp4096" xml:space="preserve">
+    <value>Enter one command line of up to 4096 characters.</value>
+  </data>
+  <data name="EnterOneTopLevelGroupName" xml:space="preserve">
+    <value>Enter one top-level group name for ungrouped servers.</value>
+  </data>
+  <data name="EnterSingleLineSudoPassword" xml:space="preserve">
+    <value>Enter a single-line sudo password.</value>
+  </data>
+  <data name="EnterSingleLineUp4096Characters" xml:space="preserve">
+    <value>Enter a single line of up to 4096 characters.</value>
+  </data>
+  <data name="EnterValidHostPortNonRoot" xml:space="preserve">
+    <value>Enter a valid host, port and non-root deployment user</value>
+  </data>
+  <data name="EnterValidIPv4HostAddressPrefix" xml:space="preserve">
+    <value>Enter a valid IPv4 host address with a prefix of 1–32, e.g. 192.168.10.41/24.</value>
+  </data>
+  <data name="EnterValidLocalTimeUsingYyyy" xml:space="preserve">
+    <value>Enter a valid local time using yyyy-MM-dd HH:mm.</value>
+  </data>
+  <data name="EnterValidNameUp255UTF" xml:space="preserve">
+    <value>Enter a valid name of up to 255 UTF-8 bytes.</value>
+  </data>
+  <data name="EnterValidProjectNameWithoutPath" xml:space="preserve">
+    <value>Enter a valid project name without path separators or control characters.</value>
+  </data>
+  <data name="EnterWholeNumberRangeFormat" xml:space="preserve">
+    <value>Enter a whole number in range · {0}</value>
+  </data>
+  <data name="EntireProject" xml:space="preserve">
+    <value> · Entire project</value>
+  </data>
+  <data name="EntryDll" xml:space="preserve">
+    <value>Entry DLL</value>
+  </data>
+  <data name="EnvironmentLineHint" xml:space="preserve">
+    <value>One NAME=value per line · + inserts examples</value>
+  </data>
+  <data name="EnvironmentOverridesCannotExceed4096Characters" xml:space="preserve">
+    <value>Environment overrides cannot exceed 4096 characters</value>
+  </data>
+  <data name="EnvironmentVariablesStartupArgumentsExportedAs" xml:space="preserve">
+    <value>Environment variables and startup arguments are exported as plain text. Check that they contain no keys, passwords or tokens. SSH and sudo credentials are excluded. Continue?</value>
+  </data>
+  <data name="ExitSnetDeploy" xml:space="preserve">
+    <value>Exit Snet.Deploy</value>
+  </data>
+  <data name="ExpandedCommandExceeds4096Characters" xml:space="preserve">
+    <value>Expanded command exceeds 4096 characters.</value>
+  </data>
+  <data name="Expected11000Servers" xml:space="preserve">
+    <value>Expected 1–1000 servers</value>
+  </data>
+  <data name="ExpectedRegularFile" xml:space="preserve">
+    <value>Expected a regular file.</value>
+  </data>
+  <data name="ExportCanceled" xml:space="preserve">
+    <value>Export canceled.</value>
+  </data>
+  <data name="ExportOutsideApplicationConfigDirectory" xml:space="preserve">
+    <value>Export outside the application config directory.</value>
+  </data>
+  <data name="ExportResultsFormats" xml:space="preserve">
+    <value>Export current results to ZIP or Excel</value>
+  </data>
+  <data name="ExportingReport" xml:space="preserve">
+    <value>Exporting report…</value>
+  </data>
+  <data name="ExternallyManagedOrComplexConfigurationView" xml:space="preserve">
+    <value>Externally managed or complex configuration. View only.</value>
+  </data>
+  <data name="ExtractToFolderPrompt" xml:space="preserve">
+    <value>Extract to new folder…</value>
+  </data>
+  <data name="ExtractedFormat" xml:space="preserve">
+    <value>Extracted to {0}</value>
+  </data>
+  <data name="ExtractingNETSDK" xml:space="preserve">
+    <value>Extracting the .NET SDK</value>
+  </data>
+  <data name="ExtractionStoppedDueUnsafePathLink" xml:space="preserve">
+    <value>Extraction stopped due to an unsafe path, link or special file.</value>
+  </data>
+  <data name="FavoriteCommands" xml:space="preserve">
+    <value>Favorites</value>
+  </data>
+  <data name="FileChangedOrIncompleteWrite" xml:space="preserve">
+    <value>File changed or incomplete write.</value>
+  </data>
+  <data name="FileChangedRefreshFolder" xml:space="preserve">
+    <value>File changed. Refresh the folder.</value>
+  </data>
+  <data name="FileConnectionLostTestSSHAgain" xml:space="preserve">
+    <value>File connection lost. Test SSH again.</value>
+  </data>
+  <data name="FileDropPrompt" xml:space="preserve">
+    <value>Select files or drop files and folders</value>
+  </data>
+  <data name="FileFormat" xml:space="preserve">
+    <value>File [{0}]</value>
+  </data>
+  <data name="FileLengthChanged" xml:space="preserve">
+    <value>File length changed.</value>
+  </data>
+  <data name="FileLengthChangedDuringResumeVerification" xml:space="preserve">
+    <value>File length changed during resume verification.</value>
+  </data>
+  <data name="FileMissingOrUnsupportedFileType" xml:space="preserve">
+    <value>File missing or unsupported file type.</value>
+  </data>
+  <data name="FileOrFolderNameAlreadyExists" xml:space="preserve">
+    <value>A file or folder with this name already exists.</value>
+  </data>
+  <data name="FileTransfers" xml:space="preserve">
+    <value>File transfers</value>
+  </data>
+  <data name="FileTypeConflictZIP" xml:space="preserve">
+    <value>File type conflict in ZIP</value>
+  </data>
+  <data name="FilesCompletedFoldersSkippedFormat" xml:space="preserve">
+    <value>Files completed: {0}, folders: {1}, skipped: {2}.</value>
+  </data>
+  <data name="FilterEscapeHint" xml:space="preserve">
+    <value>Filter by name. Esc to close</value>
+  </data>
+  <data name="FilterFolderShortcut" xml:space="preserve">
+    <value>Filter this folder (Ctrl+F)</value>
+  </data>
+  <data name="FinishCurrentInputOrInstallerPrompt" xml:space="preserve">
+    <value>Finish the current input or installer prompt first.</value>
+  </data>
+  <data name="FolderNoLongerEmptyRefreshConfirm" xml:space="preserve">
+    <value>The folder is no longer empty. Refresh and confirm deletion again.</value>
+  </data>
+  <data name="FolderProgress" xml:space="preserve">
+    <value>folder progress </value>
+  </data>
+  <data name="FollowServiceLog" xml:space="preserve">
+    <value>Follow service log</value>
+  </data>
+  <data name="FormatRequiresLibarchiveUbuntuInstallLibarchive" xml:space="preserve">
+    <value>This format requires libarchive on Ubuntu. Install libarchive-tools and retry.</value>
+  </data>
+  <data name="Free" xml:space="preserve">
+    <value> free</value>
+  </data>
+  <data name="FullBackupCurrentWindowsAccount" xml:space="preserve">
+    <value>Full backup (current Windows account)</value>
+  </data>
+  <data name="FullBackupExportedRestoreWindowsAccount" xml:space="preserve">
+    <value>Full backup exported. Restore with this Windows account on this PC.</value>
+  </data>
+  <data name="FullBackupLocalEncryption" xml:space="preserve">
+    <value>Full backup (encrypted locally)</value>
+  </data>
+  <data name="GPUComputeProcesses" xml:space="preserve">
+    <value>GPU compute processes</value>
+  </data>
+  <data name="GPUDriver" xml:space="preserve">
+    <value>GPU and driver</value>
+  </data>
+  <data name="GPUDriverCUDA" xml:space="preserve">
+    <value>GPU driver &amp; CUDA</value>
+  </data>
+  <data name="GPUQueryTimedOut" xml:space="preserve">
+    <value>GPU query timed out</value>
+  </data>
+  <data name="GPUTimeoutRetrying" xml:space="preserve">
+    <value>GPU timeout, retrying</value>
+  </data>
+  <data name="GPUVRAMUsage" xml:space="preserve">
+    <value>GPU and VRAM usage</value>
+  </data>
+  <data name="GpuAndMemory" xml:space="preserve">
+    <value>GPU / VRAM</value>
+  </data>
+  <data name="GroupAlreadyExistsProject" xml:space="preserve">
+    <value>This group already exists in the project.</value>
+  </data>
+  <data name="GroupAlreadyHasCommandName" xml:space="preserve">
+    <value>The group already has this command name.</value>
+  </data>
+  <data name="GroupCannotMoveIntoItsOwn" xml:space="preserve">
+    <value>A group cannot move into its own subtree.</value>
+  </data>
+  <data name="GroupNamesMustTrimmed" xml:space="preserve">
+    <value>Group names must be trimmed.</value>
+  </data>
+  <data name="GroupPathExample" xml:space="preserve">
+    <value>Full group path in this project, e.g. Workshop/Line 1</value>
+  </data>
+  <data name="HealthCheck" xml:space="preserve">
+    <value>Health check</value>
+  </data>
+  <data name="HealthCheckPassHint" xml:space="preserve">
+    <value>Leave blank for systemd only. Loopback URLs must return HTTP 2xx.</value>
+  </data>
+  <data name="HealthCheckUrl" xml:space="preserve">
+    <value>HTTP health check URL</value>
+  </data>
+  <data name="HealthLoopbackHint" xml:space="preserve">
+    <value>Use a loopback URL on the server, e.g. http://127.0.0.1:7000/health.</value>
+  </data>
+  <data name="HealthUrlExample" xml:space="preserve">
+    <value>e.g. http://127.0.0.1:7000/health</value>
+  </data>
+  <data name="HiddenFormat" xml:space="preserve">
+    <value> · {0} hidden</value>
+  </data>
+  <data name="HighTemperatureFormat" xml:space="preserve">
+    <value>High temperature {0}</value>
+  </data>
+  <data name="HostKeyUnknownOrChangedVerifyFormat" xml:space="preserve">
+    <value>Host key unknown or changed. Verify SHA256:{0}</value>
+  </data>
+  <data name="IPAlreadyActiveOrConfiguredFormat" xml:space="preserve">
+    <value>This IP is already active or configured on {0}.</value>
+  </data>
+  <data name="IPGatewayFormat" xml:space="preserve">
+    <value>This IP is the gateway of {0}.</value>
+  </data>
+  <data name="IPUseByActiveSSHConnection" xml:space="preserve">
+    <value>This IP is in use by the active SSH connection.</value>
+  </data>
+  <data name="ImportConflictHint" xml:space="preserve">
+    <value>Conflicts are blocked. Select offline or unverified servers manually and review them after import.</value>
+  </data>
+  <data name="ImportedDuplicatesSkippedFormat" xml:space="preserve">
+    <value>Imported {0}. Duplicates skipped.</value>
+  </data>
+  <data name="ImportedPackagesServersFormat" xml:space="preserve">
+    <value>Imported {0} packages and {1} servers.</value>
+  </data>
+  <data name="IncludingSubgroups" xml:space="preserve">
+    <value> (including subgroups)</value>
+  </data>
+  <data name="IncompleteDiskInventoryRefreshRetry" xml:space="preserve">
+    <value>Incomplete disk inventory. Refresh to retry.</value>
+  </data>
+  <data name="IncompleteNetworkDataRefreshRetry" xml:space="preserve">
+    <value>Incomplete network data. Refresh to retry.</value>
+  </data>
+  <data name="IncompleteRollbackFormat" xml:space="preserve">
+    <value>Rollback incomplete. Check original files in {0}</value>
+  </data>
+  <data name="InsertEnvironmentDefaults" xml:space="preserve">
+    <value>Insert missing NO_PROXY and ASPNETCORE_URLS</value>
+  </data>
+  <data name="InstallIputilsArpingCheckAddressConflicts" xml:space="preserve">
+    <value>Install iputils-arping to check address conflicts.</value>
+  </data>
+  <data name="InstallMissingDependencies" xml:space="preserve">
+    <value>Install missing dependencies?</value>
+  </data>
+  <data name="InstallPrompt" xml:space="preserve">
+    <value>Install…</value>
+  </data>
+  <data name="InstallPython3UbuntuExtractArchives" xml:space="preserve">
+    <value>Install Python 3 on Ubuntu to extract archives.</value>
+  </data>
+  <data name="InstallWithSudoPrompt" xml:space="preserve">
+    <value>Install with sudo…</value>
+  </data>
+  <data name="InstalledSDKs" xml:space="preserve">
+    <value>Installed SDKs</value>
+  </data>
+  <data name="InstalledVerifiedSFormat" xml:space="preserve">
+    <value> · {0} installed and verified · {1:F1} s</value>
+  </data>
+  <data name="InstallerRetryingNETSDKDownload" xml:space="preserve">
+    <value>The installer is retrying the .NET SDK download</value>
+  </data>
+  <data name="InstallingDependencyFormat" xml:space="preserve">
+    <value>Installing {0}</value>
+  </data>
+  <data name="InstallingDotnetSdk110" xml:space="preserve">
+    <value>Installing dotnet-sdk-11.0</value>
+  </data>
+  <data name="InsufficientSpaceNeedAvailableShortByFormat" xml:space="preserve">
+    <value>Insufficient space at {0}. Need {1}, {2} available, short by {3}.</value>
+  </data>
+  <data name="InsufficientSpaceOrExtractionLimitReached" xml:space="preserve">
+    <value>Insufficient space or extraction limit reached.</value>
+  </data>
+  <data name="InterfacesIP" xml:space="preserve">
+    <value>Interfaces and IP</value>
+  </data>
+  <data name="InterruptHint" xml:space="preserve">
+    <value>Press Ctrl+C to interrupt.</value>
+  </data>
+  <data name="InterruptShortcut" xml:space="preserve">
+    <value>Interrupt current command (Ctrl+C)</value>
+  </data>
+  <data name="InvalidAddressOrRequestRefreshCheck" xml:space="preserve">
+    <value>Invalid address or request. Refresh and check input.</value>
+  </data>
+  <data name="InvalidBackupFormatPathOrSize" xml:space="preserve">
+    <value>Invalid backup format, path or size. Limit 4096 files and 32 MiB in total.</value>
+  </data>
+  <data name="InvalidCommandLibraryLimit512Commands" xml:space="preserve">
+    <value>Invalid command library. Limit 512 commands and 4 MiB.</value>
+  </data>
+  <data name="InvalidGPUOutput" xml:space="preserve">
+    <value>Invalid GPU output</value>
+  </data>
+  <data name="InvalidGroupListOrMoreThan" xml:space="preserve">
+    <value>Invalid group list or more than 2,000 groups.</value>
+  </data>
+  <data name="InvalidInstallerOrFolderRefreshRetry" xml:space="preserve">
+    <value>Invalid installer or folder. Refresh and retry.</value>
+  </data>
+  <data name="InvalidLegacyConfigurationMigrationSkippedFormat" xml:space="preserve">
+    <value>Invalid legacy configuration, migration skipped: {0}</value>
+  </data>
+  <data name="InvalidLocalFileName" xml:space="preserve">
+    <value>Invalid local file name.</value>
+  </data>
+  <data name="InvalidLocalServersOrPackages" xml:space="preserve">
+    <value>Invalid local servers or packages.</value>
+  </data>
+  <data name="InvalidMaintenanceFileLength" xml:space="preserve">
+    <value>Invalid maintenance file length.</value>
+  </data>
+  <data name="InvalidMaintenanceHistory" xml:space="preserve">
+    <value>Invalid maintenance history.</value>
+  </data>
+  <data name="InvalidMaintenancePlanCheckTasksLimits" xml:space="preserve">
+    <value>Invalid maintenance plan. Check tasks and limits.</value>
+  </data>
+  <data name="InvalidPackageNameOrSettingsOr" xml:space="preserve">
+    <value>Invalid package name or settings, or invalid or duplicate ID</value>
+  </data>
+  <data name="InvalidPartitionIdentityRefreshDisks" xml:space="preserve">
+    <value>Invalid partition identity. Refresh disks.</value>
+  </data>
+  <data name="InvalidPreferencesOrMoreThan100" xml:space="preserve">
+    <value>Invalid preferences or more than 100 plans.</value>
+  </data>
+  <data name="InvalidRetentionHint" xml:space="preserve">
+    <value>Enter a whole number from 1 to 100 for backup retention.</value>
+  </data>
+  <data name="InvalidRowCheckFieldTypesNull" xml:space="preserve">
+    <value>Invalid row. Check field types and null values.</value>
+  </data>
+  <data name="InvalidServerViewSettings" xml:space="preserve">
+    <value>Invalid server view settings.</value>
+  </data>
+  <data name="InvalidSettingNameOrLength" xml:space="preserve">
+    <value>Invalid setting name or length.</value>
+  </data>
+  <data name="InvalidSudoPasswordFormat" xml:space="preserve">
+    <value>Invalid sudo password format</value>
+  </data>
+  <data name="InvalidTransferRecord" xml:space="preserve">
+    <value>Invalid transfer record.</value>
+  </data>
+  <data name="InvalidWorkspacePreferences" xml:space="preserve">
+    <value>Invalid workspace preferences.</value>
+  </data>
+  <data name="IpAddresses" xml:space="preserve">
+    <value>IP addresses</value>
+  </data>
+  <data name="Ipv4Mode" xml:space="preserve">
+    <value>IPv4 mode</value>
+  </data>
+  <data name="KeepCustomCommandsRestoreBuiltIns" xml:space="preserve">
+    <value>Keep custom commands and restore built-ins in their original order.</value>
+  </data>
+  <data name="KeepExistingFileContinueTransfer" xml:space="preserve">
+    <value>Keep the existing file and continue the transfer.</value>
+  </data>
+  <data name="KeepExistingFilesFoldersWillNotFormat" xml:space="preserve">
+    <value>Keep {0}. Existing files and folders will not be replaced.</value>
+  </data>
+  <data name="KernelArchitecture" xml:space="preserve">
+    <value>Kernel / Arch</value>
+  </data>
+  <data name="Last50Lines" xml:space="preserve">
+    <value>Last 50 lines</value>
+  </data>
+  <data name="LastSnapshotReadOnly" xml:space="preserve">
+    <value>Last snapshot · Read only</value>
+  </data>
+  <data name="LessThan10Free" xml:space="preserve">
+    <value>Less than 10% free</value>
+  </data>
+  <data name="LineUnsupportedDuplicateOrInvalidDirectiveFormat" xml:space="preserve">
+    <value>Line {0}: unsupported, duplicate or invalid directive</value>
+  </data>
+  <data name="LinksReparsePointsCannotTransferred" xml:space="preserve">
+    <value>Links and reparse points cannot be transferred.</value>
+  </data>
+  <data name="ListenIP" xml:space="preserve">
+    <value>Listen IP</value>
+  </data>
+  <data name="LiveSavedAddressesVerifiedAfterReboot" xml:space="preserve">
+    <value>Live and saved addresses verified after reboot.</value>
+  </data>
+  <data name="LiveSavedAddressesVerifiedReopenAfter" xml:space="preserve">
+    <value>Live and saved addresses verified. Reopen after reboot to check again.</value>
+  </data>
+  <data name="LoadingDirectory" xml:space="preserve">
+    <value>Loading directory…</value>
+  </data>
+  <data name="LoadingDisks" xml:space="preserve">
+    <value>Loading disks…</value>
+  </data>
+  <data name="LoadingReleases" xml:space="preserve">
+    <value>Loading releases…</value>
+  </data>
+  <data name="LoadingSettings" xml:space="preserve">
+    <value>Loading settings…</value>
+  </data>
+  <data name="LocalDotnetMissingInstallMatchingNET" xml:space="preserve">
+    <value>Local dotnet missing. Install the matching .NET SDK or select a published ZIP.</value>
+  </data>
+  <data name="LocalFileOperationsProgressCloseAgain" xml:space="preserve">
+    <value>Local file operations are in progress. Close again shortly.</value>
+  </data>
+  <data name="LocalProjectOrZIPMissing" xml:space="preserve">
+    <value>Local project or ZIP missing</value>
+  </data>
+  <data name="LocalPublishFailedBeforeUpload" xml:space="preserve">
+    <value>Local publish failed before upload.</value>
+  </data>
+  <data name="LocalRecordsNotFullySavedFormat" xml:space="preserve">
+    <value> Local records not fully saved · {0}</value>
+  </data>
+  <data name="MaintenanceReviewHint" xml:space="preserve">
+    <value>Review each target and command. Stopping does not undo completed actions.</value>
+  </data>
+  <data name="MaintenanceSearchHint" xml:space="preserve">
+    <value>Name, IP, group, #tag</value>
+  </data>
+  <data name="MaintenanceSettingsChangedReopenWindow" xml:space="preserve">
+    <value>Maintenance settings changed. Reopen the window.</value>
+  </data>
+  <data name="Manual" xml:space="preserve">
+    <value>  ·  Manual</value>
+  </data>
+  <data name="MissingConfigurationCheckBackupFormat" xml:space="preserve">
+    <value>Missing configuration. Check backup: {0}</value>
+  </data>
+  <data name="MissingDependenciesDeploymentWillPromptInstallationFormat" xml:space="preserve">
+    <value>Missing dependencies. Deployment will prompt for installation · {0}</value>
+  </data>
+  <data name="MissingDependenciesUseSudoInstallSystemFormat" xml:space="preserve">
+    <value>{0} · {1} is missing dependencies. Use sudo to install {2}? System tools use APT. {3}</value>
+  </data>
+  <data name="MissingNetplanScript" xml:space="preserve">
+    <value>Missing netplan.py</value>
+  </data>
+  <data name="MissingProjectRootProjectFile" xml:space="preserve">
+    <value>Missing Project root in project file</value>
+  </data>
+  <data name="MissingRuntimeconfigJson" xml:space="preserve">
+    <value>Missing runtimeconfig.json</value>
+  </data>
+  <data name="MissingZIPRootFormat" xml:space="preserve">
+    <value>Missing in ZIP root: {0}</value>
+  </data>
+  <data name="Monitor01HostFingerprintVerified" xml:space="preserve">
+    <value>Monitor 01 · Host fingerprint verified</value>
+  </data>
+  <data name="MonitorFormat" xml:space="preserve">
+    <value>Monitor {0:00}</value>
+  </data>
+  <data name="MountFailedCheckFileSystemKernel" xml:space="preserve">
+    <value>Mount failed. Check the file system and kernel support.</value>
+  </data>
+  <data name="MountModeNotAvailablePartitionRefresh" xml:space="preserve">
+    <value>This mount mode is not available for the partition. Refresh disks.</value>
+  </data>
+  <data name="MountResultUnknownRefreshDisksCheck" xml:space="preserve">
+    <value>Mount result unknown. Refresh disks and check sudo authorization.</value>
+  </data>
+  <data name="MountResultUnknownRefreshDisksFirst" xml:space="preserve">
+    <value>Mount result unknown. Refresh disks first.</value>
+  </data>
+  <data name="MountStoppedDirectoryNotEmptyUntrusted" xml:space="preserve">
+    <value>Mount stopped. The directory is not empty, is untrusted or is unavailable.</value>
+  </data>
+  <data name="MountedUntilRebootFormat" xml:space="preserve">
+    <value>Mounted until reboot at {0}</value>
+  </data>
+  <data name="MoveInstallerShorterPath" xml:space="preserve">
+    <value>Move the installer to a shorter path.</value>
+  </data>
+  <data name="NETEnvironment" xml:space="preserve">
+    <value>.NET environment</value>
+  </data>
+  <data name="NameConflictReturnDisksRetryConfirm" xml:space="preserve">
+    <value>Name conflict. Return to Disks and retry to confirm.</value>
+  </data>
+  <data name="NamesCannotContainPathSeparatorsInvalid" xml:space="preserve">
+    <value>Names cannot contain path separators, invalid characters or control characters.</value>
+  </data>
+  <data name="NetplanMayInterruptConnectivityBackupTrial" xml:space="preserve">
+    <value>Netplan may interrupt connectivity. A backup and trial precede verification over a new SSH connection. Recovery is scheduled after 120 seconds without confirmation.</value>
+  </data>
+  <data name="NetplanNotFoundViewOnly" xml:space="preserve">
+    <value>Netplan was not found. View only.</value>
+  </data>
+  <data name="NetplanReadTimedOutShowingLive" xml:space="preserve">
+    <value>Netplan read timed out. Showing live data only. Refresh to retry.</value>
+  </data>
+  <data name="NetplanValidationFailed" xml:space="preserve">
+    <value>Netplan validation failed.</value>
+  </data>
+  <data name="NetworkChangePendingRefreshLater" xml:space="preserve">
+    <value>A network change is pending. Refresh later.</value>
+  </data>
+  <data name="NetworkChangesCouldNotAppliedOr" xml:space="preserve">
+    <value>Network changes could not be applied or verified. Refresh the configuration.</value>
+  </data>
+  <data name="NetworkVerifiedBackup" xml:space="preserve">
+    <value>Network verified. Backup </value>
+  </data>
+  <data name="NewFolderShortcut" xml:space="preserve">
+    <value>Create folder (Ctrl+N)</value>
+  </data>
+  <data name="NewSSHVerificationFailedChangesRevertedFormat" xml:space="preserve">
+    <value>New SSH verification failed. Changes reverted. Backup {0}</value>
+  </data>
+  <data name="NextCommandShortcut" xml:space="preserve">
+    <value>Next command (↓)</value>
+  </data>
+  <data name="NoAutomaticRestart" xml:space="preserve">
+    <value>  ·  No automatic restart</value>
+  </data>
+  <data name="NoConfigurationBackUp" xml:space="preserve">
+    <value>No configuration to back up.</value>
+  </data>
+  <data name="NoEditableNetplanConfigurationInterface" xml:space="preserve">
+    <value>No editable Netplan configuration for this interface.</value>
+  </data>
+  <data name="NoExitStatusReceivedSSHChannel" xml:space="preserve">
+    <value>No exit status received on the SSH channel. Check the remote outcome.</value>
+  </data>
+  <data name="NoGPUData" xml:space="preserve">
+    <value>No GPU data</value>
+  </data>
+  <data name="NoGPUDetected" xml:space="preserve">
+    <value>No GPU detected</value>
+  </data>
+  <data name="NoItems" xml:space="preserve">
+    <value>No items</value>
+  </data>
+  <data name="NoMaintenanceHistoryYet" xml:space="preserve">
+    <value>No maintenance history yet.</value>
+  </data>
+  <data name="NoMatchingTasks" xml:space="preserve">
+    <value>No matching tasks.</value>
+  </data>
+  <data name="NoSSHHeartbeatResponseAfterRetry" xml:space="preserve">
+    <value>No SSH heartbeat response after retry</value>
+  </data>
+  <data name="NoServerMatchesHint" xml:space="preserve">
+    <value>No matches. Use + next to search to add a server.</value>
+  </data>
+  <data name="NoUniqueEntryZIPRoot" xml:space="preserve">
+    <value>No unique entry in ZIP root</value>
+  </data>
+  <data name="NoUniqueInterfaceConfigurationViewOnly" xml:space="preserve">
+    <value>No unique interface configuration. View only.</value>
+  </data>
+  <data name="NoValidValueFormat" xml:space="preserve">
+    <value>No valid value for {0}</value>
+  </data>
+  <data name="NotificationAreaUnavailableKeepingWindowVisible" xml:space="preserve">
+    <value>Notification area unavailable. Keeping the window visible.</value>
+  </data>
+  <data name="NuGetDowngradeDetectedAlignDirectReferences" xml:space="preserve">
+    <value>NuGet downgrade detected. Align direct references with transitive requirements.</value>
+  </data>
+  <data name="NvidiaSmiExitFormat" xml:space="preserve">
+    <value>nvidia-smi exit {0}</value>
+  </data>
+  <data name="NvidiaSmiNotFound" xml:space="preserve">
+    <value>nvidia-smi not found</value>
+  </data>
+  <data name="OfflineBusyOrUnassignedServersMarked" xml:space="preserve">
+    <value>Offline, busy or unassigned servers are marked as skipped.</value>
+  </data>
+  <data name="OfflineDemonstration" xml:space="preserve">
+    <value>Offline demonstration</value>
+  </data>
+  <data name="OfflinePreview" xml:space="preserve">
+    <value> · Offline preview</value>
+  </data>
+  <data name="OfflinePreviewBrowsingOnly" xml:space="preserve">
+    <value>Offline preview. Browsing only.</value>
+  </data>
+  <data name="OfflinePreviewDoesNotMountDisks" xml:space="preserve">
+    <value>Offline preview does not mount disks.</value>
+  </data>
+  <data name="OfflinePreviewLeavesServerUnchanged" xml:space="preserve">
+    <value>Offline preview leaves the server unchanged.</value>
+  </data>
+  <data name="OfflinePreviewNoConnection" xml:space="preserve">
+    <value>Offline preview · No connection</value>
+  </data>
+  <data name="OfflinePreviewNoFilesTransferred" xml:space="preserve">
+    <value>Offline preview. No files transferred.</value>
+  </data>
+  <data name="OneLineKeepVariablesOutsideQuotes" xml:space="preserve">
+    <value>One line. Keep variables outside quotes. Never save passwords or tokens.</value>
+  </data>
+  <data name="OneTransferRecordCouldNotRead" xml:space="preserve">
+    <value>One transfer record could not be read and was kept. Check the file or use the original Windows account.</value>
+  </data>
+  <data name="Online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="OnlineDeployingTransfersAlertsFormat" xml:space="preserve">
+    <value>{0}/{1} online   ·   {2} deploying   ·   {3} transfers   ·   {4} alerts</value>
+  </data>
+  <data name="OnlineFormat" xml:space="preserve">
+    <value>{0} / {1} online</value>
+  </data>
+  <data name="OnlyMountTrustedDataUsesSudo" xml:space="preserve">
+    <value>Only mount trusted data. Uses sudo until reboot, without formatting or permission changes. Direct execution is disabled.</value>
+  </data>
+  <data name="OnlyPwdEchoDemoSimulated" xml:space="preserve">
+    <value>Only pwd, echo and demo are simulated.</value>
+  </data>
+  <data name="OnlySavedStaticIPv4AddressCan" xml:space="preserve">
+    <value>Only a saved static IPv4 address can be edited or removed.</value>
+  </data>
+  <data name="OpenPathShortcut" xml:space="preserve">
+    <value>Open path (Enter)</value>
+  </data>
+  <data name="OpeningTerminal" xml:space="preserve">
+    <value>Opening terminal…</value>
+  </data>
+  <data name="OperationFailedCheckFileFormatFolder" xml:space="preserve">
+    <value>Operation failed. Check file format and folder permissions.</value>
+  </data>
+  <data name="OutcomeUnknownCheckRemoteStateBefore" xml:space="preserve">
+    <value>Outcome unknown. Check remote state before any retry.</value>
+  </data>
+  <data name="OutdatedDataRefreshRetry" xml:space="preserve">
+    <value>Outdated data. Refresh to retry.</value>
+  </data>
+  <data name="OutdatedDataRetrying" xml:space="preserve">
+    <value>Outdated data. Retrying…</value>
+  </data>
+  <data name="OverrideEnvironmentHint" xml:space="preserve">
+    <value>One NAME=value per line. Replaces all variables when checked. Leave blank to clear.</value>
+  </data>
+  <data name="Package" xml:space="preserve">
+    <value>Package</value>
+  </data>
+  <data name="PackageChangesHint" xml:space="preserve">
+    <value>Changes apply to all linked servers on the next deployment. Keep secrets out of environment values and arguments.</value>
+  </data>
+  <data name="PackageOrCommandMissingReconfigurePlan" xml:space="preserve">
+    <value>A package or command is missing. Reconfigure the plan.</value>
+  </data>
+  <data name="PackageOverridesAndOrderHint" xml:space="preserve">
+    <value>Select a package and use the gear to customize it. Clear search to reorder.</value>
+  </data>
+  <data name="PackageSelectionFormat" xml:space="preserve">
+    <value>Selected {0} / {1}</value>
+  </data>
+  <data name="PartialFileHasChanged" xml:space="preserve">
+    <value>The partial file has changed.</value>
+  </data>
+  <data name="PartialGPUReadings" xml:space="preserve">
+    <value>Partial GPU readings</value>
+  </data>
+  <data name="PassedFailedSkippedCanceledUnknownFormat" xml:space="preserve">
+    <value>{0} passed · {1} failed · {2} skipped · {3} canceled · {4} unknown</value>
+  </data>
+  <data name="PasteOneLineUp4096Characters" xml:space="preserve">
+    <value>Paste one line, up to 4096 characters.</value>
+  </data>
+  <data name="PathDoesNotAllowSudoCreation" xml:space="preserve">
+    <value>This path does not allow sudo creation.</value>
+  </data>
+  <data name="PathSourceVerified" xml:space="preserve">
+    <value> · Path and source verified</value>
+  </data>
+  <data name="PausedResumeUsesOriginalDestination" xml:space="preserve">
+    <value>Paused. Resume uses the original destination.</value>
+  </data>
+  <data name="PermanentlyDeletesFolderEverythingInside" xml:space="preserve">
+    <value>This permanently deletes the folder and everything inside.</value>
+  </data>
+  <data name="PickQuickGroupHint" xml:space="preserve">
+    <value>Enter a new group or pick one on the right</value>
+  </data>
+  <data name="PlaceVariablesOutsideQuotesAvoidEscapes" xml:space="preserve">
+    <value>Place {{variables}} outside quotes. Avoid escapes and nested expressions.</value>
+  </data>
+  <data name="PlanLoadedReviewSelectedServers" xml:space="preserve">
+    <value>Plan loaded. Review the selected servers.</value>
+  </data>
+  <data name="PreferencesUnavailableOriginalLeftUnchanged" xml:space="preserve">
+    <value>Preferences unavailable. Original left unchanged.</value>
+  </data>
+  <data name="PreflightFailedFormat" xml:space="preserve">
+    <value>Preflight failed · {0}</value>
+  </data>
+  <data name="PreflightFailedSeePreflightDetails" xml:space="preserve">
+    <value>Preflight failed. See Preflight for details.</value>
+  </data>
+  <data name="PreflightWillStartWhenCurrentTask" xml:space="preserve">
+    <value>Preflight will start when the current task finishes…</value>
+  </data>
+  <data name="PrepareSudoHint" xml:space="preserve">
+    <value>Prepare the sudo command. Press Enter to run it.</value>
+  </data>
+  <data name="PreparingImportChecks" xml:space="preserve">
+    <value>Preparing import checks…</value>
+  </data>
+  <data name="PreparingTasks" xml:space="preserve">
+    <value>Preparing tasks…</value>
+  </data>
+  <data name="PressCtrlCStopFollowing" xml:space="preserve">
+    <value>Press Ctrl+C to stop following.</value>
+  </data>
+  <data name="PreviousCommandShortcut" xml:space="preserve">
+    <value>Previous command (↑)</value>
+  </data>
+  <data name="PreviousSettingsSavedFormat" xml:space="preserve">
+    <value>Previous settings saved in {0}</value>
+  </data>
+  <data name="PreviousTransfersSSHAccountBelongResumeFormat" xml:space="preserve">
+    <value>Previous transfers for this SSH account belong to [{0}]. Resume them in that server row.</value>
+  </data>
+  <data name="ProjectAlreadyExistsChooseAnotherName" xml:space="preserve">
+    <value>This project already exists. Choose another name.</value>
+  </data>
+  <data name="ProjectNameFormat" xml:space="preserve">
+    <value>Project · {0}</value>
+  </data>
+  <data name="ProjectOrGroupHasNoServers" xml:space="preserve">
+    <value>This project or group has no servers.</value>
+  </data>
+  <data name="ProjectOrGroupNoLongerExists" xml:space="preserve">
+    <value>The project or group no longer exists. Select it again.</value>
+  </data>
+  <data name="ProjectOrZIP" xml:space="preserve">
+    <value>Project or ZIP</value>
+  </data>
+  <data name="ProjectOrZIPMissing" xml:space="preserve">
+    <value>Project or ZIP missing</value>
+  </data>
+  <data name="ProjectOrZIPMissingOrInaccessible" xml:space="preserve">
+    <value>Project or ZIP missing or inaccessible</value>
+  </data>
+  <data name="ProjectOrZIPMissingSelectLocal" xml:space="preserve">
+    <value>Project or ZIP missing. Select a local file.</value>
+  </data>
+  <data name="PromptChangedVerifyBeforeReEntering" xml:space="preserve">
+    <value>Prompt changed. Verify before re-entering.</value>
+  </data>
+  <data name="PropertyArchitecture" xml:space="preserve">
+    <value>Architecture</value>
+  </data>
+  <data name="PropertyArguments" xml:space="preserve">
+    <value>Arguments</value>
+  </data>
+  <data name="PropertyDeployUser" xml:space="preserve">
+    <value>Deploy user</value>
+  </data>
+  <data name="PropertyEnableAtBoot" xml:space="preserve">
+    <value>Enable at boot / login</value>
+  </data>
+  <data name="PropertyEntryDll" xml:space="preserve">
+    <value>Entry DLL</value>
+  </data>
+  <data name="PropertyGroupPath" xml:space="preserve">
+    <value>Group path (/)</value>
+  </data>
+  <data name="PropertyListenIp" xml:space="preserve">
+    <value>Listen IP</value>
+  </data>
+  <data name="PropertyListenPort" xml:space="preserve">
+    <value>Listen port</value>
+  </data>
+  <data name="PropertyPackageName" xml:space="preserve">
+    <value>Package name</value>
+  </data>
+  <data name="PropertyPassphrase" xml:space="preserve">
+    <value>Key passphrase</value>
+  </data>
+  <data name="PropertyPreserveProduction" xml:space="preserve">
+    <value>Prefer live production config</value>
+  </data>
+  <data name="PropertyPrivateKey" xml:space="preserve">
+    <value>Private key</value>
+  </data>
+  <data name="PropertyProject" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="PropertyReleaseVersion" xml:space="preserve">
+    <value>Version (auto if blank)</value>
+  </data>
+  <data name="PropertyRestartOnFailure" xml:space="preserve">
+    <value>Restart on failure</value>
+  </data>
+  <data name="PropertyRestartOnSuccess" xml:space="preserve">
+    <value>Also restart on success</value>
+  </data>
+  <data name="PropertyServerName" xml:space="preserve">
+    <value>Server name</value>
+  </data>
+  <data name="PropertyServiceName" xml:space="preserve">
+    <value>Service name</value>
+  </data>
+  <data name="PropertySource" xml:space="preserve">
+    <value>Project or ZIP</value>
+  </data>
+  <data name="PropertySshHost" xml:space="preserve">
+    <value>SSH host</value>
+  </data>
+  <data name="PropertySshPassword" xml:space="preserve">
+    <value>SSH password</value>
+  </data>
+  <data name="PropertySshPort" xml:space="preserve">
+    <value>SSH port</value>
+  </data>
+  <data name="PropertySudoPassword" xml:space="preserve">
+    <value>sudo password</value>
+  </data>
+  <data name="PropertyTags" xml:space="preserve">
+    <value>Tags (comma)</value>
+  </data>
+  <data name="PropertyUbuntuDirectory" xml:space="preserve">
+    <value>Ubuntu directory</value>
+  </data>
+  <data name="PropertyUseSshKey" xml:space="preserve">
+    <value>Use SSH key</value>
+  </data>
+  <data name="PropertyUserService" xml:space="preserve">
+    <value>User service</value>
+  </data>
+  <data name="ProtectedPathsCannotDeleted" xml:space="preserve">
+    <value>Protected paths cannot be deleted.</value>
+  </data>
+  <data name="PythonYAMLSupportMissingViewOnly" xml:space="preserve">
+    <value>Python YAML support is missing. View only.</value>
+  </data>
+  <data name="QueueDropHint" xml:space="preserve">
+    <value>Add or drop files and folders to keep their structure</value>
+  </data>
+  <data name="QuickCommandsHeading" xml:space="preserve">
+    <value>Commands</value>
+  </data>
+  <data name="QuickCommandsShortcut" xml:space="preserve">
+    <value>Quick commands (Ctrl+K)</value>
+  </data>
+  <data name="ReadFailedRetrying" xml:space="preserve">
+    <value>Read failed. Retrying…</value>
+  </data>
+  <data name="ReadOnly" xml:space="preserve">
+    <value> · Read only</value>
+  </data>
+  <data name="ReadOnlyConfigurationCheckLocalConfiguration" xml:space="preserve">
+    <value>Read-only configuration. Check the local configuration file.</value>
+  </data>
+  <data name="ReadOnlyFileSystemCannotUploadFormat" xml:space="preserve">
+    <value>Read-only file system. Cannot upload to {0}.</value>
+  </data>
+  <data name="ReadOnlyNoJournalReplay" xml:space="preserve">
+    <value>Read only (no journal replay)</value>
+  </data>
+  <data name="ReadWriteAllowsDataChanges" xml:space="preserve">
+    <value>Read/write (allows data changes)</value>
+  </data>
+  <data name="Reading" xml:space="preserve">
+    <value>Reading…</value>
+  </data>
+  <data name="ReadingAdaptersIPAddresses" xml:space="preserve">
+    <value>Reading adapters and IP addresses…</value>
+  </data>
+  <data name="ReadingAdaptersIPAddressesTimedOut" xml:space="preserve">
+    <value>Reading adapters and IP addresses timed out. Refresh to retry.</value>
+  </data>
+  <data name="ReadingCurrentRelease" xml:space="preserve">
+    <value>Reading current release…</value>
+  </data>
+  <data name="ReadingSourcePleaseWait" xml:space="preserve">
+    <value>Reading source, please wait</value>
+  </data>
+  <data name="ReadySelectResultAfterRunningView" xml:space="preserve">
+    <value>Ready. Select a result after running to view details.</value>
+  </data>
+  <data name="ReadyVerifySSHFingerprintFirstConnection" xml:space="preserve">
+    <value>Ready. Verify the SSH fingerprint on first connection.</value>
+  </data>
+  <data name="RecoveryFailedCheckBackupServerConsole" xml:space="preserve">
+    <value>Recovery failed. Check the backup at the server console.</value>
+  </data>
+  <data name="RefreshAdaptersPersistentConfiguration" xml:space="preserve">
+    <value>Refresh the adapters and persistent configuration.</value>
+  </data>
+  <data name="RefreshShortcut" xml:space="preserve">
+    <value>Refresh (F5)</value>
+  </data>
+  <data name="ReleaseChangedPreviewAgain" xml:space="preserve">
+    <value>Release changed. Preview again.</value>
+  </data>
+  <data name="ReleaseHistoryHeading" xml:space="preserve">
+    <value>Releases</value>
+  </data>
+  <data name="ReleasesWillLoadWhenOperationFinishes" xml:space="preserve">
+    <value>Releases will load when this operation finishes…</value>
+  </data>
+  <data name="ReloadSystemd" xml:space="preserve">
+    <value>Reload systemd</value>
+  </data>
+  <data name="RelocateProjectOrZip" xml:space="preserve">
+    <value>Locate project or ZIP</value>
+  </data>
+  <data name="RemoteExitFormat" xml:space="preserve">
+    <value>Remote exit {0}  {1} {2}</value>
+  </data>
+  <data name="RemoteFolderMissingOrCreationNot" xml:space="preserve">
+    <value>Remote folder missing or creation not allowed.</value>
+  </data>
+  <data name="RemoveLocalHostFormat" xml:space="preserve">
+    <value>{0} · Remote files and services will be kept</value>
+  </data>
+  <data name="RemoveStaticIp" xml:space="preserve">
+    <value>Remove static IP</value>
+  </data>
+  <data name="RenameWithinSameFolderOnly" xml:space="preserve">
+    <value>Rename within the same folder only.</value>
+  </data>
+  <data name="RenamedFormat" xml:space="preserve">
+    <value>Renamed to {0}</value>
+  </data>
+  <data name="ReopenDisksTab" xml:space="preserve">
+    <value>Reopen the Disks tab.</value>
+  </data>
+  <data name="ReplaceExistingFileIncomingFile" xml:space="preserve">
+    <value>Replace the existing file with the incoming file.</value>
+  </data>
+  <data name="ReportExportedFormat" xml:space="preserve">
+    <value>Report exported · {0}</value>
+  </data>
+  <data name="RequiresSmartmontoolsReadsStatusWithoutStarting" xml:space="preserve">
+    <value>Requires smartmontools. Reads status without starting a test.</value>
+  </data>
+  <data name="ReservedDeploymentFileZIP" xml:space="preserve">
+    <value>Reserved deployment file in ZIP</value>
+  </data>
+  <data name="ResetFingerprintFormat" xml:space="preserve">
+    <value>{0} will require verification on the next connection.</value>
+  </data>
+  <data name="ResolvingNETSDKVersion" xml:space="preserve">
+    <value>Resolving the .NET SDK version</value>
+  </data>
+  <data name="RestartFailure" xml:space="preserve">
+    <value>  ·  Restart on failure</value>
+  </data>
+  <data name="RestoreSettingsFilesServersPackagesFolderFormat" xml:space="preserve">
+    <value>Restore {0} settings files with {1} servers, {2} packages and {3} folder profiles.</value>
+  </data>
+  <data name="RestoredPausedTransfersChooseResumeContinueFormat" xml:space="preserve">
+    <value>Restored {0} paused transfers. Choose Resume to continue.</value>
+  </data>
+  <data name="ResumeManuallyAfterReconnecting" xml:space="preserve">
+    <value> Resume manually after reconnecting.</value>
+  </data>
+  <data name="RetrySudoHint" xml:space="preserve">
+    <value>Use Retry to prepare the sudo command. Review it and press Enter.</value>
+  </data>
+  <data name="ReviewBeforeRun" xml:space="preserve">
+    <value>Run tasks. Changes require review.</value>
+  </data>
+  <data name="ReviewCanceledNothingRun" xml:space="preserve">
+    <value>Review canceled. Nothing was run.</value>
+  </data>
+  <data name="ReviewCommandPressEnter" xml:space="preserve">
+    <value>Review the command and press Enter.</value>
+  </data>
+  <data name="ReviewConfirmTargetsCommandsFirst" xml:space="preserve">
+    <value>Review and confirm the targets and commands first.</value>
+  </data>
+  <data name="ReviewImportFormat" xml:space="preserve">
+    <value>Review import · {0}</value>
+  </data>
+  <data name="ReviewSaveImportedServerFirst" xml:space="preserve">
+    <value>Review and save the imported server first.</value>
+  </data>
+  <data name="ReviewSaveImportedSettingsFirst" xml:space="preserve">
+    <value> Review and save imported settings first</value>
+  </data>
+  <data name="ReviewSudoCommand" xml:space="preserve">
+    <value>Review the sudo install command in Terminal</value>
+  </data>
+  <data name="Root" xml:space="preserve">
+    <value>/  Root</value>
+  </data>
+  <data name="RootDisk" xml:space="preserve">
+    <value>Disk /</value>
+  </data>
+  <data name="RunChangesCustomCommandsSeparately" xml:space="preserve">
+    <value>Run changes and custom commands separately.</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>Running…</value>
+  </data>
+  <data name="RuntimeLabelWidth" xml:space="preserve">
+    <value>146</value>
+  </data>
+  <data name="SFTPDisconnected" xml:space="preserve">
+    <value>SFTP disconnected</value>
+  </data>
+  <data name="SFTPDisconnectedTestSSHAgain" xml:space="preserve">
+    <value>SFTP disconnected. Test SSH again.</value>
+  </data>
+  <data name="SHA256Mismatch" xml:space="preserve">
+    <value>SHA256 mismatch.</value>
+  </data>
+  <data name="SLeftFormat" xml:space="preserve">
+    <value>{0:0}s left</value>
+  </data>
+  <data name="SMARTFailed" xml:space="preserve">
+    <value>SMART failed</value>
+  </data>
+  <data name="SSH" xml:space="preserve">
+    <value>SSH</value>
+  </data>
+  <data name="SSHAddressLockedAddingIPKeeps" xml:space="preserve">
+    <value>The SSH address is locked. Adding an IP keeps existing addresses.</value>
+  </data>
+  <data name="SSHCommandTimedOutAfterSFormat" xml:space="preserve">
+    <value>SSH command timed out after {0} s. Check the connection and remote state.</value>
+  </data>
+  <data name="SSHConnectedSampling" xml:space="preserve">
+    <value>SSH connected. Sampling…</value>
+  </data>
+  <data name="SSHConnectionFailed" xml:space="preserve">
+    <value>SSH connection failed</value>
+  </data>
+  <data name="SSHDisconnected" xml:space="preserve">
+    <value>SSH disconnected</value>
+  </data>
+  <data name="SSHDisconnectedCheckActivityLogReconnect" xml:space="preserve">
+    <value>SSH disconnected. Check the activity log and reconnect to run preflight again.</value>
+  </data>
+  <data name="SSHDisconnectedCheckNetworkReconnect" xml:space="preserve">
+    <value>SSH disconnected. Check the network and reconnect.</value>
+  </data>
+  <data name="SSHDisconnectedReconnectFirst" xml:space="preserve">
+    <value> · SSH disconnected. Reconnect first.</value>
+  </data>
+  <data name="SSHDisconnectedTestConnectionAgain" xml:space="preserve">
+    <value>SSH disconnected. Test the connection again.</value>
+  </data>
+  <data name="SSHHeartbeatChannelClosed" xml:space="preserve">
+    <value>The SSH heartbeat channel closed.</value>
+  </data>
+  <data name="SSHHeartbeatFailed" xml:space="preserve">
+    <value>SSH heartbeat failed</value>
+  </data>
+  <data name="SSHHeartbeatInterruptedRecentSFTPWrites" xml:space="preserve">
+    <value> · SSH heartbeat interrupted. Recent SFTP writes were acknowledged. Deployment will continue while SSH is rechecked.</value>
+  </data>
+  <data name="SSHHeartbeatRecovered" xml:space="preserve">
+    <value> · SSH heartbeat recovered.</value>
+  </data>
+  <data name="SSHHeartbeatTimedOut" xml:space="preserve">
+    <value>SSH heartbeat timed out.</value>
+  </data>
+  <data name="SSHNotConnected" xml:space="preserve">
+    <value>SSH not connected</value>
+  </data>
+  <data name="SSHNotConnectedCheckLogRetry" xml:space="preserve">
+    <value>SSH not connected. Check the log and retry.</value>
+  </data>
+  <data name="SSHPortMustIntegerBetween1" xml:space="preserve">
+    <value>SSH port must be an integer between 1 and 65535</value>
+  </data>
+  <data name="SSHServerConnectionTimedOut" xml:space="preserve">
+    <value>The SSH server connection timed out.</value>
+  </data>
+  <data name="SSHTestFailed" xml:space="preserve">
+    <value>SSH test failed</value>
+  </data>
+  <data name="SSHVerifiedSaveKeepHostKey" xml:space="preserve">
+    <value>SSH verified. Save to keep the host key.</value>
+  </data>
+  <data name="SamplingTimedOutReconnectingMonitor" xml:space="preserve">
+    <value>Sampling timed out. Reconnecting the monitor…</value>
+  </data>
+  <data name="SamplingTimedOutTwiceMonitoringPaused" xml:space="preserve">
+    <value>Sampling timed out twice. Monitoring paused. Resume to retry.</value>
+  </data>
+  <data name="SaveBackupOutsideConfigurationFolder" xml:space="preserve">
+    <value>Save the backup outside the configuration folder.</value>
+  </data>
+  <data name="SaveFailedCheckConfigDirectoryPermissions" xml:space="preserve">
+    <value>Save failed. Check config directory permissions.</value>
+  </data>
+  <data name="SaveServerAfterOverrideHint" xml:space="preserve">
+    <value>Save the server after applying. Export includes variables and arguments. Keep secrets out.</value>
+  </data>
+  <data name="SavedRolloutSettingsHint" xml:space="preserve">
+    <value>All projects share these saved settings. Cleanup applies to single and batch deployments.</value>
+  </data>
+  <data name="SavingChanges" xml:space="preserve">
+    <value>Saving…</value>
+  </data>
+  <data name="SavingProgress" xml:space="preserve">
+    <value>Saving progress…</value>
+  </data>
+  <data name="SearchCommandsShortcut" xml:space="preserve">
+    <value>Search Ctrl+K</value>
+  </data>
+  <data name="SearchMaintenanceTargets" xml:space="preserve">
+    <value>Search name, IP, group or tag</value>
+  </data>
+  <data name="SearchPackageHint" xml:space="preserve">
+    <value>Search package, service, entry or URL</value>
+  </data>
+  <data name="Seconds" xml:space="preserve">
+    <value>Seconds</value>
+  </data>
+  <data name="SeeActivityLogServiceResults" xml:space="preserve">
+    <value>See the activity log for service results.</value>
+  </data>
+  <data name="SelectAbsoluteLocalPath" xml:space="preserve">
+    <value>Select an absolute local path.</value>
+  </data>
+  <data name="SelectDistinctServersScope" xml:space="preserve">
+    <value>Select distinct servers in this scope.</value>
+  </data>
+  <data name="SelectFolderNotEntireDrive" xml:space="preserve">
+    <value>Select a folder, not an entire drive.</value>
+  </data>
+  <data name="SelectKeepSettingsLinksLocateFile" xml:space="preserve">
+    <value>Select to keep settings and links. Locate the file before deploying.</value>
+  </data>
+  <data name="SelectLeastOneDistinctPackage" xml:space="preserve">
+    <value>Select at least one distinct package</value>
+  </data>
+  <data name="SelectLinkedPackageFirst" xml:space="preserve">
+    <value>Select a linked package first.</value>
+  </data>
+  <data name="SelectNET6Through30" xml:space="preserve">
+    <value>Select .NET 6 through 30</value>
+  </data>
+  <data name="SelectNETMajorVersion630" xml:space="preserve">
+    <value>Select a .NET major version (6–30)</value>
+  </data>
+  <data name="SelectPackageServerEditorLink" xml:space="preserve">
+    <value>Select this package in the server editor to link it.</value>
+  </data>
+  <data name="SelectPastIntervalUp7Days" xml:space="preserve">
+    <value>Select a past interval of up to 7 days.</value>
+  </data>
+  <data name="SelectPlanOrEnterItsName" xml:space="preserve">
+    <value>Select a plan or enter its name.</value>
+  </data>
+  <data name="SelectServerPreview" xml:space="preserve">
+    <value>Select a server to preview.</value>
+  </data>
+  <data name="SelectSingleRecordEachSSHEndpoint" xml:space="preserve">
+    <value>Select a single record for each SSH endpoint.</value>
+  </data>
+  <data name="SelectSupportedArchiveNewFolderSame" xml:space="preserve">
+    <value>Select a supported archive and a new folder in the same directory.</value>
+  </data>
+  <data name="SelectUp4096OperationsTime" xml:space="preserve">
+    <value>Select up to 4096 operations at a time.</value>
+  </data>
+  <data name="SelectedFormat" xml:space="preserve">
+    <value>Selected {0} / {1}</value>
+  </data>
+  <data name="SendCommandShortcut" xml:space="preserve">
+    <value>Send command (Enter)</value>
+  </data>
+  <data name="Server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="ServerAndSsh" xml:space="preserve">
+    <value>Server and SSH</value>
+  </data>
+  <data name="ServerAssignmentOrConnectionChangedReview" xml:space="preserve">
+    <value>Server, assignment or connection changed. Review again.</value>
+  </data>
+  <data name="ServerBusyPreviewAgain" xml:space="preserve">
+    <value>Server busy. Preview again.</value>
+  </data>
+  <data name="ServerBusyTryInstallingAgainLater" xml:space="preserve">
+    <value>Server busy. Try installing again later.</value>
+  </data>
+  <data name="ServerChangedOrBusyPleaseRetry" xml:space="preserve">
+    <value>Server changed or busy. Please retry.</value>
+  </data>
+  <data name="ServerCountSuffix" xml:space="preserve">
+    <value> · {0} servers</value>
+  </data>
+  <data name="ServerDetails" xml:space="preserve">
+    <value>Server details</value>
+  </data>
+  <data name="ServerFormat" xml:space="preserve">
+    <value>Server [{0}] - </value>
+  </data>
+  <data name="ServerOfflineReconnectBeforeDeploying" xml:space="preserve">
+    <value> · Server offline. Reconnect before deploying.</value>
+  </data>
+  <data name="ServerOverrideHint" xml:space="preserve">
+    <value>Check fields to customize. Others follow the package. IP and port apply to the first URL.</value>
+  </data>
+  <data name="ServerOverridesActive" xml:space="preserve">
+    <value>Server overrides active. Change them in Edit server.</value>
+  </data>
+  <data name="ServerOverridesFormat" xml:space="preserve">
+    <value>Server overrides · {0}</value>
+  </data>
+  <data name="ServerPackageListJson" xml:space="preserve">
+    <value>Server and package list (JSON)</value>
+  </data>
+  <data name="ServerPagination" xml:space="preserve">
+    <value>{0} servers    ·    {1} / {2}</value>
+  </data>
+  <data name="ServerSearchHint" xml:space="preserve">
+    <value>Find names, IPs, projects, groups or hardware. Use #tag for an exact match.</value>
+  </data>
+  <data name="ServerSearchPlaceholder" xml:space="preserve">
+    <value>Name / IP / Group / Tag</value>
+  </data>
+  <data name="ServerViewSettingsFileTooLarge" xml:space="preserve">
+    <value>Server view settings file is too large.</value>
+  </data>
+  <data name="ServersBusyWaitTheseTasksFinish" xml:space="preserve">
+    <value>Servers are busy. Wait for these tasks to finish.</value>
+  </data>
+  <data name="ServersFormat" xml:space="preserve">
+    <value>{0} servers</value>
+  </data>
+  <data name="ServersInclHiddenEnterSaveEscFormat" xml:space="preserve">
+    <value>{0} servers incl. hidden · Enter to save, Esc to cancel</value>
+  </data>
+  <data name="ServersPerBatchLimit" xml:space="preserve">
+    <value>Servers per batch (1–12)</value>
+  </data>
+  <data name="ServersProjectsFormat" xml:space="preserve">
+    <value>{0} servers    ·    {1} projects</value>
+  </data>
+  <data name="ServersRunSkippedParallelDelaySFormat" xml:space="preserve">
+    <value>{0} servers · {1} to run · {2} skipped · Parallel {3} · Delay {4} s · Timeout {5} s</value>
+  </data>
+  <data name="ServiceBackupRetentionLimit" xml:space="preserve">
+    <value>Backups per service (1–100)</value>
+  </data>
+  <data name="ServiceDirectoryOrPortConflictFormat" xml:space="preserve">
+    <value>{0} · {1}: service, directory or port conflict</value>
+  </data>
+  <data name="ServiceWillRestartPreviousDirectoryS" xml:space="preserve">
+    <value> The service will restart with the previous directory's settings and data. Back them up first. External data is unchanged.</value>
+  </data>
+  <data name="SetBothHostPortWhenPackage" xml:space="preserve">
+    <value>Set both host and port when the package has no listener</value>
+  </data>
+  <data name="SettingsRestoredReopenSnetDeployAfter" xml:space="preserve">
+    <value>Settings restored. Reopen Snet.Deploy after it closes.</value>
+  </data>
+  <data name="SettingsStillBeingSavedPleaseRetry" xml:space="preserve">
+    <value>Settings are still being saved. Please retry.</value>
+  </data>
+  <data name="ShareManifestHint" xml:space="preserve">
+    <value>Share across devices without SSH or sudo credentials.</value>
+  </data>
+  <data name="ShellExitedReconnectStartAgain" xml:space="preserve">
+    <value>Shell exited. Reconnect to start again.</value>
+  </data>
+  <data name="SimulatedPwdEchoDemoOnlyNo" xml:space="preserve">
+    <value>Simulated pwd, echo and demo only. No commands run.</value>
+  </data>
+  <data name="SingleInstanceNextLaunch" xml:space="preserve">
+    <value>Single instance (next launch)</value>
+  </data>
+  <data name="SkipReasonFormat" xml:space="preserve">
+    <value>Skip · {0}</value>
+  </data>
+  <data name="SkippedExistingFileKeptOriginal" xml:space="preserve">
+    <value>Skipped the existing file and kept the original.</value>
+  </data>
+  <data name="SlowSSHReplyWaitingExistingChannel" xml:space="preserve">
+    <value> · Slow SSH reply. Waiting on the existing channel.</value>
+  </data>
+  <data name="SmartRequirements" xml:space="preserve">
+    <value>Requires SMART support and read access</value>
+  </data>
+  <data name="SnapshotFailureFormat" xml:space="preserve">
+    <value>{0} · Snapshot failed · {1}</value>
+  </data>
+  <data name="SomeSettingsCouldNotSavedCheck" xml:space="preserve">
+    <value>Some settings could not be saved. Check access to the config directory and retry.</value>
+  </data>
+  <data name="SomeTargetsDidNotReportFree" xml:space="preserve">
+    <value> Some targets did not report free space. Writes were checked directly.</value>
+  </data>
+  <data name="SourceChangedRetryTransfer" xml:space="preserve">
+    <value>Source changed. Retry the transfer.</value>
+  </data>
+  <data name="SourceDestinationOrPartialFileNo" xml:space="preserve">
+    <value>Source, destination or partial file no longer matches. Check the files or remove the task and start again.</value>
+  </data>
+  <data name="SourceFileChangedRefreshFolderRetry" xml:space="preserve">
+    <value>Source file changed. Refresh the folder and retry.</value>
+  </data>
+  <data name="SshConnectionFormat" xml:space="preserve">
+    <value>SSH connected · Linux {0} · {1}</value>
+  </data>
+  <data name="Star" xml:space="preserve">
+    <value>Star</value>
+  </data>
+  <data name="StartWindowsSign" xml:space="preserve">
+    <value>Start at Windows sign-in</value>
+  </data>
+  <data name="StartingUpload0" xml:space="preserve">
+    <value>Starting upload 0%</value>
+  </data>
+  <data name="StartupEntryBelongsAnotherCommand" xml:space="preserve">
+    <value>The startup entry belongs to another command.</value>
+  </data>
+  <data name="StaticIPCloudManagedEditCloud" xml:space="preserve">
+    <value>This static IP is cloud-managed. Edit it in the cloud console.</value>
+  </data>
+  <data name="StaticIPHasNotChanged" xml:space="preserve">
+    <value>The static IP has not changed.</value>
+  </data>
+  <data name="StatusChangedReopenMenu" xml:space="preserve">
+    <value>Status changed. Reopen this menu.</value>
+  </data>
+  <data name="StillMissingAfterInstallationFormat" xml:space="preserve">
+    <value>Still missing after installation: {0}</value>
+  </data>
+  <data name="StopRequestedVerifyRemoteStatus" xml:space="preserve">
+    <value>Stop requested. Verify remote status.</value>
+  </data>
+  <data name="StopWatchingFormat" xml:space="preserve">
+    <value>Stop watching · {0}</value>
+  </data>
+  <data name="StoppedAfterPreviousBatch" xml:space="preserve">
+    <value>Stopped after the previous batch</value>
+  </data>
+  <data name="StoppedCheckRemoteState" xml:space="preserve">
+    <value>Stopped. Check remote state.</value>
+  </data>
+  <data name="StoppedWatchingServiceUnchanged" xml:space="preserve">
+    <value> · Stopped watching. Service unchanged.</value>
+  </data>
+  <data name="SubmitSudoShortcut" xml:space="preserve">
+    <value>Submit sudo password once (Enter)</value>
+  </data>
+  <data name="SudoAuthenticatePassword" xml:space="preserve">
+    <value>[sudo: authenticate] Password: </value>
+  </data>
+  <data name="SudoPassword" xml:space="preserve">
+    <value>sudo password</value>
+  </data>
+  <data name="SwitchMaintenanceHistory" xml:space="preserve">
+    <value>Switch between local history and current results</value>
+  </data>
+  <data name="SwitchServiceHint" xml:space="preserve">
+    <value>Switch active service. Edit server to change assignments.</value>
+  </data>
+  <data name="SymbolicLinksCannotUsedAccessFiles" xml:space="preserve">
+    <value>Symbolic links cannot be used to access files or folders.</value>
+  </data>
+  <data name="SystemLoginDirectoriesProtected" xml:space="preserve">
+    <value>System and login directories are protected.</value>
+  </data>
+  <data name="SystemdPreviewHint" xml:space="preserve">
+    <value>Select a project or ZIP and enter a directory and service name to preview the systemd unit.</value>
+  </data>
+  <data name="SystemdStatus" xml:space="preserve">
+    <value>systemd status</value>
+  </data>
+  <data name="SystemdUnit" xml:space="preserve">
+    <value>systemd unit</value>
+  </data>
+  <data name="SystemdUnitEditHint" xml:space="preserve">
+    <value>Edit the unit with the pencil. WantedBy sets the user or system scope. User, directory and dotnet follow the target.</value>
+  </data>
+  <data name="TargetDeployFailed" xml:space="preserve">
+    <value>Deploy failed</value>
+  </data>
+  <data name="TargetNotFolder" xml:space="preserve">
+    <value>The target is not a folder.</value>
+  </data>
+  <data name="TargetReady" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="TargetsBatchesFormat" xml:space="preserve">
+    <value>{0} targets    ·    {1} batches</value>
+  </data>
+  <data name="TasksRunningRequestCancellationPauseTransfers" xml:space="preserve">
+    <value>Tasks are running. Request cancellation, pause transfers and close SSH sessions before exiting?</value>
+  </data>
+  <data name="TasksStillFinishingWindowWillStay" xml:space="preserve">
+    <value>Tasks are still finishing. The window will stay open. Try exiting again later.</value>
+  </data>
+  <data name="TemplatesOnlySkipDuplicatesConfirmationBatch" xml:space="preserve">
+    <value>Templates only. Skip duplicates. Confirmation on, batch off.</value>
+  </data>
+  <data name="TemporaryFileCleanupCouldNotConfirmed" xml:space="preserve">
+    <value>Temporary file cleanup could not be confirmed.</value>
+  </data>
+  <data name="TemporaryMountHint" xml:space="preserve">
+    <value>Mount until reboot, read only by default</value>
+  </data>
+  <data name="TerminalCommandHint" xml:space="preserve">
+    <value>Enter sends a command. ↑ / ↓ browse history. Use only the dedicated field for passwords.</value>
+  </data>
+  <data name="TerminalConnectedExitingClosesSSHSession" xml:space="preserve">
+    <value>The terminal is connected. Exiting closes the SSH session. Remote commands may keep running. Exit?</value>
+  </data>
+  <data name="TerminalUnavailableReconnectTryAgain" xml:space="preserve">
+    <value>Terminal unavailable. Reconnect to try again.</value>
+  </data>
+  <data name="TestConnectionAgain" xml:space="preserve">
+    <value>Test the connection again.</value>
+  </data>
+  <data name="TestConnectionInstallFormat" xml:space="preserve">
+    <value>Test connection to install {0}</value>
+  </data>
+  <data name="TestConnectionStartMonitoringAutomatically" xml:space="preserve">
+    <value>Test the connection to start monitoring automatically.</value>
+  </data>
+  <data name="TestSSHConnectionLoadCurrentPrevious" xml:space="preserve">
+    <value>Test the SSH connection to load the current and previous releases automatically.</value>
+  </data>
+  <data name="TestSSHConnectionViewServerInformation" xml:space="preserve">
+    <value>Test the SSH connection to view server information.</value>
+  </data>
+  <data name="TestSSHVerifyHostKeyFirst" xml:space="preserve">
+    <value>Test SSH and verify the host key first.</value>
+  </data>
+  <data name="TestSSHVerifySHA256" xml:space="preserve">
+    <value>Test SSH to verify SHA256</value>
+  </data>
+  <data name="TestSshButton" xml:space="preserve">
+    <value>Test SSH</value>
+  </data>
+  <data name="TestSshConnection" xml:space="preserve">
+    <value>Test SSH connection</value>
+  </data>
+  <data name="ThreadsFormat" xml:space="preserve">
+    <value>  ·  {0} threads</value>
+  </data>
+  <data name="TimeoutS" xml:space="preserve">
+    <value>Timeout (s)</value>
+  </data>
+  <data name="TimesShownLocalTimeZone" xml:space="preserve">
+    <value>Times are shown in your local time zone.</value>
+  </data>
+  <data name="TransferPausedProgressSaved" xml:space="preserve">
+    <value>Transfer paused. Progress saved.</value>
+  </data>
+  <data name="TransferSourceDirectionOrDestinationChanged" xml:space="preserve">
+    <value>The transfer source, direction or destination changed.</value>
+  </data>
+  <data name="TransfersFailedRetryIndividualItemsFormat" xml:space="preserve">
+    <value>{0} transfers failed. Retry individual items.</value>
+  </data>
+  <data name="TrayServerCountFormat" xml:space="preserve">
+    <value>{0} server(s)</value>
+  </data>
+  <data name="TraySettingsUnavailableTryAgainLater" xml:space="preserve">
+    <value>Tray settings are unavailable. Try again later.</value>
+  </data>
+  <data name="TrialExpiredRefreshCheckSettings" xml:space="preserve">
+    <value>Trial expired. Refresh to check settings.</value>
+  </data>
+  <data name="UbuntuDeployment" xml:space="preserve">
+    <value>Ubuntu deployment</value>
+  </data>
+  <data name="UbuntuFolder" xml:space="preserve">
+    <value>Ubuntu Folder</value>
+  </data>
+  <data name="UbuntuFolders" xml:space="preserve">
+    <value>Ubuntu folders</value>
+  </data>
+  <data name="UbuntuPathTooLong" xml:space="preserve">
+    <value>The Ubuntu path is too long.</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>Unassigned</value>
+  </data>
+  <data name="UnavailableRefreshRetry" xml:space="preserve">
+    <value>Unavailable. Refresh to retry.</value>
+  </data>
+  <data name="UngroupedOnly" xml:space="preserve">
+    <value> · Ungrouped only</value>
+  </data>
+  <data name="UngroupedReservedChooseAnotherName" xml:space="preserve">
+    <value>Ungrouped is reserved. Choose another name.</value>
+  </data>
+  <data name="UnitExceeds16384Characters" xml:space="preserve">
+    <value>Unit exceeds 16384 characters</value>
+  </data>
+  <data name="UnknownVariableChooseListedVariable" xml:space="preserve">
+    <value>Unknown variable. Choose a listed variable.</value>
+  </data>
+  <data name="UnsafeZIPPathDuplicateLinkOr" xml:space="preserve">
+    <value>Unsafe ZIP path, duplicate, link or size limit exceeded</value>
+  </data>
+  <data name="UnspecifiedAllAssignedVersions" xml:space="preserve">
+    <value>Unspecified (all assigned for versions)</value>
+  </data>
+  <data name="UnsupportedInstaller" xml:space="preserve">
+    <value>Unsupported installer.</value>
+  </data>
+  <data name="Up" xml:space="preserve">
+    <value>Up</value>
+  </data>
+  <data name="UpdatingAPTPackageIndex" xml:space="preserve">
+    <value>Updating the APT package index</value>
+  </data>
+  <data name="UploadCompletionFormat" xml:space="preserve">
+    <value>Uploaded 100% · {0:F1} MiB · {1:F1} s · {2:F1} MiB/s</value>
+  </data>
+  <data name="UploadProgressFormat" xml:space="preserve">
+    <value>Uploading {0}% · {1:F1} MiB/s</value>
+  </data>
+  <data name="Uploading" xml:space="preserve">
+    <value>Uploading</value>
+  </data>
+  <data name="UptimeDHFormat" xml:space="preserve">
+    <value>  ·  Uptime {0}d {1}h</value>
+  </data>
+  <data name="UseBetweenUp8Groups1" xml:space="preserve">
+    <value>Use / between up to 8 groups, 1–60 characters each.</value>
+  </data>
+  <data name="UseHTTPSLocalhostOr127" xml:space="preserve">
+    <value>Use HTTP(S) on localhost or 127.0.0.1 with port 1–65535</value>
+  </data>
+  <data name="UseJsonManifest" xml:space="preserve">
+    <value>Use .json for a manifest.</value>
+  </data>
+  <data name="UseLettersNumbersUnderscoresOrHyphens" xml:space="preserve">
+    <value>Use letters, numbers, underscores or hyphens for the service, and an entry such as Monitor.dll</value>
+  </data>
+  <data name="UseLocalAbsoluteCsprojOrZIP" xml:space="preserve">
+    <value>Use a local absolute .csproj or ZIP path</value>
+  </data>
+  <data name="UseOneNonSecretNAMEValue" xml:space="preserve">
+    <value>Use one non-secret NAME=value per line. Use ASPNETCORE_URLS for the listen URL.</value>
+  </data>
+  <data name="UsePlugBelowConnectViaSSH" xml:space="preserve">
+    <value>Use the plug below to connect via SSH and run preflight checks.</value>
+  </data>
+  <data name="UseSnetbackupFullBackup" xml:space="preserve">
+    <value>Use .snetbackup for a full backup.</value>
+  </data>
+  <data name="UseTrustedBackupOnlyCanContain" xml:space="preserve">
+    <value>Use a trusted backup only. It can contain credentials, trusted hosts, commands and cleanup rules. Matching files will be backed up and replaced. Other files stay unchanged. The app will close on success. Continue?</value>
+  </data>
+  <data name="UseURLPortEGHttp" xml:space="preserve">
+    <value>Use a URL and port, e.g. http://0.0.0.0:7000. Separate URLs with semicolons.</value>
+  </data>
+  <data name="UseUp24DistinctTags40" xml:space="preserve">
+    <value>Use up to 24 distinct tags, 40 characters each.</value>
+  </data>
+  <data name="VERSIONWillReadWhenFillingCommand" xml:space="preserve">
+    <value>VERSION will be read when filling the command.</value>
+  </data>
+  <data name="ValidatingImport" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="VerificationFailedOriginalSettingsRestoredBackupFormat" xml:space="preserve">
+    <value>Verification failed. Original settings restored. Backup {0}</value>
+  </data>
+  <data name="VerifiedAddressesBootIDUnavailable" xml:space="preserve">
+    <value>Verified addresses. Boot ID unavailable.</value>
+  </data>
+  <data name="VerifyFingerprintAdministratorConfirmSignServer" xml:space="preserve">
+    <value>Verify the fingerprint with the administrator. Confirm to sign in to this server with the current credentials.</value>
+  </data>
+  <data name="VerifyHostFirst" xml:space="preserve">
+    <value>Test SSH and verify the host key first</value>
+  </data>
+  <data name="VerifySHA256Format" xml:space="preserve">
+    <value>Verify SHA256:{0}</value>
+  </data>
+  <data name="VerifySSHHostKey" xml:space="preserve">
+    <value>Verify SSH host key</value>
+  </data>
+  <data name="VerifySshHostHint" xml:space="preserve">
+    <value>Test SSH from the header. Verify the host key on first connection.</value>
+  </data>
+  <data name="VerifySudoHint" xml:space="preserve">
+    <value>Verify the sudo request. Enter submits once. Ctrl+C cancels.</value>
+  </data>
+  <data name="VerifySudoPromptBeforeTyping" xml:space="preserve">
+    <value>Verify the sudo prompt before typing</value>
+  </data>
+  <data name="VerifyUploadSha256" xml:space="preserve">
+    <value>Verify SHA256 after transfer</value>
+  </data>
+  <data name="Verifying" xml:space="preserve">
+    <value>Verifying…</value>
+  </data>
+  <data name="VerifyingNetworkChanges" xml:space="preserve">
+    <value>Verifying network changes…</value>
+  </data>
+  <data name="VirtualOrSubordinateInterfacesReadOnly" xml:space="preserve">
+    <value>Virtual or subordinate interfaces are read-only.</value>
+  </data>
+  <data name="VolumesFormat" xml:space="preserve">
+    <value>Volumes  {0}</value>
+  </data>
+  <data name="WaitActiveTasksFinishBeforeRestoring" xml:space="preserve">
+    <value>Wait for active tasks to finish before restoring settings.</value>
+  </data>
+  <data name="WaitConfigurationChangesFinishBeforeExporting" xml:space="preserve">
+    <value>Wait for configuration changes to finish before exporting.</value>
+  </data>
+  <data name="WaitCurrentTaskFinishBeforeSwitching" xml:space="preserve">
+    <value>Wait for the current task to finish before switching services.</value>
+  </data>
+  <data name="WaitCurrentTransferFinish" xml:space="preserve">
+    <value>Wait for the current transfer to finish.</value>
+  </data>
+  <data name="WaitSudoPasswordFieldDoNot" xml:space="preserve">
+    <value>Wait for the sudo password field. Do not type passwords as commands.</value>
+  </data>
+  <data name="WaitingAnotherServerSDependencyInstallation" xml:space="preserve">
+    <value>Waiting for another server's dependency installation…</value>
+  </data>
+  <data name="WaitingForDeploymentFormat" xml:space="preserve">
+    <value>Waiting for deployment on the server · {0:F0} s</value>
+  </data>
+  <data name="WaitingInstallerExitStatus" xml:space="preserve">
+    <value>Waiting for the installer exit status</value>
+  </data>
+  <data name="WaitingServer" xml:space="preserve">
+    <value>Waiting for server…</value>
+  </data>
+  <data name="WillCheckedAgainAfterPublishing" xml:space="preserve">
+    <value> · Will be checked again after publishing</value>
+  </data>
+  <data name="WillRestorePreviousProgramCurrentService" xml:space="preserve">
+    <value> will restore the previous program with the current service configuration.</value>
+  </data>
+  <data name="WillRestorePreviousProgramUnitFile" xml:space="preserve">
+    <value> will restore the previous program, unit file and startup setting.</value>
+  </data>
+  <data name="WindowsCredentialsHint" xml:space="preserve">
+    <value>SSH and sudo credentials are encrypted for this Windows account.</value>
+  </data>
+  <data name="WindowsStartupSettingsNotAvailable" xml:space="preserve">
+    <value>Windows startup settings are not available.</value>
+  </data>
+  <data name="WindowsStartupUpdateFailed" xml:space="preserve">
+    <value>Windows startup update failed</value>
+  </data>
+  <data name="WriteAccessDeniedUseSudoOnce" xml:space="preserve">
+    <value>Write access denied. Use sudo once to create this folder for the current account? Parent and existing permissions stay unchanged.</value>
+  </data>
+  <data name="ZIPArchive" xml:space="preserve">
+    <value>ZIP archive</value>
+  </data>
+  <data name="ZIPCheckFailed" xml:space="preserve">
+    <value>ZIP check failed</value>
+  </data>
+  <data name="上一版本" xml:space="preserve">
+    <value>Previous release</value>
+  </data>
+  <data name="上一页" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="上传" xml:space="preserve">
+    <value>Upload</value>
+  </data>
+  <data name="上传到所选目录" xml:space="preserve">
+    <value>Upload to destination</value>
+  </data>
+  <data name="上级目录" xml:space="preserve">
+    <value>Parent folder</value>
+  </data>
+  <data name="下一页" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="下载" xml:space="preserve">
+    <value>Downloading</value>
+  </data>
+  <data name="下载文件" xml:space="preserve">
+    <value>Download file</value>
+  </data>
+  <data name="专属环境变量名称不能重复" xml:space="preserve">
+    <value>Duplicate variable name in server overrides</value>
+  </data>
+  <data name="专属配置必须随部署包清单导入" xml:space="preserve">
+    <value>Server overrides require a package catalog</value>
+  </data>
+  <data name="主机指纹" xml:space="preserve">
+    <value>Fingerprint</value>
+  </data>
+  <data name="主目录" xml:space="preserve">
+    <value>Home directory</value>
+  </data>
+  <data name="云端托管" xml:space="preserve">
+    <value>Managed</value>
+  </data>
+  <data name="仅当前服务器" xml:space="preserve">
+    <value>Current server only</value>
+  </data>
+  <data name="仅重试本次失败项" xml:space="preserve">
+    <value>Retry failed steps only</value>
+  </data>
+  <data name="今天" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="从队列移除" xml:space="preserve">
+    <value>Remove from queue</value>
+  </data>
+  <data name="以管理员身份运行安装器" xml:space="preserve">
+    <value>Run installer with sudo</value>
+  </data>
+  <data name="任务" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="任务超时" xml:space="preserve">
+    <value>Timed out</value>
+  </data>
+  <data name="传输中" xml:space="preserve">
+    <value>Transferring</value>
+  </data>
+  <data name="传输结束" xml:space="preserve">
+    <value>Transfer finished</value>
+  </data>
+  <data name="传输队列" xml:space="preserve">
+    <value>Transfers</value>
+  </data>
+  <data name="保存" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="保存分组" xml:space="preserve">
+    <value>Save group</value>
+  </data>
+  <data name="保存方案" xml:space="preserve">
+    <value>Save plan</value>
+  </data>
+  <data name="保留两个文件" xml:space="preserve">
+    <value>Keep both files</value>
+  </data>
+  <data name="修改时间" xml:space="preserve">
+    <value>Modified</value>
+  </data>
+  <data name="停止任务" xml:space="preserve">
+    <value>Stop task</value>
+  </data>
+  <data name="停止全部任务" xml:space="preserve">
+    <value>Stop all tasks</value>
+  </data>
+  <data name="停止实时查看" xml:space="preserve">
+    <value>Stop watching</value>
+  </data>
+  <data name="停止当前服务" xml:space="preserve">
+    <value>Stop service</value>
+  </data>
+  <data name="停止执行" xml:space="preserve">
+    <value>Stop running tasks</value>
+  </data>
+  <data name="停止服务" xml:space="preserve">
+    <value>Stop service</value>
+  </data>
+  <data name="停止部署" xml:space="preserve">
+    <value>Stop deployment</value>
+  </data>
+  <data name="健康" xml:space="preserve">
+    <value>Health</value>
+  </data>
+  <data name="健康检查" xml:space="preserve">
+    <value>Health URL</value>
+  </data>
+  <data name="健康检查超时" xml:space="preserve">
+    <value>Health check timed out</value>
+  </data>
+  <data name="允许写入" xml:space="preserve">
+    <value>Allow writes</value>
+  </data>
+  <data name="先添加部署包" xml:space="preserve">
+    <value>Add a package first</value>
+  </data>
+  <data name="入口文件内容不同" xml:space="preserve">
+    <value>Different entry binaries</value>
+  </data>
+  <data name="全部命令" xml:space="preserve">
+    <value>All commands</value>
+  </data>
+  <data name="全部恢复为部署包默认值" xml:space="preserve">
+    <value>Restore all package defaults</value>
+  </data>
+  <data name="全部部署" xml:space="preserve">
+    <value>Deploy project</value>
+  </data>
+  <data name="全部项目" xml:space="preserve">
+    <value>All projects</value>
+  </data>
+  <data name="关联的部署包不存在" xml:space="preserve">
+    <value>Linked package missing</value>
+  </data>
+  <data name="关闭" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="关闭到托盘" xml:space="preserve">
+    <value>Close to tray</value>
+  </data>
+  <data name="关闭异常重启" xml:space="preserve">
+    <value>Restart off</value>
+  </data>
+  <data name="关闭提示" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="关闭时只读挂载" xml:space="preserve">
+    <value>Off mounts read only</value>
+  </data>
+  <data name="关闭自启" xml:space="preserve">
+    <value>Autostart off</value>
+  </data>
+  <data name="其他" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="内存" xml:space="preserve">
+    <value>Memory</value>
+  </data>
+  <data name="内存与交换区" xml:space="preserve">
+    <value>Memory and swap</value>
+  </data>
+  <data name="内核与架构" xml:space="preserve">
+    <value>Kernel and architecture</value>
+  </data>
+  <data name="减少" xml:space="preserve">
+    <value>Decrease</value>
+  </data>
+  <data name="减少备份保留数量" xml:space="preserve">
+    <value>Keep fewer backups</value>
+  </data>
+  <data name="分批发布" xml:space="preserve">
+    <value>Batch rollout</value>
+  </data>
+  <data name="分批重启" xml:space="preserve">
+    <value>Rolling restart</value>
+  </data>
+  <data name="分组" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="分组偏好保存失败" xml:space="preserve">
+    <value>Could not save grouping preferences</value>
+  </data>
+  <data name="分组偏好加载失败" xml:space="preserve">
+    <value>Could not load grouping preferences</value>
+  </data>
+  <data name="分组路径无效" xml:space="preserve">
+    <value>Invalid group path</value>
+  </data>
+  <data name="切换到列表" xml:space="preserve">
+    <value>Show list</value>
+  </data>
+  <data name="切换收藏" xml:space="preserve">
+    <value>Toggle favorite</value>
+  </data>
+  <data name="列表为空" xml:space="preserve">
+    <value>Empty list</value>
+  </data>
+  <data name="删除" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="删除分组" xml:space="preserve">
+    <value>Delete group</value>
+  </data>
+  <data name="删除已选方案" xml:space="preserve">
+    <value>Delete selected plan</value>
+  </data>
+  <data name="删除方案" xml:space="preserve">
+    <value>Delete plan</value>
+  </data>
+  <data name="删除远程项目" xml:space="preserve">
+    <value>Delete remote item</value>
+  </data>
+  <data name="删除部署包" xml:space="preserve">
+    <value>Delete package</value>
+  </data>
+  <data name="删除项目" xml:space="preserve">
+    <value>Delete project</value>
+  </data>
+  <data name="刷新" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="刷新服务器信息" xml:space="preserve">
+    <value>Refresh server information</value>
+  </data>
+  <data name="前缀长度" xml:space="preserve">
+    <value>Prefix</value>
+  </data>
+  <data name="加载方案" xml:space="preserve">
+    <value>Load a plan</value>
+  </data>
+  <data name="加载运维方案" xml:space="preserve">
+    <value>Load a maintenance plan</value>
+  </data>
+  <data name="动态状态图标" xml:space="preserve">
+    <value>Dynamic status badge</value>
+  </data>
+  <data name="单台记录" xml:space="preserve">
+    <value>One server</value>
+  </data>
+  <data name="单独设置" xml:space="preserve">
+    <value>Customize</value>
+  </data>
+  <data name="历史" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="历史摘要" xml:space="preserve">
+    <value>History summary</value>
+  </data>
+  <data name="发布包目标框架不匹配" xml:space="preserve">
+    <value>Target framework mismatch</value>
+  </data>
+  <data name="发布来源" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="发布版本" xml:space="preserve">
+    <value>Release</value>
+  </data>
+  <data name="发布目录" xml:space="preserve">
+    <value>Directory</value>
+  </data>
+  <data name="发布策略设置" xml:space="preserve">
+    <value>Rollout settings</value>
+  </data>
+  <data name="发布配置" xml:space="preserve">
+    <value>Publish</value>
+  </data>
+  <data name="发现同名文件" xml:space="preserve">
+    <value>File already exists</value>
+  </data>
+  <data name="取消" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="取消任务" xml:space="preserve">
+    <value>Cancel task</value>
+  </data>
+  <data name="取消传输" xml:space="preserve">
+    <value>Cancel transfer</value>
+  </data>
+  <data name="取消连接测试" xml:space="preserve">
+    <value>Cancel SSH test</value>
+  </data>
+  <data name="只看当前服务器" xml:space="preserve">
+    <value>Show selected server only</value>
+  </data>
+  <data name="可用更新" xml:space="preserve">
+    <value>Available updates</value>
+  </data>
+  <data name="右键查看磁盘详情" xml:space="preserve">
+    <value>Right-click for disk details</value>
+  </data>
+  <data name="名称" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="启动参数" xml:space="preserve">
+    <value>Arguments</value>
+  </data>
+  <data name="启动命令" xml:space="preserve">
+    <value>ExecStart</value>
+  </data>
+  <data name="启动当前服务" xml:space="preserve">
+    <value>Start service</value>
+  </data>
+  <data name="启动时隐藏主窗口" xml:space="preserve">
+    <value>Start hidden</value>
+  </data>
+  <data name="启动服务" xml:space="preserve">
+    <value>Start service</value>
+  </data>
+  <data name="启动端口" xml:space="preserve">
+    <value>Listen port</value>
+  </data>
+  <data name="启动策略" xml:space="preserve">
+    <value>Startup</value>
+  </data>
+  <data name="启动选项" xml:space="preserve">
+    <value>Startup options</value>
+  </data>
+  <data name="启用开机自启" xml:space="preserve">
+    <value>Enable at boot</value>
+  </data>
+  <data name="启用登录自启" xml:space="preserve">
+    <value>Enable at login</value>
+  </data>
+  <data name="命令变量" xml:space="preserve">
+    <value>Command variables</value>
+  </data>
+  <data name="命令台" xml:space="preserve">
+    <value>Terminal</value>
+  </data>
+  <data name="命令名称" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="命令库管理" xml:space="preserve">
+    <value>Manage library</value>
+  </data>
+  <data name="命令操作" xml:space="preserve">
+    <value>Command actions</value>
+  </data>
+  <data name="命令模板" xml:space="preserve">
+    <value>Template</value>
+  </data>
+  <data name="命令输出" xml:space="preserve">
+    <value>Command output</value>
+  </data>
+  <data name="命名分组" xml:space="preserve">
+    <value>Name group</value>
+  </data>
+  <data name="回滚上一版" xml:space="preserve">
+    <value>Restore previous</value>
+  </data>
+  <data name="回滚中" xml:space="preserve">
+    <value>Restoring</value>
+  </data>
+  <data name="回滚程序" xml:space="preserve">
+    <value>Restore program</value>
+  </data>
+  <data name="回滚程序和服务配置" xml:space="preserve">
+    <value>Restore program and unit</value>
+  </data>
+  <data name="固定侧栏" xml:space="preserve">
+    <value>Pin pane</value>
+  </data>
+  <data name="图标" xml:space="preserve">
+    <value>Icon</value>
+  </data>
+  <data name="在光标处插入变量" xml:space="preserve">
+    <value>Insert variable at caret</value>
+  </data>
+  <data name="在命令台核对并安装" xml:space="preserve">
+    <value>Review and install in the terminal</value>
+  </data>
+  <data name="在浏览器中访问" xml:space="preserve">
+    <value>Open in browser</value>
+  </data>
+  <data name="增加" xml:space="preserve">
+    <value>Increase</value>
+  </data>
+  <data name="增加备份保留数量" xml:space="preserve">
+    <value>Keep more backups</value>
+  </data>
+  <data name="处理器与核心数" xml:space="preserve">
+    <value>CPU and cores</value>
+  </data>
+  <data name="处理方式" xml:space="preserve">
+    <value>Conflict resolution</value>
+  </data>
+  <data name="备份保留数量超出范围" xml:space="preserve">
+    <value>Backup retention count is out of range</value>
+  </data>
+  <data name="备份自动清理" xml:space="preserve">
+    <value>Automatic backup cleanup</value>
+  </data>
+  <data name="复制为新命令" xml:space="preserve">
+    <value>Duplicate</value>
+  </data>
+  <data name="复制全部" xml:space="preserve">
+    <value>Copy all</value>
+  </data>
+  <data name="复制全部属性" xml:space="preserve">
+    <value>Copy all properties</value>
+  </data>
+  <data name="复制全部输出" xml:space="preserve">
+    <value>Copy all output</value>
+  </data>
+  <data name="复制完整路径" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
+  <data name="复制所示日志" xml:space="preserve">
+    <value>Copy visible log</value>
+  </data>
+  <data name="复制服务器" xml:space="preserve">
+    <value>Duplicate server</value>
+  </data>
+  <data name="复制源路径" xml:space="preserve">
+    <value>Copy source path</value>
+  </data>
+  <data name="复制版本记录" xml:space="preserve">
+    <value>Copy release history</value>
+  </data>
+  <data name="复制项目名称" xml:space="preserve">
+    <value>Copy project name</value>
+  </data>
+  <data name="复制预检结果" xml:space="preserve">
+    <value>Copy preflight results</value>
+  </data>
+  <data name="大小" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="失败" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="失败原因" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="失败时停止后续批次" xml:space="preserve">
+    <value>Stop subsequent batches on failure</value>
+  </data>
+  <data name="安装与验证" xml:space="preserve">
+    <value>Install and verify</value>
+  </data>
+  <data name="安装器要求管理员权限" xml:space="preserve">
+    <value>Installer requires administrator privileges</value>
+  </data>
+  <data name="安装并验证服务" xml:space="preserve">
+    <value>Installing and verifying service</value>
+  </data>
+  <data name="完整执行清单" xml:space="preserve">
+    <value>Full execution plan</value>
+  </data>
+  <data name="实时服务日志" xml:space="preserve">
+    <value>Follow logs</value>
+  </data>
+  <data name="实时状态" xml:space="preserve">
+    <value>Watch status</value>
+  </data>
+  <data name="导入并审核" xml:space="preserve">
+    <value>Review and import</value>
+  </data>
+  <data name="导入并自检或恢复完整配置" xml:space="preserve">
+    <value>Import and check or restore a backup</value>
+  </data>
+  <data name="导入自检" xml:space="preserve">
+    <value>Import checks</value>
+  </data>
+  <data name="导入自检失败" xml:space="preserve">
+    <value>Import check failed</value>
+  </data>
+  <data name="导出命令" xml:space="preserve">
+    <value>Export commands</value>
+  </data>
+  <data name="导出完整配置或服务器清单" xml:space="preserve">
+    <value>Export a full backup or server list</value>
+  </data>
+  <data name="导出所示日志" xml:space="preserve">
+    <value>Export visible log</value>
+  </data>
+  <data name="导出配置" xml:space="preserve">
+    <value>Export configuration</value>
+  </data>
+  <data name="尚未检查" xml:space="preserve">
+    <value>Not checked</value>
+  </data>
+  <data name="展开或折叠" xml:space="preserve">
+    <value>Expand or collapse</value>
+  </data>
+  <data name="属性" xml:space="preserve">
+    <value>Properties</value>
+  </data>
+  <data name="工作台偏好保存失败" xml:space="preserve">
+    <value>Could not save workspace preferences</value>
+  </data>
+  <data name="已保存方案" xml:space="preserve">
+    <value>Plan saved</value>
+  </data>
+  <data name="已保留原配置" xml:space="preserve">
+    <value>Original settings kept</value>
+  </data>
+  <data name="已删除方案" xml:space="preserve">
+    <value>Plan deleted</value>
+  </data>
+  <data name="已取消" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="已取消创建文件夹" xml:space="preserve">
+    <value>Folder creation cancelled</value>
+  </data>
+  <data name="已取消删除" xml:space="preserve">
+    <value>Deletion cancelled</value>
+  </data>
+  <data name="已完成" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="已导出服务器列表" xml:space="preserve">
+    <value>Servers exported</value>
+  </data>
+  <data name="已暂停" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="已暂停采样" xml:space="preserve">
+    <value>Monitoring paused</value>
+  </data>
+  <data name="已更新部署包路径" xml:space="preserve">
+    <value>Package source updated</value>
+  </data>
+  <data name="已有分组" xml:space="preserve">
+    <value>Existing groups</value>
+  </data>
+  <data name="已用" xml:space="preserve">
+    <value>Used</value>
+  </data>
+  <data name="已跳过" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="已连接" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="已部署" xml:space="preserve">
+    <value>Deployed</value>
+  </data>
+  <data name="已配置" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="已重新读取磁盘清单" xml:space="preserve">
+    <value>Disk inventory refreshed</value>
+  </data>
+  <data name="常用目录" xml:space="preserve">
+    <value>Favorites</value>
+  </data>
+  <data name="应用" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="应用到服务器草稿" xml:space="preserve">
+    <value>Apply to server draft</value>
+  </data>
+  <data name="应用到本次其余冲突" xml:space="preserve">
+    <value>Apply to remaining conflicts in this transfer</value>
+  </data>
+  <data name="应用管理" xml:space="preserve">
+    <value>Application</value>
+  </data>
+  <data name="开始时间" xml:space="preserve">
+    <value>Start time</value>
+  </data>
+  <data name="开始部署" xml:space="preserve">
+    <value>Deploy</value>
+  </data>
+  <data name="开机自启" xml:space="preserve">
+    <value>Auto-start</value>
+  </data>
+  <data name="异常" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="异常退出自动重启" xml:space="preserve">
+    <value>Restart on failure</value>
+  </data>
+  <data name="异常重启" xml:space="preserve">
+    <value>Restart on failure</value>
+  </data>
+  <data name="当前" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="当前为只读模式" xml:space="preserve">
+    <value>Read-only mode</value>
+  </data>
+  <data name="当前发布版本" xml:space="preserve">
+    <value>Current release</value>
+  </data>
+  <data name="当前服务器专属配置" xml:space="preserve">
+    <value>Server-specific settings</value>
+  </data>
+  <data name="当前服务器预览" xml:space="preserve">
+    <value>Current server preview</value>
+  </data>
+  <data name="当前服务状态" xml:space="preserve">
+    <value>Service status</value>
+  </data>
+  <data name="当前版本" xml:space="preserve">
+    <value>Current release</value>
+  </data>
+  <data name="当前监听端口" xml:space="preserve">
+    <value>Configured port</value>
+  </data>
+  <data name="当前项目范围" xml:space="preserve">
+    <value>Current scope</value>
+  </data>
+  <data name="待核对" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="待连接" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="快捷" xml:space="preserve">
+    <value>Quick</value>
+  </data>
+  <data name="快捷命令" xml:space="preserve">
+    <value>Quick command</value>
+  </data>
+  <data name="快捷命令编辑器" xml:space="preserve">
+    <value>Quick command editor</value>
+  </data>
+  <data name="恢复上一版本" xml:space="preserve">
+    <value>Restore previous release</value>
+  </data>
+  <data name="恢复内置命令" xml:space="preserve">
+    <value>Restore built-ins</value>
+  </data>
+  <data name="恢复完成" xml:space="preserve">
+    <value>Restore complete</value>
+  </data>
+  <data name="恢复完整配置" xml:space="preserve">
+    <value>Restore full backup</value>
+  </data>
+  <data name="恢复继承" xml:space="preserve">
+    <value>Inherit</value>
+  </data>
+  <data name="成功" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="截止时间" xml:space="preserve">
+    <value>End time</value>
+  </data>
+  <data name="所有者" xml:space="preserve">
+    <value>Owner</value>
+  </data>
+  <data name="手动设置入口与版本" xml:space="preserve">
+    <value>Override entry and version</value>
+  </data>
+  <data name="手动配置" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="打开所在文件夹" xml:space="preserve">
+    <value>Open location</value>
+  </data>
+  <data name="打开文件夹" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="托盘设置" xml:space="preserve">
+    <value>Tray settings</value>
+  </data>
+  <data name="托盘诊断" xml:space="preserve">
+    <value>Tray diagnostics</value>
+  </data>
+  <data name="执行前确认" xml:space="preserve">
+    <value>Confirm before run</value>
+  </data>
+  <data name="执行日志与详情" xml:space="preserve">
+    <value>Execution log and details</value>
+  </data>
+  <data name="执行结果" xml:space="preserve">
+    <value>Results</value>
+  </data>
+  <data name="扩展盘" xml:space="preserve">
+    <value>Extra</value>
+  </data>
+  <data name="批次并发" xml:space="preserve">
+    <value>Parallel</value>
+  </data>
+  <data name="批量操作" xml:space="preserve">
+    <value>Batch actions</value>
+  </data>
+  <data name="批量运维" xml:space="preserve">
+    <value>Batch maintenance</value>
+  </data>
+  <data name="拖放文件或文件夹" xml:space="preserve">
+    <value>Drop files or folders</value>
+  </data>
+  <data name="按项目和分组查看" xml:space="preserve">
+    <value>Show projects and groups</value>
+  </data>
+  <data name="按项目和组选择设备" xml:space="preserve">
+    <value>Select servers by project and group</value>
+  </data>
+  <data name="接下来添加服务器" xml:space="preserve">
+    <value>Now add a server</value>
+  </data>
+  <data name="推后部署" xml:space="preserve">
+    <value>Move later</value>
+  </data>
+  <data name="提前部署" xml:space="preserve">
+    <value>Move earlier</value>
+  </data>
+  <data name="搜索" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="搜索快捷命令" xml:space="preserve">
+    <value>Search commands</value>
+  </data>
+  <data name="搜索部署包" xml:space="preserve">
+    <value>Search packages</value>
+  </data>
+  <data name="撤销文本修改" xml:space="preserve">
+    <value>Discard text edits</value>
+  </data>
+  <data name="操作失败" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="支持多选与嵌套目录" xml:space="preserve">
+    <value>Includes subfolders</value>
+  </data>
+  <data name="收藏" xml:space="preserve">
+    <value>Favorite</value>
+  </data>
+  <data name="收藏或取消收藏当前目录" xml:space="preserve">
+    <value>Toggle favorite folder</value>
+  </data>
+  <data name="收起详情" xml:space="preserve">
+    <value>Close details</value>
+  </data>
+  <data name="收集日志" xml:space="preserve">
+    <value>Collect logs</value>
+  </data>
+  <data name="数据盘" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="整盘容量" xml:space="preserve">
+    <value>Drive capacity</value>
+  </data>
+  <data name="文件" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="文件传输" xml:space="preserve">
+    <value>File transfer</value>
+  </data>
+  <data name="文件传输完成" xml:space="preserve">
+    <value>Transfer completed</value>
+  </data>
+  <data name="文件传输通知" xml:space="preserve">
+    <value>File transfers</value>
+  </data>
+  <data name="文件夹" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="文件系统容量" xml:space="preserve">
+    <value>Filesystem capacity</value>
+  </data>
+  <data name="新增命令" xml:space="preserve">
+    <value>New command</value>
+  </data>
+  <data name="新建分组" xml:space="preserve">
+    <value>New group</value>
+  </data>
+  <data name="新建子分组" xml:space="preserve">
+    <value>New subgroup</value>
+  </data>
+  <data name="新建子文件夹" xml:space="preserve">
+    <value>New subfolder</value>
+  </data>
+  <data name="新建并勾选部署包" xml:space="preserve">
+    <value>Create and select package</value>
+  </data>
+  <data name="新建文件夹" xml:space="preserve">
+    <value>New folder</value>
+  </data>
+  <data name="方案名" xml:space="preserve">
+    <value>Plan name</value>
+  </data>
+  <data name="无效分组清单" xml:space="preserve">
+    <value>Invalid group list</value>
+  </data>
+  <data name="无效的访问地址" xml:space="preserve">
+    <value>Invalid web address</value>
+  </data>
+  <data name="无法打开默认浏览器" xml:space="preserve">
+    <value>Could not open the default browser</value>
+  </data>
+  <data name="无法确认线上版本" xml:space="preserve">
+    <value>Cannot verify the current release</value>
+  </data>
+  <data name="无法确认认证提示" xml:space="preserve">
+    <value>Unrecognized authentication prompt</value>
+  </data>
+  <data name="无法识别远端架构或运行环境" xml:space="preserve">
+    <value>Unexpected architecture or runtime result</value>
+  </data>
+  <data name="无线" xml:space="preserve">
+    <value>Wi-Fi</value>
+  </data>
+  <data name="日志时间" xml:space="preserve">
+    <value>Log interval</value>
+  </data>
+  <data name="时间同步状态" xml:space="preserve">
+    <value>Time synchronization</value>
+  </data>
+  <data name="显存" xml:space="preserve">
+    <value>VRAM</value>
+  </data>
+  <data name="显示主窗口" xml:space="preserve">
+    <value>Show main window</value>
+  </data>
+  <data name="显示全部日志" xml:space="preserve">
+    <value>Show all logs</value>
+  </data>
+  <data name="显示或收起磁盘详情" xml:space="preserve">
+    <value>Toggle disk details</value>
+  </data>
+  <data name="暂停传输" xml:space="preserve">
+    <value>Pause transfer</value>
+  </data>
+  <data name="暂停传输并保存进度" xml:space="preserve">
+    <value>Pause and save progress</value>
+  </data>
+  <data name="暂停日志滚动" xml:space="preserve">
+    <value>Pause log updates</value>
+  </data>
+  <data name="暂停采样" xml:space="preserve">
+    <value>Pause monitoring</value>
+  </data>
+  <data name="暂无匹配命令" xml:space="preserve">
+    <value>No commands found</value>
+  </data>
+  <data name="暂无记录" xml:space="preserve">
+    <value>No release</value>
+  </data>
+  <data name="更多操作" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="最小化到托盘" xml:space="preserve">
+    <value>Minimize to tray</value>
+  </data>
+  <data name="最近一小时" xml:space="preserve">
+    <value>Last hour</value>
+  </data>
+  <data name="最近三天" xml:space="preserve">
+    <value>Last 3 days</value>
+  </data>
+  <data name="最近使用" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="最近服务日志" xml:space="preserve">
+    <value>Recent service log</value>
+  </data>
+  <data name="最近系统日志" xml:space="preserve">
+    <value>Recent system log</value>
+  </data>
+  <data name="最长七天" xml:space="preserve">
+    <value>Up to 7 days</value>
+  </data>
+  <data name="有线" xml:space="preserve">
+    <value>Ethernet</value>
+  </data>
+  <data name="服务与环境" xml:space="preserve">
+    <value>Service &amp; env</value>
+  </data>
+  <data name="服务名" xml:space="preserve">
+    <value>Service</value>
+  </data>
+  <data name="服务器" xml:space="preserve">
+    <value>Servers</value>
+  </data>
+  <data name="服务器与部署包清单" xml:space="preserve">
+    <value>Server and package manifest</value>
+  </data>
+  <data name="服务器专属配置" xml:space="preserve">
+    <value>Server-specific settings</value>
+  </data>
+  <data name="服务器专属配置为空或未关联对应部署包" xml:space="preserve">
+    <value>Empty override or package not assigned to this server</value>
+  </data>
+  <data name="服务器信息" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="服务器列表" xml:space="preserve">
+    <value>Servers</value>
+  </data>
+  <data name="服务器忙" xml:space="preserve">
+    <value>Server busy</value>
+  </data>
+  <data name="服务器清单或本机配置备份" xml:space="preserve">
+    <value>Server manifest or local backup</value>
+  </data>
+  <data name="服务状态" xml:space="preserve">
+    <value>Service status</value>
+  </data>
+  <data name="服务管理与日志" xml:space="preserve">
+    <value>Services and logs</value>
+  </data>
+  <data name="服务诊断" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="未信任主机" xml:space="preserve">
+    <value>Host not trusted</value>
+  </data>
+  <data name="未关联此部署包" xml:space="preserve">
+    <value>Package not assigned</value>
+  </data>
+  <data name="未分组" xml:space="preserve">
+    <value>Ungrouped</value>
+  </data>
+  <data name="未发现磁盘" xml:space="preserve">
+    <value>No disks found</value>
+  </data>
+  <data name="未挂载" xml:space="preserve">
+    <value>Unmounted</value>
+  </data>
+  <data name="未指定项目" xml:space="preserve">
+    <value>No project</value>
+  </data>
+  <data name="未生效" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="未知" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="未知任务" xml:space="preserve">
+    <value>Unknown task</value>
+  </data>
+  <data name="未统计子项" xml:space="preserve">
+    <value>Contents not counted</value>
+  </data>
+  <data name="未读取到主机指纹" xml:space="preserve">
+    <value>No host fingerprint received</value>
+  </data>
+  <data name="未连接" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="未通过" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="本地时间" xml:space="preserve">
+    <value>Local time</value>
+  </data>
+  <data name="本地检查通过" xml:space="preserve">
+    <value>Local check passed</value>
+  </data>
+  <data name="本地项目" xml:space="preserve">
+    <value>Local project</value>
+  </data>
+  <data name="本机回环" xml:space="preserve">
+    <value>Loopback</value>
+  </data>
+  <data name="本机监听端口" xml:space="preserve">
+    <value>Local listeners</value>
+  </data>
+  <data name="本机网络连接已断开" xml:space="preserve">
+    <value>Local network link down</value>
+  </data>
+  <data name="权限" xml:space="preserve">
+    <value>Permissions</value>
+  </data>
+  <data name="查看传输队列" xml:space="preserve">
+    <value>View transfer queue</value>
+  </data>
+  <data name="查看服务状态" xml:space="preserve">
+    <value>Service status</value>
+  </data>
+  <data name="查看部署" xml:space="preserve">
+    <value>View deployment</value>
+  </data>
+  <data name="标签" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="标签文本过长" xml:space="preserve">
+    <value>Tag list is too long</value>
+  </data>
+  <data name="核对批量运维清单" xml:space="preserve">
+    <value>Review batch maintenance</value>
+  </data>
+  <data name="检查并应用" xml:space="preserve">
+    <value>Review and apply</value>
+  </data>
+  <data name="正在下载系统依赖" xml:space="preserve">
+    <value>Downloading system dependencies</value>
+  </data>
+  <data name="正在准备部署包" xml:space="preserve">
+    <value>Preparing package</value>
+  </data>
+  <data name="正在取消" xml:space="preserve">
+    <value>Cancelling</value>
+  </data>
+  <data name="正在复检运行时和系统依赖" xml:space="preserve">
+    <value>Verifying the runtime and system dependencies</value>
+  </data>
+  <data name="正在安装系统依赖" xml:space="preserve">
+    <value>Installing system dependencies</value>
+  </data>
+  <data name="正在暂停" xml:space="preserve">
+    <value>Pausing</value>
+  </data>
+  <data name="正在解包系统依赖" xml:space="preserve">
+    <value>Unpacking system dependencies</value>
+  </data>
+  <data name="正在配置系统依赖" xml:space="preserve">
+    <value>Configuring system dependencies</value>
+  </data>
+  <data name="正在重新检测依赖" xml:space="preserve">
+    <value>Rechecking dependencies</value>
+  </data>
+  <data name="正常" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="此目录为空" xml:space="preserve">
+    <value>This folder is empty</value>
+  </data>
+  <data name="每个服务保留的备份数" xml:space="preserve">
+    <value>Backups per service</value>
+  </data>
+  <data name="比对数据不完整" xml:space="preserve">
+    <value>Incomplete comparison</value>
+  </data>
+  <data name="没有匹配的部署包" xml:space="preserve">
+    <value>No matching packages</value>
+  </data>
+  <data name="没有匹配项" xml:space="preserve">
+    <value>No matches</value>
+  </data>
+  <data name="没有可导出的部署包" xml:space="preserve">
+    <value>No packages to export</value>
+  </data>
+  <data name="没有符合条件的服务器" xml:space="preserve">
+    <value>No matching targets</value>
+  </data>
+  <data name="沿用应用设置" xml:space="preserve">
+    <value>Application default</value>
+  </data>
+  <data name="测试连接" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="浏览器访问" xml:space="preserve">
+    <value>Open in browser</value>
+  </data>
+  <data name="消息通知" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="添加多个文件" xml:space="preserve">
+    <value>Add files</value>
+  </data>
+  <data name="添加快捷命令" xml:space="preserve">
+    <value>New quick command</value>
+  </data>
+  <data name="添加或选择一台服务器" xml:space="preserve">
+    <value>Add or select a server</value>
+  </data>
+  <data name="添加服务器" xml:space="preserve">
+    <value>Add server</value>
+  </data>
+  <data name="添加部署包" xml:space="preserve">
+    <value>Add package</value>
+  </data>
+  <data name="清单为空或超出限制" xml:space="preserve">
+    <value>Empty or oversized manifest</value>
+  </data>
+  <data name="清单缺少部署包或服务器列表" xml:space="preserve">
+    <value>The manifest must provide Packages and Servers</value>
+  </data>
+  <data name="清空搜索" xml:space="preserve">
+    <value>Clear search</value>
+  </data>
+  <data name="清空日志" xml:space="preserve">
+    <value>Clear log</value>
+  </data>
+  <data name="清空输出" xml:space="preserve">
+    <value>Clear output</value>
+  </data>
+  <data name="清空队列" xml:space="preserve">
+    <value>Clear queue</value>
+  </data>
+  <data name="清除已保存指纹" xml:space="preserve">
+    <value>Clear trusted host key</value>
+  </data>
+  <data name="温度" xml:space="preserve">
+    <value>Temperature</value>
+  </data>
+  <data name="演示模式不保存" xml:space="preserve">
+    <value>Preview is read-only</value>
+  </data>
+  <data name="版本号不同" xml:space="preserve">
+    <value>Different versions</value>
+  </data>
+  <data name="版本号和入口文件一致" xml:space="preserve">
+    <value>Matching versions and entry binaries</value>
+  </data>
+  <data name="版本号未知" xml:space="preserve">
+    <value>Unknown version</value>
+  </data>
+  <data name="版本摘要异常" xml:space="preserve">
+    <value>Invalid release digest</value>
+  </data>
+  <data name="版本标识异常" xml:space="preserve">
+    <value>Invalid release number</value>
+  </data>
+  <data name="版本记录" xml:space="preserve">
+    <value>Versions</value>
+  </data>
+  <data name="版本记录格式异常" xml:space="preserve">
+    <value>Invalid release information</value>
+  </data>
+  <data name="状态" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="环境变量" xml:space="preserve">
+    <value>Environment</value>
+  </data>
+  <data name="环境预检" xml:space="preserve">
+    <value>Preflight</value>
+  </data>
+  <data name="生产线" xml:space="preserve">
+    <value>Line</value>
+  </data>
+  <data name="生成部署包" xml:space="preserve">
+    <value>Build ZIP</value>
+  </data>
+  <data name="用户级" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="监听地址" xml:space="preserve">
+    <value>Listen URL</value>
+  </data>
+  <data name="目录" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="目录树" xml:space="preserve">
+    <value>Tree</value>
+  </data>
+  <data name="目标" xml:space="preserve">
+    <value>Target</value>
+  </data>
+  <data name="目标文件" xml:space="preserve">
+    <value>Destination file</value>
+  </data>
+  <data name="目标文件已存在" xml:space="preserve">
+    <value>Destination already exists</value>
+  </data>
+  <data name="目标设备" xml:space="preserve">
+    <value>Servers</value>
+  </data>
+  <data name="目标部署包" xml:space="preserve">
+    <value>Target package</value>
+  </data>
+  <data name="确认" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="确认临时挂载" xml:space="preserve">
+    <value>Confirm temporary mount</value>
+  </data>
+  <data name="确认删除非空文件夹" xml:space="preserve">
+    <value>Delete non-empty folder?</value>
+  </data>
+  <data name="确认导入来源" xml:space="preserve">
+    <value>Confirm import source</value>
+  </data>
+  <data name="确认导出部署配置" xml:space="preserve">
+    <value>Confirm configuration export</value>
+  </data>
+  <data name="确认并执行本次清单" xml:space="preserve">
+    <value>Confirm this plan and run</value>
+  </data>
+  <data name="确认执行" xml:space="preserve">
+    <value>Confirm and run</value>
+  </data>
+  <data name="确认执行快捷命令" xml:space="preserve">
+    <value>Confirm quick command</value>
+  </data>
+  <data name="确认批量部署" xml:space="preserve">
+    <value>Confirm batch deployment</value>
+  </data>
+  <data name="磁盘" xml:space="preserve">
+    <value>Disks</value>
+  </data>
+  <data name="磁盘与挂载" xml:space="preserve">
+    <value>Disks &amp; mounts</value>
+  </data>
+  <data name="磁盘与挂载点" xml:space="preserve">
+    <value>Disks and mounts</value>
+  </data>
+  <data name="磁盘健康状态" xml:space="preserve">
+    <value>Disk health</value>
+  </data>
+  <data name="磁盘和分区" xml:space="preserve">
+    <value>Disks and partitions</value>
+  </data>
+  <data name="磁盘详情" xml:space="preserve">
+    <value>Disk details</value>
+  </data>
+  <data name="磁盘读取超时" xml:space="preserve">
+    <value>Disk read timed out</value>
+  </data>
+  <data name="禁用开机自启" xml:space="preserve">
+    <value>Disable at boot</value>
+  </data>
+  <data name="禁用登录自启" xml:space="preserve">
+    <value>Disable at login</value>
+  </data>
+  <data name="离线" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="离线演示" xml:space="preserve">
+    <value>Offline preview</value>
+  </data>
+  <data name="离线预览" xml:space="preserve">
+    <value>Offline preview</value>
+  </data>
+  <data name="移出队列" xml:space="preserve">
+    <value>Remove from queue</value>
+  </data>
+  <data name="移到队首" xml:space="preserve">
+    <value>Move to top</value>
+  </data>
+  <data name="移动分组" xml:space="preserve">
+    <value>Move group</value>
+  </data>
+  <data name="移动到分组" xml:space="preserve">
+    <value>Move to group</value>
+  </data>
+  <data name="移除" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="移除命令" xml:space="preserve">
+    <value>Remove command</value>
+  </data>
+  <data name="移除快捷命令" xml:space="preserve">
+    <value>Remove command</value>
+  </data>
+  <data name="移除本地记录" xml:space="preserve">
+    <value>Remove local record</value>
+  </data>
+  <data name="移除本地部署包" xml:space="preserve">
+    <value>Remove local package</value>
+  </data>
+  <data name="立即上传" xml:space="preserve">
+    <value>Upload now</value>
+  </data>
+  <data name="符号链接" xml:space="preserve">
+    <value>Symbolic link</value>
+  </data>
+  <data name="等待下一次采样" xml:space="preserve">
+    <value>Waiting for next sample</value>
+  </data>
+  <data name="等待中" xml:space="preserve">
+    <value>Queued</value>
+  </data>
+  <data name="等待发布配置" xml:space="preserve">
+    <value>Waiting for package settings</value>
+  </data>
+  <data name="管理文件" xml:space="preserve">
+    <value>Managing files</value>
+  </data>
+  <data name="类型" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="粘贴完整配置" xml:space="preserve">
+    <value>Paste entire unit</value>
+  </data>
+  <data name="系统" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="系统与硬件" xml:space="preserve">
+    <value>System &amp; hardware</value>
+  </data>
+  <data name="系统快照数据不完整" xml:space="preserve">
+    <value>Incomplete system snapshot</value>
+  </data>
+  <data name="系统托盘" xml:space="preserve">
+    <value>System tray</value>
+  </data>
+  <data name="系统服务" xml:space="preserve">
+    <value>Service</value>
+  </data>
+  <data name="系统版本" xml:space="preserve">
+    <value>OS release</value>
+  </data>
+  <data name="系统盘" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="系统管理" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="系统级" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="继续上次传输" xml:space="preserve">
+    <value>Resume last transfer</value>
+  </data>
+  <data name="继续传输" xml:space="preserve">
+    <value>Resume transfer</value>
+  </data>
+  <data name="继续传输到原目录" xml:space="preserve">
+    <value>Resume to original destination</value>
+  </data>
+  <data name="继续显示最新日志" xml:space="preserve">
+    <value>Resume log updates</value>
+  </data>
+  <data name="继续采样" xml:space="preserve">
+    <value>Resume monitoring</value>
+  </data>
+  <data name="编辑或应用配置" xml:space="preserve">
+    <value>Edit or apply unit</value>
+  </data>
+  <data name="编辑服务器" xml:space="preserve">
+    <value>Edit server</value>
+  </data>
+  <data name="编辑部署包" xml:space="preserve">
+    <value>Edit package</value>
+  </data>
+  <data name="缺少有效的运行时清单" xml:space="preserve">
+    <value>Missing valid runtime manifest</value>
+  </data>
+  <data name="缺少有效的部署包关联" xml:space="preserve">
+    <value>Missing or invalid package references</value>
+  </data>
+  <data name="网卡" xml:space="preserve">
+    <value>Adapters</value>
+  </data>
+  <data name="网卡流量" xml:space="preserve">
+    <value>Interface traffic</value>
+  </data>
+  <data name="网桥" xml:space="preserve">
+    <value>Bridge</value>
+  </data>
+  <data name="网络" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="自动" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="自定义" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="虚拟网卡" xml:space="preserve">
+    <value>Virtual</value>
+  </data>
+  <data name="覆盖已有文件" xml:space="preserve">
+    <value>Overwrite the existing file</value>
+  </data>
+  <data name="覆盖方案" xml:space="preserve">
+    <value>Replace plan</value>
+  </data>
+  <data name="解压中" xml:space="preserve">
+    <value>Extracting</value>
+  </data>
+  <data name="解压到新文件夹" xml:space="preserve">
+    <value>Extract to new folder</value>
+  </data>
+  <data name="设为上传目录" xml:space="preserve">
+    <value>Set upload folder</value>
+  </data>
+  <data name="设置" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="设置网络" xml:space="preserve">
+    <value>Updating network</value>
+  </data>
+  <data name="说明" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="请先在服务器中解除此包的关联" xml:space="preserve">
+    <value>Unlink this package from servers first</value>
+  </data>
+  <data name="请先测试连接并确认指纹" xml:space="preserve">
+    <value>Test connection and verify host key first</value>
+  </data>
+  <data name="请检查服务器地址和部署包的监听端口" xml:space="preserve">
+    <value>Check the server address and package listening port</value>
+  </data>
+  <data name="请等待当前任务结束后修改包" xml:space="preserve">
+    <value>Wait for running tasks before changing packages</value>
+  </data>
+  <data name="请选择服务器" xml:space="preserve">
+    <value>Select a server</value>
+  </data>
+  <data name="读写" xml:space="preserve">
+    <value>I/O</value>
+  </data>
+  <data name="负载与占用" xml:space="preserve">
+    <value>System load</value>
+  </data>
+  <data name="资源快照" xml:space="preserve">
+    <value>Resource snapshot</value>
+  </data>
+  <data name="资源监控" xml:space="preserve">
+    <value>Resources</value>
+  </data>
+  <data name="资源采样失败" xml:space="preserve">
+    <value>Sampling failed</value>
+  </data>
+  <data name="路径" xml:space="preserve">
+    <value>Path</value>
+  </data>
+  <data name="跳过此文件" xml:space="preserve">
+    <value>Skip this file</value>
+  </data>
+  <data name="转速" xml:space="preserve">
+    <value>Rotation</value>
+  </data>
+  <data name="软件版本" xml:space="preserve">
+    <value>Software versions</value>
+  </data>
+  <data name="输入命令" xml:space="preserve">
+    <value>Command input</value>
+  </data>
+  <data name="输出摘要" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="运维任务" xml:space="preserve">
+    <value>Tasks</value>
+  </data>
+  <data name="运维历史" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="运维方案" xml:space="preserve">
+    <value>Maintenance plan</value>
+  </data>
+  <data name="运维结果" xml:space="preserve">
+    <value>Maintenance results</value>
+  </data>
+  <data name="运行中" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="运行日志" xml:space="preserve">
+    <value>Activity log</value>
+  </data>
+  <data name="运行时列表" xml:space="preserve">
+    <value>Installed runtimes</value>
+  </data>
+  <data name="运行时间" xml:space="preserve">
+    <value>Uptime</value>
+  </data>
+  <data name="运行框架" xml:space="preserve">
+    <value>Runtime</value>
+  </data>
+  <data name="运行环境" xml:space="preserve">
+    <value>Runtime</value>
+  </data>
+  <data name="运行配置" xml:space="preserve">
+    <value>Runtime settings</value>
+  </data>
+  <data name="运行配置过大" xml:space="preserve">
+    <value>Runtime config too large</value>
+  </data>
+  <data name="返回本批次执行日志" xml:space="preserve">
+    <value>Back to batch log</value>
+  </data>
+  <data name="远端环境" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="连接" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="连接中" xml:space="preserve">
+    <value>Connecting</value>
+  </data>
+  <data name="连接中断" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="连接中断通知" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="连接已取消" xml:space="preserve">
+    <value>Connection cancelled</value>
+  </data>
+  <data name="连接恢复" xml:space="preserve">
+    <value>Reconnected</value>
+  </data>
+  <data name="连接恢复通知" xml:space="preserve">
+    <value>Reconnected</value>
+  </data>
+  <data name="连接断开" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="连接测试已取消" xml:space="preserve">
+    <value>SSH test cancelled</value>
+  </data>
+  <data name="退出程序" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="选为当前服务" xml:space="preserve">
+    <value>Select service</value>
+  </data>
+  <data name="选择下载目录" xml:space="preserve">
+    <value>Select download folder</value>
+  </data>
+  <data name="选择允许批量执行的命令" xml:space="preserve">
+    <value>Choose a batch-enabled command</value>
+  </data>
+  <data name="选择全部匹配的服务器" xml:space="preserve">
+    <value>Select all matching servers</value>
+  </data>
+  <data name="选择已有分组" xml:space="preserve">
+    <value>Pick a group</value>
+  </data>
+  <data name="选择要上传的文件" xml:space="preserve">
+    <value>Select files to upload</value>
+  </data>
+  <data name="选择要上传的文件夹" xml:space="preserve">
+    <value>Select folders to upload</value>
+  </data>
+  <data name="选择部署包" xml:space="preserve">
+    <value>Packages</value>
+  </data>
+  <data name="通电时间" xml:space="preserve">
+    <value>Power-on time</value>
+  </data>
+  <data name="通过" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="部分显卡暂无读数" xml:space="preserve">
+    <value>Missing GPU readings</value>
+  </data>
+  <data name="部分跳过" xml:space="preserve">
+    <value>Partial</value>
+  </data>
+  <data name="部署" xml:space="preserve">
+    <value>Deploy</value>
+  </data>
+  <data name="部署中" xml:space="preserve">
+    <value>Deploying</value>
+  </data>
+  <data name="部署任务" xml:space="preserve">
+    <value>Deployments</value>
+  </data>
+  <data name="部署包" xml:space="preserve">
+    <value>Packages</value>
+  </data>
+  <data name="部署包与启动地址" xml:space="preserve">
+    <value>Package and endpoint</value>
+  </data>
+  <data name="部署包名称已存在" xml:space="preserve">
+    <value>Duplicate package name</value>
+  </data>
+  <data name="部署失败" xml:space="preserve">
+    <value>Deployment failed</value>
+  </data>
+  <data name="部署失败通知" xml:space="preserve">
+    <value>Deployment failed</value>
+  </data>
+  <data name="部署完成" xml:space="preserve">
+    <value>Deployment completed</value>
+  </data>
+  <data name="部署成功" xml:space="preserve">
+    <value>Deployment succeeded</value>
+  </data>
+  <data name="部署成功通知" xml:space="preserve">
+    <value>Deployment succeeded</value>
+  </data>
+  <data name="部署预检" xml:space="preserve">
+    <value>Preflight</value>
+  </data>
+  <data name="采集" xml:space="preserve">
+    <value>Capture</value>
+  </data>
+  <data name="重启当前服务" xml:space="preserve">
+    <value>Restart service</value>
+  </data>
+  <data name="重启服务" xml:space="preserve">
+    <value>Restart service</value>
+  </data>
+  <data name="重命名" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="重命名分组" xml:space="preserve">
+    <value>Rename group</value>
+  </data>
+  <data name="重命名项目" xml:space="preserve">
+    <value>Rename project</value>
+  </data>
+  <data name="重新定位部署包" xml:space="preserve">
+    <value>Locate package</value>
+  </data>
+  <data name="重新核对主机指纹" xml:space="preserve">
+    <value>Reset host trust</value>
+  </data>
+  <data name="重新读取所有网卡" xml:space="preserve">
+    <value>Refresh adapters</value>
+  </data>
+  <data name="重新读取磁盘" xml:space="preserve">
+    <value>Refresh disks</value>
+  </data>
+  <data name="重新连接命令台" xml:space="preserve">
+    <value>Reconnect terminal</value>
+  </data>
+  <data name="重新部署" xml:space="preserve">
+    <value>Redeploy</value>
+  </data>
+  <data name="重试失败项" xml:space="preserve">
+    <value>Retry failures</value>
+  </data>
+  <data name="重试此项" xml:space="preserve">
+    <value>Retry item</value>
+  </data>
+  <data name="重载服务配置" xml:space="preserve">
+    <value>Reload service configuration</value>
+  </data>
+  <data name="需要本机绝对路径" xml:space="preserve">
+    <value>Use an absolute local path</value>
+  </data>
+  <data name="项目" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="项目文件检查失败" xml:space="preserve">
+    <value>Project file check failed</value>
+  </data>
+  <data name="项目范围" xml:space="preserve">
+    <value>Project scope</value>
+  </data>
+  <data name="预检中" xml:space="preserve">
+    <value>Checking</value>
+  </data>
+  <data name="预检结果" xml:space="preserve">
+    <value>Preflight results</value>
+  </data>
+  <data name="预检通过" xml:space="preserve">
+    <value>Preflight passed</value>
+  </data>
+  <data name="默认网关" xml:space="preserve">
+    <value>Gateway</value>
+  </data>
+</root>

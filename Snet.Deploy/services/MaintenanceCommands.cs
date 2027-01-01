@@ -61,9 +61,9 @@ internal static class MaintenanceCommands
         var command = step.Template!;
         if (!command.AllowBatch || command.ServiceAction != "" ||
             QuickTemplate.TerminalLine(command, target, step.PackageName, step.Version) != step.Command)
-            throw new InvalidDataException(Translate("命令内容已变化，请重新审核。", "Command changed. Review again."));
+            throw new InvalidDataException(App.Translate("CommandChangedReviewAgain"));
         if (command.RequiresVersion && await VersionAsync(remote, target, timeout, token).ConfigureAwait(false) != step.Version)
-            throw new InvalidDataException(Translate("线上版本已改变，请重新预览。", "Release changed. Preview again."));
+            throw new InvalidDataException(App.Translate("ReleaseChangedPreviewAgain"));
         var text = QuickTemplate.Expand(command, target, step.PackageName, step.Version).Replace("'", "'\\''");
         // 授权输入只进入 elevate；被执行的 shell 不能从 stdin 读取授权内容。
         var prefix = command.RequiresAdmin ? remote.AdminPrefix(true) : "";

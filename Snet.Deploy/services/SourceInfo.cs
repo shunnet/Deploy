@@ -16,9 +16,9 @@ public static class SourceInfo
     internal static string FailureDetail(Target settings, Exception error)
     {
         if (error is FileNotFoundException or DirectoryNotFoundException)
-            return Translate("项目或 ZIP 不存在，请重新选择本机路径", "Project or ZIP missing. Select a local file.");
-        var label = settings.IsZip ? Translate("ZIP 检查失败", "ZIP check failed")
-            : Translate("项目文件检查失败", "Project file check failed");
+            return App.Translate("ProjectOrZIPMissingSelectLocal");
+        var label = settings.IsZip ? App.Translate("ZIPCheckFailed")
+            : App.Translate("项目文件检查失败");
         return label + " · " + error.Message;
     }
 
@@ -41,7 +41,7 @@ public static class SourceInfo
         using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, MaxCharactersInDocument = 2097152 });
         var root = XDocument.Load(reader).Root!;
         if (root.Name.LocalName != "Project")
-            throw new InvalidDataException(Translate("项目文件缺少 Project 根节点", "Missing Project root in project file"));
+            throw new InvalidDataException(App.Translate("MissingProjectRootProjectFile"));
         return ((string?)root.Attribute("Sdk"))?.Split('/')[0].Equals("Microsoft.NET.Sdk.Web", StringComparison.OrdinalIgnoreCase) == true ||
             root.Descendants("FrameworkReference").Any(item => (string?)item.Attribute("Include") == "Microsoft.AspNetCore.App" &&
                 item.Attribute("Condition") == null && item.Parent?.Attribute("Condition") == null);
@@ -64,7 +64,7 @@ public static class SourceInfo
     static JsonDocument Runtime(ZipArchiveEntry? entry)
     {
         if (entry == null || entry.Length > 1024 * 1024)
-            throw new InvalidDataException(Translate("缺少有效的运行时清单", "Missing valid runtime manifest"));
+            throw new InvalidDataException(App.Translate("缺少有效的运行时清单"));
         using var stream = entry.Open();
         return JsonDocument.Parse(stream);
     }
@@ -75,7 +75,7 @@ public static class SourceInfo
     public static (string Entry, int Net) Detect(string file)
     {
         if (!IsLocalPath(file) || !File.Exists(file))
-            throw new FileNotFoundException(Translate("请选择本机项目或 ZIP", "Choose a local project or ZIP"));
+            throw new FileNotFoundException(App.Translate("ChooseLocalProjectOrZIP"));
         string entry;
         string? framework;
         if (file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
@@ -85,7 +85,7 @@ public static class SourceInfo
             var manifests = zip.Entries.Where(item => !item.FullName.Contains('/') && item.Name.EndsWith(suffix, StringComparison.Ordinal)
                 && zip.GetEntry(item.Name[..^suffix.Length] + ".dll") != null).Take(2).ToArray();
             if (manifests.Length != 1)
-                throw new InvalidDataException(Translate("ZIP 根目录未找到唯一入口", "No unique entry in ZIP root"));
+                throw new InvalidDataException(App.Translate("NoUniqueEntryZIPRoot"));
             entry = manifests[0].Name[..^suffix.Length] + ".dll";
             using var doc = Runtime(manifests[0]);
             framework = doc.RootElement.GetProperty("runtimeOptions").GetProperty("tfm").GetString();
@@ -100,10 +100,10 @@ public static class SourceInfo
             framework = frameworks.Length == 1 ? frameworks[0] : null;
         }
         else
-            throw new InvalidDataException(Translate("请选择 .csproj 或 .zip", "Choose .csproj or .zip"));
+            throw new InvalidDataException(App.Translate("ChooseSourceFile"));
         var match = Regex.Match(framework ?? "", @"^net(\d+)\.0$");
         if (!Regex.IsMatch(entry, @"\A[A-Za-z0-9_][A-Za-z0-9_.-]*\.dll\z") || !match.Success || !int.TryParse(match.Groups[1].Value, out int net))
-            throw new InvalidDataException(Translate("未能唯一识别入口或 .NET 版本", "Cannot determine a unique entry or .NET version"));
+            throw new InvalidDataException(App.Translate("CannotDetermineUniqueEntryOrNET"));
         return (entry, net);
     }
 

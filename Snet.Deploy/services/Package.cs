@@ -37,10 +37,10 @@ public static class Package
             string n = directory ? f.FullName[..^1] : f.FullName;
             var parts = n.Split('/');
             if (parts[0] is ".snet-version" or ".snet-files.json")
-                throw new InvalidDataException(Translate("ZIP 不允许包含部署工具的版本或清单文件", "Reserved deployment file in ZIP"));
+                throw new InvalidDataException(App.Translate("ReservedDeploymentFileZIP"));
             if (n.Contains('\\') || parts.Any(p => p is "" or "." or "..") || n.Contains('\0')
                 || ((f.ExternalAttributes >> 16) & 0xf000) == 0xa000 || !names.Add(n) || f.Length > 4L << 30 || (bytes += f.Length) > 8L << 30)
-                throw new InvalidDataException(Translate("ZIP 包含不安全路径、重复文件、链接或超出大小限制", "Unsafe ZIP path, duplicate, link or size limit exceeded"));
+                throw new InvalidDataException(App.Translate("UnsafeZIPPathDuplicateLinkOr"));
             if (directory)
                 directories.Add(n);
         }
@@ -53,19 +53,19 @@ public static class Package
             {
                 var parent = name.AsSpan(0, slash);
                 if (entries.Contains(parent) && !folders.Contains(parent))
-                    throw new InvalidDataException(Translate("ZIP 中文件与目录同名", "File type conflict in ZIP"));
+                    throw new InvalidDataException(App.Translate("FileTypeConflictZIP"));
             }
         }
         if (!names.Contains(entry) || directories.Contains(entry))
-            throw new InvalidDataException(Translate("ZIP 根目录未找到 ", "Missing in ZIP root: ") + entry);
-        var rc = zip.GetEntry(Path.ChangeExtension(entry, "runtimeconfig.json")) ?? throw new InvalidDataException(Translate("缺少 runtimeconfig.json", "Missing runtimeconfig.json"));
+            throw new InvalidDataException(App.Format("MissingZIPRootFormat", entry));
+        var rc = zip.GetEntry(Path.ChangeExtension(entry, "runtimeconfig.json")) ?? throw new InvalidDataException(App.Translate("MissingRuntimeconfigJson"));
         if (rc.Length > 1024 * 1024)
-            throw new InvalidDataException(Translate("运行配置过大", "Runtime config too large"));
+            throw new InvalidDataException(App.Translate("运行配置过大"));
         using var stream = rc.Open();
         using var doc = JsonDocument.Parse(stream);
         var options = doc.RootElement.GetProperty("runtimeOptions");
         if (options.GetProperty("tfm").GetString() != "net" + net + ".0")
-            throw new InvalidDataException(Translate("发布包目标框架不匹配", "Target framework mismatch"));
+            throw new InvalidDataException(App.Translate("发布包目标框架不匹配"));
         return options.GetRawText().Contains("Microsoft.AspNetCore.App", StringComparison.Ordinal);
     }
 
@@ -77,7 +77,7 @@ public static class Package
         try { return Process.Start(info)!; }
         catch (System.ComponentModel.Win32Exception error) when (error.NativeErrorCode == 2)
         {
-            throw new InvalidOperationException(Translate("本机未找到 dotnet，请安装对应 .NET SDK 或选择发布 ZIP。", "Local dotnet missing. Install the matching .NET SDK or select a published ZIP."), error);
+            throw new InvalidOperationException(App.Translate("LocalDotnetMissingInstallMatchingNET"), error);
         }
     }
 
@@ -141,9 +141,9 @@ public static class Package
         var detail = diagnostics.Count == 0 ? output[^Math.Min(output.Length, limit)..].Trim()
             : string.Join(Environment.NewLine, diagnostics.Distinct());
         var hint = detail.Contains("NU1605", StringComparison.OrdinalIgnoreCase)
-            ? Translate("检测到 NuGet 包降级，请对齐项目直接引用与依赖链要求的版本。", "NuGet downgrade detected. Align direct references with transitive requirements.")
+            ? App.Translate("NuGetDowngradeDetectedAlignDirectReferences")
             : "";
-        return Translate("本地发布失败，尚未上传。", "Local publish failed before upload.") + hint
+        return App.Translate("LocalPublishFailedBeforeUpload") + hint
             + Environment.NewLine + detail[..Math.Min(detail.Length, limit)];
     }
 

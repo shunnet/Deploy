@@ -46,14 +46,14 @@ internal sealed record NetworkReceipt(string BootId, string[] Expected, string R
     public string Verify(string bootId, NetworkAdapterInfo adapter)
     {
         if (!adapter.Editable || Expected == null || Removed == null)
-            return Translate("无法核实已保存的网络配置。", "Cannot verify the saved configuration.");
+            return App.Translate("CannotVerifySavedConfiguration");
         if (!Expected.All(ip => adapter.ConfiguredAddresses.Contains(ip) && adapter.Addresses.Contains(ip)) ||
             Removed.Length > 0 && (adapter.ConfiguredAddresses.Contains(Removed) || adapter.Addresses.Contains(Removed)))
-            return Translate("固定地址与上次变更不一致，请核对运行和保存状态。", "Addresses differ from the last change. Review live and saved addresses.");
+            return App.Translate("AddressesDifferFromLastChangeReview");
         if (string.IsNullOrEmpty(bootId) || string.IsNullOrEmpty(BootId))
-            return Translate("地址已核对，未取得启动标识，无法判断是否重启。", "Verified addresses. Boot ID unavailable.");
+            return App.Translate("VerifiedAddressesBootIDUnavailable");
         return bootId == BootId
-            ? Translate("运行地址与配置已核对，重启后再次打开设置可复核。", "Live and saved addresses verified. Reopen after reboot to check again.")
-            : Translate("已在重启后复核运行地址与持久配置。", "Live and saved addresses verified after reboot.");
+            ? App.Translate("LiveSavedAddressesVerifiedReopenAfter")
+            : App.Translate("LiveSavedAddressesVerifiedAfterReboot");
     }
 }

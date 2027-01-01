@@ -120,9 +120,9 @@ internal static class NetworkChangeChecks
             !data.Contains(target.Secret) && !data.Contains(target.SudoPassword) &&
             !Directory.EnumerateFiles(Path.GetDirectoryName(path)!, "*.tmp").Any(), "network receipt atomically replaces previous data");
         string rebooted = Guid.NewGuid().ToString("D");
-        Require(saved.Verify(saved.BootId, adapter).Contains(Language.Translate("重启后再次", "Reopen after reboot")) &&
-            saved.Verify(rebooted, adapter).Contains(Language.Translate("已在重启后", "verified after reboot")) &&
-            saved.Verify("", adapter).Contains(Language.Translate("未取得启动标识", "Boot ID unavailable")),
+        Require(saved.Verify(saved.BootId, adapter) == App.Translate("LiveSavedAddressesVerifiedReopenAfter") &&
+            saved.Verify(rebooted, adapter) == App.Translate("LiveSavedAddressesVerifiedAfterReboot") &&
+            saved.Verify("", adapter) == App.Translate("VerifiedAddressesBootIDUnavailable"),
             "receipt distinguishes pending, completed and unknown reboot");
         foreach (var changed in new[]
         {
@@ -130,7 +130,7 @@ internal static class NetworkChangeChecks
             adapter with { Addresses = [.. adapter.Addresses, saved.Removed] },
             adapter with { ConfiguredAddresses = [.. adapter.ConfiguredAddresses, saved.Removed] }
         })
-            Require(saved.Verify(rebooted, changed).Contains(Language.Translate("不一致", "differ")),
+            Require(saved.Verify(rebooted, changed) == App.Translate("AddressesDifferFromLastChangeReview"),
                 "receipt detects absent expected address or unchanged removed address even after reboot");
     }
 
@@ -165,6 +165,11 @@ internal static class NetworkChangeChecks
         editor.Ip = snapshot.SshAddress;
         await editor.ApplyCommand.ExecuteAsync(null);
         Require(editor.Error.Length > 0 && calls.Count == 0, "editor blocks conflicting SSH address before submit");
+        var previousRows = main.Rows;
+        editor.Relocalize();
+        Require(ReferenceEquals(editor.Selected, main) && ReferenceEquals(previousRows, main.Rows) &&
+            editor.Editing && editor.Ip == snapshot.SshAddress && editor.Prefix == "24" && editor.Error.Length > 0 && calls.Count == 0,
+            "language refresh preserves the adapter, pending address and validation without submitting");
         editor.Selected = other;
         editor.AddCommand.Execute(null);
         editor.EditCommand.Execute(editable);

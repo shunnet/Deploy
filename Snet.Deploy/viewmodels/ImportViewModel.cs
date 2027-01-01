@@ -43,7 +43,7 @@ internal sealed class ImportViewModel(PortableWorkspace workspace, PortableWorks
         {
             var plan = await Task.Run(() => new ImportPlan(workspace, local.Servers, local.Packages, token), token);
             token.ThrowIfCancellationRequested();
-            string waiting = Translate("正在自检…", "Checking…");
+            string waiting = App.Translate("ValidatingImport");
             Rows = plan.Rows.Select(row => new ImportRowViewModel(row.Server, row.Error == "" ? waiting : row.Error,
                 false, false, row.PackageId)).ToArray();
             OnPropertyChanged(nameof(Rows));
@@ -71,7 +71,7 @@ internal sealed class ImportViewModel(PortableWorkspace workspace, PortableWorks
         catch (Exception) when (token.IsCancellationRequested) { }
         catch (Exception error)
         {
-            Rows = [new ImportRowViewModel(new Target { Name = Translate("导入自检失败", "Import check failed") }, error.Message, false, false)];
+            Rows = [new ImportRowViewModel(new Target { Name = App.Translate("导入自检失败") }, error.Message, false, false)];
             OnPropertyChanged(nameof(Rows));
         }
     }

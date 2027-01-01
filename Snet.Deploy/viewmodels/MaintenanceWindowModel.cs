@@ -20,16 +20,16 @@ internal sealed partial class MaintenanceWindowModel : BindNotify
         store = engine.Preview ? null : new MaintenanceStore(Config.Root);
         Targets = new(engine.Hosts);
         var projects = engine.Hosts.Select(server => server.Project).Distinct().ToArray();
-        var scope = projects.Length == 1 && projects[0] != "" ? projects[0] : Translate("当前项目范围", "Current scope");
-        Scope = scope + Translate($" · {engine.Hosts.Count} 台", $" · {engine.Hosts.Count} servers")
-            + (engine.Preview ? Translate(" · 离线预览", " · Offline preview") : "");
+        var scope = projects.Length == 1 && projects[0] != "" ? projects[0] : App.Translate("当前项目范围");
+        Scope = scope + App.Format("ServerCountSuffix", engine.Hosts.Count)
+            + (engine.Preview ? App.Translate("OfflinePreview") : "");
         Tasks = Enum.GetValues<MaintenanceTask>().OrderBy(task => MaintenanceEngine.IsServiceChange(task) || task == MaintenanceTask.QuickCommand)
             .Select(task => new MaintenanceTaskChoice(task, Toggle)).ToArray();
         Tasks.First(item => item.Task == MaintenanceTask.SystemInfo).Selected = true;
-        Packages = [new(Guid.Empty, Translate("未指定（版本检查时为全部关联包）", "Unspecified (all assigned for versions)")),
+        Packages = [new(Guid.Empty, App.Translate("UnspecifiedAllAssignedVersions")),
             .. engine.Packages.Select(item => new MaintenanceChoice(item.Id, item.Name))];
         Package = Packages[0];
-        Commands = [new(Guid.Empty, Translate("选择允许批量执行的命令", "Choose a batch-enabled command")),
+        Commands = [new(Guid.Empty, App.Translate("选择允许批量执行的命令")),
             .. engine.Commands.Select(item => new MaintenanceChoice(item.Id, item.Name))];
         command = Commands[0];
         range = Ranges[0];
@@ -40,7 +40,7 @@ internal sealed partial class MaintenanceWindowModel : BindNotify
         StopCommand = new RelayCommand(Cancel);
         ShowLogCommand = new RelayCommand(() => Selected = null);
         AppendLog(ActivityLog.Format("Info", DateTimeOffset.Now,
-            Translate("就绪。执行后可选择单条结果查看详情。", "Ready. Select a result after running to view details.")));
+            App.Translate("ReadySelectResultAfterRunningView")));
         ExportCommand = new AsyncRelayCommand(ExportAsync);
         SavePlanCommand = new AsyncRelayCommand(() => ChangePlanAsync(false));
         DeletePlanCommand = new AsyncRelayCommand(() => ChangePlanAsync(true));
@@ -85,8 +85,8 @@ internal sealed partial class MaintenanceWindowModel : BindNotify
     }
 
     /// <summary>日志时间范围选项。</summary>
-    public string[] Ranges { get; } = [Translate("最近一小时", "Last hour"), Translate("今天", "Today"),
-        Translate("最近三天", "Last 3 days"), Translate("自定义", "Custom")];
+    public string[] Ranges { get; } = [App.Translate("最近一小时"), App.Translate("今天"),
+        App.Translate("最近三天"), App.Translate("自定义")];
 
     /// <summary>当前日志时间范围。</summary>
     public string Range
@@ -109,9 +109,9 @@ internal sealed partial class MaintenanceWindowModel : BindNotify
     /// <summary>按发布策略界面提供可直接输入的并发、间隔和超时编辑器。</summary>
     public MaintenanceLimit[] Limits { get; } =
     [
-        new(Translate("批次并发", "Parallel"), PackIconKind.ServerNetwork, 1, 1, 12),
-        new(Translate("间隔 (s)", "Delay (s)"), PackIconKind.ClockOutline, 10, 0, 600),
-        new(Translate("超时 (s)", "Timeout (s)"), PackIconKind.TimerOutline, 60, 5, 600)
+        new(App.Translate("批次并发"), PackIconKind.ServerNetwork, 1, 1, 12),
+        new(App.Translate("DelayS"), PackIconKind.ClockOutline, 10, 0, 600),
+        new(App.Translate("TimeoutS"), PackIconKind.TimerOutline, 60, 5, 600)
     ];
 
     /// <summary>批次并发数。</summary>
@@ -153,7 +153,7 @@ internal sealed partial class MaintenanceWindowModel : BindNotify
 
     /// <summary>默认说明离线、忙碌和未绑定的处理方式。</summary>
     public string Status => Notice.Length > 0 ? Notice :
-        Translate("离线、忙碌或未关联部署包的设备会标记为跳过。", "Offline, busy or unassigned servers are marked as skipped.");
+        App.Translate("OfflineBusyOrUnassignedServersMarked");
 
     /// <summary>切换任务。修改服务和快捷命令独占，避免隐藏执行其他检查。</summary>
     /// <param name="choice">点击的任务。</param>
@@ -204,7 +204,7 @@ internal sealed partial class MaintenanceWindowModel : BindNotify
                 end = ParseTime(To);
             }
             if (start >= end || end > DateTimeOffset.Now.AddMinutes(1) || end - start > TimeSpan.FromDays(7))
-                throw new InvalidDataException(Translate("请选择过去的时间段，最长 7 天。", "Select a past interval of up to 7 days."));
+                throw new InvalidDataException(App.Translate("SelectPastIntervalUp7Days"));
         }
         var options = new MaintenanceOptions
         {
@@ -215,11 +215,11 @@ internal sealed partial class MaintenanceWindowModel : BindNotify
             TimeoutSeconds = Timeout, StopOnFailure = StopOnFailure
         };
         if (options.Tasks.Length == 0)
-            throw new InvalidDataException(Translate("请选择任务。", "Choose a task."));
+            throw new InvalidDataException(App.Translate("ChooseTask"));
         if (ShowCommand && options.QuickCommandId == Guid.Empty)
-            throw new InvalidDataException(Translate("请选择快捷命令。", "Choose a quick command."));
+            throw new InvalidDataException(App.Translate("ChooseQuickCommand"));
         if (options.PackageId == Guid.Empty && options.Tasks.Any(task => engine.RequiresPackage(task, options.QuickCommandId)))
-            throw new InvalidDataException(Translate("请先选择部署包。", "Choose a package first."));
+            throw new InvalidDataException(App.Translate("ChoosePackageFirst"));
         return options;
     }
 
@@ -235,7 +235,7 @@ internal sealed partial class MaintenanceWindowModel : BindNotify
     {
         if (!DateTime.TryParseExact(text.Trim(), "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
             || TimeZoneInfo.Local.IsInvalidTime(date) || TimeZoneInfo.Local.IsAmbiguousTime(date))
-            throw new InvalidDataException(Translate("请填写有效本地时间 yyyy-MM-dd HH:mm。", "Enter a valid local time using yyyy-MM-dd HH:mm."));
+            throw new InvalidDataException(App.Translate("EnterValidLocalTimeUsingYyyy"));
         return new(date);
     }
 }

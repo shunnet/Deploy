@@ -373,11 +373,11 @@ internal static class PreviewChecks
     /// <returns>完成按钮交互验证的任务。</returns>
     static async Task CheckMessageBoxAsync(MainWindow window, IDesktopDialogs dialogs, bool confirm)
     {
-        var title = Translate("核对 SSH 主机指纹", "Verify SSH host key");
+        var title = App.Translate("VerifySSHHostKey");
         var message = new Target { Host = "192.0.2.1" }.HostKeyPrompt("DEMO000000000000000000000000000000000000000");
         if (confirm)
         {
-            title = Translate("确认批量部署", "Confirm batch deployment");
+            title = App.Translate("确认批量部署");
             message = string.Join("\n", Enumerable.Range(1, 100).Select(i => $"Demo {i} · 192.0.2.{i} / monitor.service, worker.service"));
         }
         var pending = dialogs.ConfirmAsync(title, message);
@@ -1035,7 +1035,7 @@ internal static class PreviewChecks
             throw new InvalidOperationException("Unexpected initial package warning or assignment");
         try
         {
-            package.SourceProblem = Translate("项目或 ZIP 不存在", "Project or ZIP missing");
+            package.SourceProblem = App.Translate("ProjectOrZIPMissing");
             await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             window.UpdateLayout();
             if (!warning.IsVisible || !warning.IsEnabled || warning.CommandParameter != package ||
@@ -1919,7 +1919,7 @@ internal static class PreviewChecks
         const string sample = "sample-only";
         CheckTerminalButton(panel, panel.SendButton);
         var input = panel.SudoInput;
-        shell.ApplyOutput(shell.Output + "sudo -v\n" + Translate("[sudo: authenticate] 密码： ", "[sudo: authenticate] Password: "));
+        shell.ApplyOutput(shell.Output + "sudo -v\n" + App.Translate("SudoAuthenticatePassword"));
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
         if (!input.IsVisible || input.Password.Length != 0 || panel.TerminalInput.IsVisible || panel.PreviousButton.IsVisible ||
             input.ActualWidth < 150 || input.IsUndoEnabled || input.RevealButtonEnabled)
@@ -1927,7 +1927,7 @@ internal static class PreviewChecks
         CheckTerminalButton(panel, panel.SubmitPasswordButton);
         input.SelectedText = sample;
         if (input.Password != sample || input.Text.Contains(sample) || shell.Input.Length != 0)
-            throw new InvalidOperationException("Password must stay in the masked control");
+            throw new InvalidOperationException($"Password must stay in the masked control (active={window.IsActive}, focused={input.IsKeyboardFocusWithin}, masked={input.Password == sample}, exposed={input.Text.Contains(sample)}, empty={shell.Input.Length == 0})");
         Capture(window, small ? "terminal-sudo-small.png" : "terminal-sudo.png");
         if (window.IsActive && !input.IsKeyboardFocusWithin)
             throw new InvalidOperationException($"Sudo focus moved to {(Keyboard.FocusedElement as FrameworkElement)?.Name}, enabled={input.IsEnabled}, focusable={input.Focusable}, notice={panel.InputNotice.IsVisible}");
@@ -1976,8 +1976,8 @@ internal static class PreviewChecks
         var server = model.Current!;
         var original = model.ConnectionPrompt;
         var view = Descendants(window).OfType<Workbench>().Single();
-        string download = Translate("正在下载 .NET SDK", "Downloading the .NET SDK");
-        string elapsed = server.Name + " · " + download + Translate(" · 已用时 ", " · Elapsed ");
+        string download = App.Translate("DownloadingNETSDK");
+        string elapsed = server.Name + " · " + download + App.Translate("Elapsed");
         model.SelectedRow!.Update();
         using var output = new Renci.SshNet.Common.PipeStream();
         using var error = new Renci.SshNet.Common.PipeStream();
@@ -1985,7 +1985,7 @@ internal static class PreviewChecks
         output.Write("SNET_INSTALL:script\nSNET_INSTALL:sdk\ndotnet-install: Attempting to download using primary link\n"u8);
         var watch = RuntimeInstallProgress.WatchAsync(
             callback => RuntimeInstallOutput.FollowAsync(command.Task, output, error, callback, CancellationToken.None),
-            Translate("正在安装 dotnet-sdk-11.0", "Installing dotnet-sdk-11.0"),
+            App.Translate("InstallingDotnetSdk110"),
             stage => model.ReportInstallation(server, stage), CancellationToken.None);
         try
         {
@@ -2064,7 +2064,7 @@ internal static class PreviewChecks
             server.CheckResults =
             [
                 new("Monitor", "snet-visualmonitoringplatform.service", false, true, ".NET + ASP.NET Core 11.0",
-                    "架构、运行时、服务名和目录检查通过 / Architecture, runtime, unit and directory checked"),
+                    PreflightResult.Verified),
                 new("Gateway", "snet-gateway.service", true, true, ".NET 11.0", Error: error)
             ];
             model.Relocalize();
@@ -2102,7 +2102,7 @@ internal static class PreviewChecks
         CheckResultLabels(view.Releases);
         var undo = Descendants(view).OfType<Ui.Button>().Single(item => item.Command == model.RollbackCommand);
         if (view.Releases.Items.Count != 2 || undo.IsEnabled || view.Checks.HasItems ||
-            !Descendants(view.Releases).OfType<TextBlockEx>().Any(text => text.IsVisible && text.Text == Translate("暂无记录", "No release")))
+            !Descendants(view.Releases).OfType<TextBlockEx>().Any(text => text.IsVisible && text.Text == App.Translate("暂无记录")))
             throw new InvalidOperationException("Missing previous release state");
         Capture(window, small ? "history-first-small.png" : "history-first.png");
     }
@@ -2252,7 +2252,7 @@ internal static class PreviewChecks
         var background = model.Rows[1];
         model.MarkDisconnected(background.Server);
         if (ReferenceEquals(model.Current, old) || model.Terminal != terminal || terminal?.Connected != true ||
-            !model.TerminalVisible || !background.Failure || background.Status != Display("离线") ||
+            !model.TerminalVisible || !background.Failure || background.Status != App.Translate("离线") ||
             background.Server.LastDeployment != DeploymentOutcome.Failed || background.CanDeploy)
             throw new InvalidOperationException("A stale or background disconnect affected the active terminal or obscured the offline state");
 
@@ -2261,7 +2261,7 @@ internal static class PreviewChecks
         var snapshot = server.Snapshot;
         foreach (var tab in new[] { "5", "6", "3", "4", "2", "0", "1" })
         {
-            server.State = "已连接";
+            server.State = TargetState.Connected;
             server.SshVerified = true;
             server.History = [.. history];
             server.Snapshot = snapshot;
@@ -2287,7 +2287,7 @@ internal static class PreviewChecks
             model.MarkDisconnected(server);
             model.MarkDisconnected(server);
             window.UpdateLayout();
-            if (server.SshVerified || server.State != "离线" || server.History.Count != 0 || server.Snapshot != null ||
+            if (server.SshVerified || server.State != TargetState.Offline || server.History.Count != 0 || server.Snapshot != null ||
                 model.InfoVisible || model.CanMonitor || model.MonitorPaused || model.Metrics.Count != 0 ||
                 model.ReportVisible || server.CheckResults.Count != 0 || model.CanRestoreRelease || model.VersionText.Length != 0 ||
                 model.Terminal != null || model.Network != null || model.Files != null || model.Tab.ToString() != tab ||
@@ -2348,6 +2348,48 @@ internal static class PreviewChecks
             model.PackageRows.Any(item => item.Selected != row.Server.PackageIds.Contains(item.Package.Id) ||
                 item.IsActive != (item.Package.Id == row.Server.ActivePackageId)))
             throw new InvalidOperationException("Server action did not select its own row and packages: " + button.ToolTip);
+    }
+
+    /// <summary>往返切换语言，核对原有视图、静态资源、命令草稿和选中目标，不用重建视图掩盖失效的绑定。</summary>
+    /// <param name="window">离线主窗口。</param>
+    /// <param name="model">当前工作台模型。</param>
+    /// <param name="workspace">首次载入时保留的工作台实例。</param>
+    /// <returns>中英文往返切换的检查任务。</returns>
+    static async Task CheckLanguageAsync(MainWindow window, MainWindowModel model, Workbench workspace)
+    {
+        int tab = model.Tab;
+        model.TabCommand.Execute("5");
+        await Task.Delay(150);
+        if (model.Terminal is not { Connected: true } terminal)
+            throw new InvalidOperationException("Terminal must be connected before switching languages");
+        terminal.Input = "echo '已连接 {0}'";
+        var previous = App.English;
+        var host = model.Current;
+        var row = model.SelectedRow;
+        var package = model.SelectedPackageRow;
+        var title = Descendants(workspace.CommandBar).OfType<TextBlockEx>().Single(text => text.Text == App.Translate("批量操作"));
+        var output = terminal.Output;
+        var history = workspace.OutputBox.Text;
+        var scope = model.Project.Key;
+        for (int i = 0; i < 2; i++)
+        {
+            await window.LanguageCommand.ExecuteAsync(null);
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+            if (App.English != (i == 0 ? !previous : previous) || model.Rows.Count != 8 ||
+                title.Text != (App.English ? "Batch actions" : "批量操作") ||
+                window.Title != model.Caption || model.Project.Key != scope ||
+                !ReferenceEquals(workspace, window.Content) || !ReferenceEquals(model.Current, host) ||
+                !ReferenceEquals(model.SelectedRow, row) || !ReferenceEquals(model.SelectedPackageRow, package))
+                throw new InvalidOperationException("Language or selection: " + title.Text + " / " + window.Title);
+            if (!ReferenceEquals(model.Terminal, terminal) || !terminal.Connected || model.Tab != 5 ||
+                terminal.Status != App.Translate("离线演示") || terminal.Output != output ||
+                terminal.Input != "echo '已连接 {0}'" || workspace.OutputBox.Text != history)
+                throw new InvalidOperationException("Language switch affected the active terminal or historical output: " + terminal.Status);
+            Capture(window, i == 0 ? "language-switched.png" : "language-restored.png");
+        }
+        terminal.Input = "";
+        model.TabCommand.Execute(tab.ToString());
     }
 
     /// <summary>检查真实绑定、窗口载入和属性编辑器，不访问 SSH 或实际配置。</summary>
@@ -2437,13 +2479,13 @@ internal static class PreviewChecks
                     item.IsVisible && item.Command == model.ConnectDetailsCommand))
                 throw new InvalidOperationException("Disconnected monitor must not display previous readings");
             Capture(window, "disconnected.png");
-            model.Current.State = "操作失败";
+            model.Current.State = TargetState.Failed;
             model.TabCommand.Execute("1");
             window.UpdateLayout();
             if (monitorPanel.IsVisible || !model.CanTestConnection || model.ConnectionPrompt.Length == 0)
                 throw new InvalidOperationException("Failed SSH test must leave only the centered retry prompt");
             Capture(window, "monitor-retry.png");
-            model.Current.State = "离线";
+            model.Current.State = TargetState.Offline;
             foreach (var tab in new[] { "0", "2", "4", "3", "5", "6" })
             {
                 model.TabCommand.Execute(tab);
@@ -2464,13 +2506,13 @@ internal static class PreviewChecks
                     Capture(window, "quick-offline.png");
                     panel.QuickButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 }
-                model.Current.State = "连接中";
+                model.Current.State = TargetState.Connecting;
                 model.TabCommand.Execute(tab);
                 if (model.CanTestConnection || model.ConnectionPrompt.Length == 0)
                     throw new InvalidOperationException("Duplicate connection action");
                 if (tab == "0")
                     await CheckRuntimeLogAsync(window, model);
-                model.Current.State = "离线";
+                model.Current.State = TargetState.Offline;
                 model.SelectedRow!.Update();
                 model.Current.SshVerified = true;
                 model.TabCommand.Execute(tab);
@@ -2773,12 +2815,7 @@ internal static class PreviewChecks
                 !reopened.Publish.EnvironmentText.Contains("ASPNETCORE_URLS=http://0.0.0.0:7022"))
                 throw new InvalidOperationException("Reopen environment");
             await EditorChecks.RunAsync(window, model);
-            bool wasEnglish = English;
-            await window.LanguageCommand.ExecuteAsync(null);
-            await Task.Delay(200);
-            if (English == wasEnglish || model.Rows.Count != 8)
-                throw new InvalidOperationException("Language");
-            await window.LanguageCommand.ExecuteAsync(null);
+            await CheckLanguageAsync(window, model, workspace);
             await window.SkinCommand.ExecuteAsync(null);
             await Task.Delay(200);
             VerifyTheme(window);

@@ -42,8 +42,8 @@ internal static class RuntimeInstallOutputChecks
         var execution = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stages = new List<string>();
-        string script = Language.Translate("正在下载 .NET 官方安装脚本", "Downloading the .NET install script");
-        string sdk = Language.Translate("正在获取 .NET SDK 版本信息", "Resolving the .NET SDK version");
+        string script = App.Translate("DownloadingNETInstallScript");
+        string sdk = App.Translate("ResolvingNETSDKVersion");
         byte[] source = Encoding.UTF8.GetBytes("输出分块");
         byte[] warning = Encoding.UTF8.GetBytes("错误分块");
         output.Write("SNET_INSTALL:script\r\n"u8);
@@ -72,8 +72,8 @@ internal static class RuntimeInstallOutputChecks
             execution.TrySetResult();
         }
         var result = await reading.WaitAsync(TimeSpan.FromSeconds(5));
-        check(stages.SequenceEqual([script, sdk, Language.Translate("正在下载 .NET SDK", "Downloading the .NET SDK"),
-                Language.Translate("安装命令已执行，等待退出状态", "Waiting for the installer exit status")]),
+        check(stages.SequenceEqual([script, sdk, App.Translate("DownloadingNETSDK"),
+                App.Translate("WaitingInstallerExitStatus")]),
             "Progress deduplicates CR and LF messages and excludes unknown output and download URLs");
         check(result.Output.StartsWith("输出分块" + Environment.NewLine, StringComparison.Ordinal) &&
             result.Output.EndsWith("unrecognized output", StringComparison.Ordinal) && result.Error == "错误分块" &&

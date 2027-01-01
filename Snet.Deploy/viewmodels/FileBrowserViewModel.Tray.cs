@@ -28,12 +28,12 @@ internal sealed partial class FileBrowserViewModel
     {
         var progress = row.Progress;
         bool running = operation is { IsCancellationRequested: false } && !Paused;
-        string stage = operation == null ? Translate("已暂停", "Paused") :
-            operation.IsCancellationRequested ? Translate("正在取消", "Cancelling") :
-            Paused ? Translate("正在暂停", "Pausing") :
+        string stage = operation == null ? App.Translate("已暂停") :
+            operation.IsCancellationRequested ? App.Translate("正在取消") :
+            Paused ? App.Translate("正在暂停") :
             row.State != "running" ? row.Status :
-            progress == null ? Translate("预检中", "Checking") :
-            row.LocalDestination == null ? Translate("上传", "Uploading") : Translate("下载", "Downloading");
+            progress == null ? App.Translate("预检中") :
+            row.LocalDestination == null ? App.Translate("Uploading") : App.Translate("下载");
         string name = row.Name;
         if (row.Folder && progress is { Name.Length: > 0 } && Path.GetFileName(progress.Name) is { Length: > 0 } file && name != file)
             name += " / " + file;

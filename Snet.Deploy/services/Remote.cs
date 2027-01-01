@@ -25,7 +25,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
     {
         get;
         init => field = value is >= 0 and <= MaximumBackupRetention ? value : throw new InvalidDataException(
-            Translate("备份保留数量超出范围", "Backup retention count is out of range"));
+            App.Translate("备份保留数量超出范围"));
     }
 
     /// <summary>
@@ -79,7 +79,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         }
         catch when (!token.IsCancellationRequested && received != null && received != t.Pin)
         {
-            throw new InvalidOperationException(Translate("主机指纹未确认或已变化，请核实 SHA256:", "Host key unknown or changed. Verify SHA256:") + received);
+            throw new InvalidOperationException(App.Format("HostKeyUnknownOrChangedVerifyFormat", received));
         }
     }
 
@@ -95,7 +95,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
             await ConnectAsync(new SshClient(await InfoAsync(token, probeOnly: true).ConfigureAwait(false)), token).ConfigureAwait(false);
         }
         catch when (!token.IsCancellationRequested && received != null && t.Pin == "") { return received; }
-        return received ?? throw new Exception(Translate("未读取到主机指纹", "No host fingerprint received"));
+        return received ?? throw new Exception(App.Translate("未读取到主机指纹"));
     }
 
     /// <summary>当前命令通道是否仍保持 SSH 连接。</summary>
@@ -112,7 +112,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         await ConnectAsync(ftp, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (!ftp.IsConnected)
-            throw new IOException(Translate("SFTP 连接已断开", "SFTP disconnected"));
+            throw new IOException(App.Translate("SFTPDisconnected"));
         return ftp;
     }
 
@@ -130,7 +130,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         }
         token.ThrowIfCancellationRequested();
         if (!client.IsConnected)
-            throw new IOException(Translate("SSH 连接已断开", "SSH disconnected"));
+            throw new IOException(App.Translate("SSHDisconnected"));
         return client;
     }
 
@@ -162,8 +162,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         {
             // SSH.NET 的原异常会带上完整命令和内嵌脚本。命令可能已经执行，禁止隐式重放。
             ct.ThrowIfCancellationRequested();
-            throw new TimeoutException(Translate($"SSH 命令等待超过 {timeout} 秒，请检查网络并核实远端状态。",
-                $"SSH command timed out after {timeout} s. Check the connection and remote state."));
+            throw new TimeoutException(App.Format("SSHCommandTimedOutAfterSFormat", timeout));
         }
     }
 
@@ -184,7 +183,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         cmd.CommandTimeout = TimeSpan.FromSeconds(timeout);
         var password = t.SudoPassword != "" ? t.SudoPassword : t.Key == "" ? t.Secret : "";
         if (admin && password.IndexOfAny(['\r', '\n', '\0']) >= 0)
-            throw new InvalidDataException("Invalid sudo password format");
+            throw new InvalidDataException(App.Translate("InvalidSudoPasswordFormat"));
         var execution = cmd.ExecuteAsync(ct);
         if (admin)
         {
@@ -214,10 +213,9 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
             }
         }
         if (cmd.ExitStatus is null)
-            throw new IOException(Translate("SSH 通道没有返回退出码，请核对远端执行结果。",
-                "No exit status received on the SSH channel. Check the remote outcome."));
+            throw new IOException(App.Translate("NoExitStatusReceivedSSHChannel"));
         if (cmd.ExitStatus != 0)
-            throw new Exception(Translate($"远程命令退出 {cmd.ExitStatus}  {error} {output}", $"Remote exit {cmd.ExitStatus}  {error} {output}"));
+            throw new Exception(App.Format("RemoteExitFormat", cmd.ExitStatus, error, output));
         return output;
     }
 
@@ -301,7 +299,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         var result = await RunAsync(Script("runtime", $"net={t.Net}\n"), token);
         var fields = result.Split(' ');
         if (fields.Length != 5 || fields[3] is not ("ok" or "missing") || fields[4] is not ("ok" or "missing") || fields[0] is not ("x64" or "arm64") || fields[2] is not ("core" or "web"))
-            throw new InvalidDataException(Translate("无法识别远端架构或运行环境", "Unexpected architecture or runtime result"));
+            throw new InvalidDataException(App.Translate("无法识别远端架构或运行环境"));
         var checkedTarget = t with { Arch = fields[0], DotnetPath = fields[1] == "-" ? "" : fields[1] };
         checkedTarget.Validate();
         t.Arch = checkedTarget.Arch;
@@ -392,7 +390,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         try
         {
             // 仅进度和阶段通知回到调用线程。上传与本地大文件访问独立于界面。
-            log(Translate("开始上传 0%", "Starting upload 0%"));
+            log(App.Translate("StartingUpload0"));
             IProgress<string> progress = new Progress<string>(message =>
             {
                 if (uploading && !token.IsCancellationRequested)
@@ -405,7 +403,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
             token.ThrowIfCancellationRequested();
             log(summary);
             uploaded?.Invoke();
-            log(Translate("校验新包、停服保留现场文件并验证新版本", "Checking the package, stopping the service to retain local files and verifying the release"));
+            log(App.Translate("CheckingPackageStoppingServiceRetainLocal"));
             var version = t.ReleaseVersion != "" ? t.ReleaseVersion : await Task.Run(() => PackageVersion(zip, t.Entry), token);
             var application = ApplyAsync("deploy", id, token, version);
             using var ticker = new PeriodicTimer(TimeSpan.FromSeconds(15));
@@ -415,7 +413,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
                 var tick = ticker.WaitForNextTickAsync().AsTask();
                 if (await Task.WhenAny(application, tick) == application || token.IsCancellationRequested)
                     break;
-                log(Translate("等待服务器完成部署", "Waiting for deployment on the server") + $" · {elapsed.Elapsed.TotalSeconds:F0} s");
+                log(App.Format("WaitingForDeploymentFormat", elapsed.Elapsed.TotalSeconds));
             }
             return await application;
         }
@@ -423,7 +421,7 @@ public sealed class Remote(Target t) : IDisposable, IAsyncDisposable
         {
             uploading = false;
             try { await Task.Run(() => ftp.DeleteFileAsync(path, CancellationToken.None)); }
-            catch { log(Translate("请检查临时文件 ", "Check temporary file ") + path); }
+            catch { log(App.Format("CheckTemporaryFileFormat", path)); }
         }
     }
 

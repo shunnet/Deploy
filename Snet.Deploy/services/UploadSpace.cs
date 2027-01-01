@@ -89,7 +89,7 @@ internal static class UploadSpace
                 continue;
             }
             if (volume.ReadOnly)
-                throw new IOException(Translate($"目标分区为只读，无法上传到 {path}。", $"Read-only file system. Cannot upload to {path}."));
+                throw new IOException(App.Format("ReadOnlyFileSystemCannotUploadFormat", path));
             var required = bytes;
             var free = volume.Free;
             if (volumes.TryGetValue(volume.Id, out var previous))
@@ -114,7 +114,6 @@ internal static class UploadSpace
         var need = FileBrowserViewModel.SizeText(required);
         var available = FileBrowserViewModel.SizeText(free);
         var missing = FileBrowserViewModel.SizeText(required - free);
-        throw new IOException(Translate($"目标分区空间不足 · {path} · 需要 {need}，可用 {available}，还差 {missing}。",
-            $"Insufficient space at {path}. Need {need}, {available} available, short by {missing}."));
+        throw new IOException(App.Format("InsufficientSpaceNeedAvailableShortByFormat", path, need, available, missing));
     }
 }

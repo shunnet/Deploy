@@ -34,7 +34,7 @@ internal sealed class PackageOverrideField<T> : BindNotify
     public IRelayCommand ToggleCommand { get; }
 
     /// <summary>提示下一步切换行为，辅助功能读出当前属性。</summary>
-    public string ToggleHint => Label + " · " + (IsCustom ? Translate("恢复继承", "Inherit") : Translate("单独设置", "Customize"));
+    public string ToggleHint => Label + " · " + (IsCustom ? App.Translate("恢复继承") : App.Translate("单独设置"));
 
     /// <summary>仅在勾选时允许输入并将当前值写入服务器配置。</summary>
     public bool IsCustom

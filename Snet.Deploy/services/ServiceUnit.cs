@@ -127,7 +127,7 @@ public static class ServiceUnit
     public static Target Parse(string text, Target source)
     {
         if (text.Length > 16384)
-            throw new InvalidDataException(Translate("服务配置超过 16384 个字符", "Unit exceeds 16384 characters"));
+            throw new InvalidDataException(App.Translate("UnitExceeds16384Characters"));
         var items = new Dictionary<string, string>();
         var variables = new Dictionary<string, string>();
         string section = "";
@@ -167,11 +167,11 @@ public static class ServiceUnit
         }
         if (!items.ContainsKey("[Unit]Description") || !items.ContainsKey("[Install]WantedBy") ||
             !items.TryGetValue("[Service]ExecStart", out var command))
-            throw new InvalidDataException(Translate("需要完整的 Description、ExecStart 和 WantedBy", "Description, ExecStart and WantedBy are required"));
+            throw new InvalidDataException(App.Translate("DescriptionExecStartWantedByRequired"));
         var parts = command.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2 || parts[0] != "dotnet" && !parts[0].EndsWith("/dotnet", StringComparison.Ordinal) || !parts[1].EndsWith(".dll", StringComparison.Ordinal) ||
             !int.TryParse(items.GetValueOrDefault("[Service]RestartSec", "5"), out int delay))
-            throw new InvalidDataException(Translate("请检查 ExecStart 的 dotnet、DLL 和 RestartSec 秒数", "Check ExecStart runtime, DLL and RestartSec seconds"));
+            throw new InvalidDataException(App.Translate("CheckExecStartRuntimeDLLRestartSecSeconds"));
         variables.Remove("ASPNETCORE_URLS", out var listen);
         var result = source with
         {
@@ -193,5 +193,5 @@ public static class ServiceUnit
     /// <summary>提示出错位置，不回显用户粘贴的环境变量值。</summary>
     /// <param name="line">原始指令所在行。</param>
     /// <returns>适合显示给用户的格式错误。</returns>
-    static InvalidDataException Invalid(int line) => new(Translate($"第 {line} 行指令不支持、重复或格式错误", $"Line {line}: unsupported, duplicate or invalid directive"));
+    static InvalidDataException Invalid(int line) => new(App.Format("LineUnsupportedDuplicateOrInvalidDirectiveFormat", line));
 }

@@ -16,8 +16,8 @@ internal static class ServerGroupChecks
         var pane = PreviewChecks.Descendants(window).OfType<Workbench>().Single().ServerPane;
         var current = model.Current!;
         var initial = model.Rows.Select(row => (row.Server, row.Server.GroupPath, row.Server.Tags)).ToArray();
-        var label = Translate("生产线", "Line");
-        var nested = label + "/" + Translate("采集", "Capture");
+        var label = App.Translate("生产线");
+        var nested = label + "/" + App.Translate("采集");
         try
         {
             initial[0].Server.GroupPath = nested;

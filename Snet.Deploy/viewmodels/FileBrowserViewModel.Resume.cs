@@ -31,8 +31,7 @@ internal sealed partial class FileBrowserViewModel
                     await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             }
             if (saved.Count > 0)
-                log(target, Translate($"已找回 {saved.Count} 个暂停任务，点击继续可从断点恢复。",
-                    $"Restored {saved.Count} paused transfers. Choose Resume to continue."));
+                log(target, App.Format("RestoredPausedTransfersChooseResumeContinueFormat", saved.Count));
             foreach (var warning in warnings.Distinct())
                 log(target, warning);
         }
@@ -60,7 +59,7 @@ internal sealed partial class FileBrowserViewModel
             }
             catch (Exception ex) when (!token.IsCancellationRequested)
             {
-                log(target, Translate("未能读取断点长度，继续时将重新检查。", "Could not read progress. Resume will recheck it.") + " " + ex.Message);
+                log(target, App.Translate("CouldNotReadProgressResumeWill") + " " + ex.Message);
             }
         }
     }
@@ -75,7 +74,7 @@ internal sealed partial class FileBrowserViewModel
             return Task.CompletedTask;
         if (preview)
         {
-            Message = Translate("离线演示，不执行实际传输。", "Offline preview. No files transferred.");
+            SetLocalMessage(static () => App.Translate("OfflinePreviewNoFilesTransferred"));
             return Task.CompletedTask;
         }
         if (!checkpoints.TryGetValue(first, out var saved))
@@ -127,14 +126,13 @@ internal sealed partial class FileBrowserViewModel
         }
         catch (Exception ex)
         {
-            var reason = Translate("断点保存失败，请勿退出。检查 config 目录权限和可用空间。",
-                "Could not save progress. Keep the app open and check config permissions and free space.");
+            var reason = App.Translate("CouldNotSaveProgressKeepApp");
             Report(reason + " " + ex.Message);
             throw new IOException(reason, ex);
         }
-        var message = Translate("传输已暂停，断点已保存。", "Transfer paused. Progress saved.");
+        var message = App.Translate("TransferPausedProgressSaved");
         if (!target.SshVerified)
-            log(target, message + Translate("重新连接后可手动继续。", " Resume manually after reconnecting."));
+            log(target, message + App.Translate("ResumeManuallyAfterReconnecting"));
         return message;
     }
 

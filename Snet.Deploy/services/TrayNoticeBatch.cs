@@ -52,14 +52,14 @@ internal sealed class TrayNoticeBatch
             first ??= kind;
             string subject = names.Length == 1 && pending.Count == 1
                 ? string.Concat(names[0].Where(c => !char.IsControl(c)).Take(48))
-                : Translate($"{names.Length} 台", $"{names.Length} server(s)");
+                : App.Format("TrayServerCountFormat", names.Length);
             string result = kind switch
             {
-                TrayNoticeKind.DeploymentSuccess => Translate("部署成功", "Deployment succeeded"),
-                TrayNoticeKind.DeploymentFailure => Translate("部署失败，请查看运行日志", "Deployment failed. Check the activity log."),
-                TrayNoticeKind.Transfer => Translate("文件传输完成", "Transfer completed"),
-                TrayNoticeKind.Disconnect => Translate("连接断开", "Disconnected"),
-                _ => Translate("连接恢复", "Reconnected")
+                TrayNoticeKind.DeploymentSuccess => App.Translate("部署成功"),
+                TrayNoticeKind.DeploymentFailure => App.Translate("DeploymentFailedCheckActivityLog"),
+                TrayNoticeKind.Transfer => App.Translate("文件传输完成"),
+                TrayNoticeKind.Disconnect => App.Translate("连接断开"),
+                _ => App.Translate("连接恢复")
             };
             messages.Add(subject + " · " + result);
         }

@@ -39,6 +39,7 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: ./tests/Check-Style.ps1
+      - run: ./tests/Check-Localization.ps1
       - run: dotnet restore Snet.Deploy.slnx
       - run: dotnet build Snet.Deploy.slnx --no-restore -c Release -warnaserror
       - run: dotnet run --project tests -c Release --no-build

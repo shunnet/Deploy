@@ -51,7 +51,7 @@ internal sealed class FileTransfer(Target target) : IDisposable, IAsyncDisposabl
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 if (active != null)
-                    throw new InvalidOperationException(Translate("请等待当前传输结束。", "Wait for the current transfer to finish."));
+                    throw new InvalidOperationException(App.Translate("WaitCurrentTransferFinish"));
                 active = item;
             }
             try
@@ -63,12 +63,12 @@ internal sealed class FileTransfer(Target target) : IDisposable, IAsyncDisposabl
                 {
                     TransferStore.RejectLinks(path);
                     if (Path.GetFileName(path).Length == 0)
-                        throw new InvalidDataException(Translate("请选择文件夹，不能上传整个驱动器。", "Select a folder, not an entire drive."));
+                        throw new InvalidDataException(App.Translate("SelectFolderNotEntireDrive"));
                 }
                 // 恢复未开传的排队项也会开启 SHA256，不允许将已选的校验降级。
                 if (options.Checkpoint is { } saved && (saved.Download == upload || saved.Verify && !options.Verify ||
                     saved.Source != path || saved.Destination != folder || saved.Folder != (upload && Directory.Exists(path))))
-                    throw new InvalidDataException(Translate("续传来源、方向或目标已变化。", "The transfer source, direction or destination changed."));
+                    throw new InvalidDataException(App.Translate("TransferSourceDirectionOrDestinationChanged"));
                 var store = new TransferStore(await ConnectAsync(item.Token), remote);
                 var batch = upload ? new TransferBatch(new(), store, options) : new TransferBatch(store, new(), options);
                 return await batch.RunAsync(path, folder, item.Token);
@@ -99,7 +99,7 @@ internal sealed class FileTransfer(Target target) : IDisposable, IAsyncDisposabl
     {
         token.ThrowIfCancellationRequested();
         if (ConnectionLost || client is { IsConnected: false })
-            throw new IOException(Translate("SFTP 已断开，请重新测试 SSH。", "SFTP disconnected. Test SSH again."));
+            throw new IOException(App.Translate("SFTPDisconnectedTestSSHAgain"));
         if (client != null)
             return client;
         var session = new Remote(server);

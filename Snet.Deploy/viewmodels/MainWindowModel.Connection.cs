@@ -27,7 +27,7 @@ internal sealed partial class MainWindowModel
             }
         }
         foreach (var server in items)
-            if (HasConnection(server) && server.State != "设置网络")
+            if (HasConnection(server) && server.State != TargetState.ConfiguringNetwork)
                 StartHeartbeat(server);
     }
 
@@ -36,7 +36,7 @@ internal sealed partial class MainWindowModel
     void StartHeartbeat(Target target)
     {
         if (preview || closing || readOnly || !target.Approved || target.Pin.Length == 0 ||
-            target.State == "离线" || heartbeats.ContainsKey(target.SessionId))
+            target.State == TargetState.Offline || heartbeats.ContainsKey(target.SessionId))
             return;
         var source = new UiCancellation(lifetime.Token);
         var id = Guid.NewGuid();
@@ -68,7 +68,7 @@ internal sealed partial class MainWindowModel
     {
         var target = heartbeats.Values.FirstOrDefault(watch => watch.Id == id).Server;
         if (target != null)
-            MarkDisconnected(target, Translate("本机网络连接已断开", "Local network link down"));
+            MarkDisconnected(target, App.Translate("本机网络连接已断开"));
     }
 
     /// <summary>独立心跳失败时只采信同一会话正在上传的远端写入确认，过期后重新核实 SSH。</summary>
@@ -89,8 +89,8 @@ internal sealed partial class MainWindowModel
                 !heartbeats.TryGetValue(snapshot.SessionId, out var current) || current.Source != source)
                 return;
             Log(current.Server.Name + (slow
-                ? Translate(" · SSH 回应较慢，正在等待原通道恢复。", " · Slow SSH reply. Waiting on the existing channel.")
-                : Translate(" · SSH 心跳已恢复。", " · SSH heartbeat recovered.")), slow ? "Warn" : "SSH", current.Server);
+                ? App.Translate("SlowSSHReplyWaitingExistingChannel")
+                : App.Translate("SSHHeartbeatRecovered")), slow ? "Warn" : "SSH", current.Server);
         });
         try
         {
@@ -108,8 +108,7 @@ internal sealed partial class MainWindowModel
                         return;
                     if (!ReceivingUploadReplies(snapshot.SessionId))
                         throw;
-                    Log(watch.Server.Name + Translate(" · SSH 心跳异常，近期收到 SFTP 写入确认，部署继续，稍后复核连接。",
-                        " · SSH heartbeat interrupted. Recent SFTP writes were acknowledged. Deployment will continue while SSH is rechecked."), "Warn", watch.Server);
+                    Log(watch.Server.Name + App.Translate("SSHHeartbeatInterruptedRecentSFTPWrites"), "Warn", watch.Server);
                     do
                     {
                         await Task.Delay(1000, source.Token);
@@ -123,8 +122,8 @@ internal sealed partial class MainWindowModel
         {
             if (heartbeats.TryGetValue(snapshot.SessionId, out var watch) && watch.Source == source)
                 MarkDisconnected(watch.Server, error is TimeoutException
-                    ? Translate("SSH 心跳重试后仍未收到应答", "No SSH heartbeat response after retry")
-                    : Translate("SSH 心跳检测失败", "SSH heartbeat failed") + " · " + error.GetType().Name);
+                    ? App.Translate("NoSSHHeartbeatResponseAfterRetry")
+                    : App.Translate("SSHHeartbeatFailed") + " · " + error.GetType().Name);
         }
         finally
         {
@@ -137,28 +136,28 @@ internal sealed partial class MainWindowModel
     static void ClearConnection(Target target)
     {
         target.SshVerified = false;
-        target.State = "离线";
+        target.State = TargetState.Offline;
         target.Snapshot = null;
         target.History.Clear();
-        target.Report = "尚未检查";
+        target.Preflight = default;
     }
 
     /// <summary>辅助页面使用独立通道。单页读取失败不代表整台主机离线，由当前会话的心跳或网卡事件确认。</summary>
     /// <param name="target">读取失败的页签所属目标。</param>
     /// <returns>只应更新当前页面的错误，不应取消同机其他操作时返回真。</returns>
-    bool IsolatedReadFailure(Target target) => target.State == "设置网络" ||
+    bool IsolatedReadFailure(Target target) => target.State == TargetState.ConfiguringNetwork ||
         heartbeats.TryGetValue(target.SessionId, out var watch) && ReferenceEquals(watch.Server, target);
 
     /// <summary>已打开的功能检测到 SSH 通道中断，统一清除该目标的旧状态。</summary>
     /// <param name="target">报告断线的工作区服务器。</param>
-    internal void MarkDisconnected(Target target) => MarkDisconnected(target, Translate("SSH 连接已断开", "SSH disconnected"));
+    internal void MarkDisconnected(Target target) => MarkDisconnected(target, App.Translate("SSHDisconnected"));
 
     /// <summary>只结束失联主机的任务。保留可信指纹、部署结果与文件断点，不自动重放任何写入。</summary>
     /// <param name="target">发生断线的服务器。</param>
     /// <param name="reason">不含凭据的本地化诊断。</param>
     void MarkDisconnected(Target target, string reason)
     {
-        if (closing || target.State is "离线" or "设置网络" || !items.Any(item => ReferenceEquals(item, target)) ||
+        if (closing || target.State is TargetState.Offline or TargetState.ConfiguringNetwork || !items.Any(item => ReferenceEquals(item, target)) ||
             !target.SshVerified && !heartbeats.ContainsKey(target.SessionId))
             return;
         StopHeartbeat(target);
@@ -173,7 +172,7 @@ internal sealed partial class MainWindowModel
         if (target.LastDeployment == DeploymentOutcome.Running)
         {
             target.LastDeployment = DeploymentOutcome.Failed;
-            target.LastDeploymentError = Translate("连接中断，重试前请核实远端部署状态。", "Connection lost. Verify the remote deployment before retrying.");
+            target.LastDeploymentError = App.Translate("ConnectionLostVerifyRemoteDeploymentBefore");
             Advance(target, target.Stage, true);
             QueueTrayNotice(target, TrayNoticeKind.DeploymentFailure);
         }
@@ -182,9 +181,9 @@ internal sealed partial class MainWindowModel
         {
             CancelVersionRead();
             MonitorPaused = false;
-            ResetMonitor("");
+            ResetMonitor(null);
             NotifyDetails();
         }
-        Log(target.Name + " · " + reason + Translate("。请检查网络后重新测试连接。", ". Check the network and reconnect."), "Warn", target);
+        Log(target.Name + " · " + reason + App.Translate("CheckNetworkReconnect"), "Warn", target);
     }
 }

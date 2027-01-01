@@ -52,7 +52,7 @@ internal sealed class MetricViewModel(string name, Func<Sample, double?> read, F
         var sample = history[^1];
         Value = (describe?.Invoke(sample) ?? "") + (read(sample) is double number ? $"  {number:F1}%" : "  —");
         var first = history[0].At;
-        StartLabel = history.Count == 1 ? Translate("等待下一次采样", "Waiting for next sample") : first.ToString("HH:mm:ss");
+        StartLabel = history.Count == 1 ? App.Translate("等待下一次采样") : first.ToString("HH:mm:ss");
         EndLabel = sample.At.ToString("HH:mm:ss");
         var duration = (sample.At - first).TotalSeconds;
         var points = new PointCollection(history.Count);

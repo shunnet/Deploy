@@ -25,10 +25,10 @@ public partial class MaintenanceWindow : WindowBase
         {
             ConfirmExecution = (steps, options) => new MaintenanceConfirmation(this, steps, options).ShowDialog() == true,
             ChooseReport = ChooseReport,
-            ConfirmPlan = message => SnetMessageBox.Show(message, Translate("运维方案", "Maintenance plan"),
+            ConfirmPlan = message => SnetMessageBox.Show(message, App.Translate("运维方案"),
                 SnetMessageButton.OKCancel, SnetMessageImage.Question, this)
         };
-        Title = Translate("批量运维", "Batch maintenance") + " · " + Model.Scope;
+        Title = App.Translate("批量运维") + " · " + Model.Scope;
         _ = new LogEditorTheme(ResultLog);
         _ = new LogEditorTheme(HistoryLog);
         ResultLog.TextChanged += (_, _) =>
@@ -59,7 +59,7 @@ public partial class MaintenanceWindow : WindowBase
     {
         var dialog = new SaveFileDialog
         {
-            Filter = Translate("运维归档（含 Excel）|*.zip|Excel 汇总|*.xlsx", "Archive with Excel|*.zip|Excel summary|*.xlsx"),
+            Filter = App.Translate("ArchiveExcelZipExcelSummaryXlsx"),
             FileName = $"snet-maintenance-{DateTime.Now:yyyyMMdd-HHmmss}",
             AddExtension = true,
             OverwritePrompt = true

@@ -38,9 +38,9 @@ internal sealed class ImportPlan
                 settings.Validate();
                 if (!SourceInfo.IsLocalPath(settings.Source) ||
                     !settings.IsZip && !settings.Source.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException(Translate("请选择本机项目或 ZIP 的绝对路径", "Use a local absolute .csproj or ZIP path"));
+                    throw new InvalidDataException(App.Translate("UseLocalAbsoluteCsprojOrZIP"));
                 if (!names.Add(package.Name))
-                    throw new InvalidDataException(Translate("部署包名称已存在", "Duplicate package name"));
+                    throw new InvalidDataException(App.Translate("部署包名称已存在"));
                 profiles.Add(package.Id, package);
                 sources.Add(package.Id, new Lazy<bool>(() => SourceInfo.CheckPrerequisites(settings, token)));
             }
@@ -83,9 +83,9 @@ internal sealed class ImportPlan
         bool missingSource = false;
         var report = new List<string>();
         if (!string.IsNullOrEmpty(server.GroupPath))
-            report.Add(Translate("分组", "Group") + " · " + server.Project + " / " + server.GroupPath);
+            report.Add(App.Translate("分组") + " · " + server.Project + " / " + server.GroupPath);
         if (server.Tags.Length > 0)
-            report.Add(Translate("标签", "Tags") + " · " + string.Join(", ", server.Tags));
+            report.Add(App.Translate("标签") + " · " + string.Join(", ", server.Tags));
         trusted.TryGetValue((server.Host.ToUpperInvariant(), server.Port, server.User), out var account);
         Guid[] ids = packageId.HasValue ? [packageId.Value] : server.PackageIds;
         foreach (var id in ids)
@@ -100,13 +100,13 @@ internal sealed class ImportPlan
             try
             {
                 web = sources[id].Value;
-                report.Add(Translate("本地检查通过", "Local check passed") + (web ? " · ASP.NET Core" : ""));
+                report.Add(App.Translate("本地检查通过") + (web ? " · ASP.NET Core" : ""));
             }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
                 // 换机导入时只缺本机文件，保留完整包配置。继续核对其他包和主机，不能因此跳过 SSH 审核。
                 missingSource = true;
-                report.Add(Translate("本地项目或 ZIP 缺失", "Local project or ZIP missing") + " · " + package.Settings.Source);
+                report.Add(App.Translate("LocalProjectOrZIPMissing") + " · " + package.Settings.Source);
             }
             catch (Exception ex) when (!token.IsCancellationRequested)
             {
@@ -124,8 +124,8 @@ internal sealed class ImportPlan
                 using var remote = new Remote(target);
                 var missing = (await remote.DetectAsync(token)).Missing(target.Net, web);
                 if (missing != "")
-                    throw new InvalidDataException(Translate("请测试连接并安装 ", "Test connection to install ") + missing);
-                report.Add(await remote.ApplyAsync("check", Guid.NewGuid().ToString("N"), token));
+                    throw new InvalidDataException(App.Format("TestConnectionInstallFormat", missing));
+                report.Add(PreflightResult.Describe(await remote.ApplyAsync("check", Guid.NewGuid().ToString("N"), token)));
             }
             catch (Exception ex) when (!token.IsCancellationRequested)
             {
@@ -138,12 +138,12 @@ internal sealed class ImportPlan
             token.ThrowIfCancellationRequested();
             selectByDefault = false;
             using var remote = new Remote(server);
-            try { report.Add(Translate("待核对 SHA256:", "Verify SHA256:") + await remote.ProbeAsync(token)); }
+            try { report.Add(App.Format("VerifySHA256Format", await remote.ProbeAsync(token))); }
             catch (Exception ex) when (!token.IsCancellationRequested) { report.Add(ex.Message); }
         }
         token.ThrowIfCancellationRequested();
         if (missingSource)
-            report.Add(Translate("勾选导入可保留配置和关联，部署前请重新定位文件。", "Select to keep settings and links. Locate the file before deploying."));
+            report.Add(App.Translate("SelectKeepSettingsLinksLocateFile"));
         return (string.Join("   ·   ", report), selectByDefault, missingSource);
     }
 
@@ -155,21 +155,21 @@ internal sealed class ImportPlan
     {
         var values = new List<string>();
         if (settings.Service != null)
-            values.Add(Translate("服务名", "Service"));
+            values.Add(App.Translate("服务名"));
         if (settings.Folder != null)
             values.Add(target.Folder);
         if (settings.ListenHost != null || settings.ListenPort != null)
             values.Add(target.ListenUrl);
         if (settings.HealthUrl != null)
-            values.Add(Translate("健康检查", "Health check"));
+            values.Add(App.Translate("HealthCheck"));
         if (settings.Enable != null)
-            values.Add(target.Enable ? Translate("开机自启", "Autostart on") : Translate("关闭自启", "Autostart off"));
+            values.Add(target.Enable ? App.Translate("Autostart") : App.Translate("关闭自启"));
         if (settings.RestartOnFailure != null)
-            values.Add(target.RestartOnFailure ? Translate("异常重启", "Restart on failure") : Translate("关闭异常重启", "Restart off"));
+            values.Add(target.RestartOnFailure ? App.Translate("异常重启") : App.Translate("关闭异常重启"));
         if (settings.EnvironmentLines != null)
-            values.Add(Translate("环境变量", "Environment"));
+            values.Add(App.Translate("环境变量"));
         if (settings.Arguments != null)
-            values.Add(Translate("启动参数", "Arguments"));
-        return Translate("服务器专属配置 · ", "Server overrides · ") + string.Join(", ", values);
+            values.Add(App.Translate("启动参数"));
+        return App.Format("ServerOverridesFormat", string.Join(", ", values));
     }
 }

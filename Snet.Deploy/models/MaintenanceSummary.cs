@@ -19,7 +19,7 @@ internal sealed record MaintenanceSummary(DateTimeOffset Time, MaintenanceTask[]
 
     /// <summary>历史摘要带完整本地日期和结束时间，便于区分不同日期的批次。</summary>
     [JsonIgnore] public string Description => $"[ {Category} ] {Time.LocalDateTime:yyyy-MM-dd HH:mm:ss} : " +
-        Translate($"{Hosts} 台", $"{Hosts} servers") + "    " + string.Join(" · ", Tasks.Select(MaintenanceEngine.Label)) +
+        App.Format("ServersFormat", Hosts) + "    " + string.Join(" · ", Tasks.Select(MaintenanceEngine.Label)) +
         Environment.NewLine + Format(Success, Failed, Skipped, Canceled, Unknown);
 
     /// <summary>将活动窗口内的结果汇总为不含服务器身份、命令和输出的计数。</summary>
@@ -44,6 +44,5 @@ internal sealed record MaintenanceSummary(DateTimeOffset Time, MaintenanceTask[]
     /// <param name="unknown">未知数。</param>
     /// <returns>本地化状态摘要。</returns>
     internal static string Format(int success, int failed, int skipped, int canceled, int unknown) =>
-        Translate($"成功 {success} · 失败 {failed} · 跳过 {skipped} · 取消 {canceled} · 待核对 {unknown}",
-            $"{success} passed · {failed} failed · {skipped} skipped · {canceled} canceled · {unknown} unknown");
+        App.Format("PassedFailedSkippedCanceledUnknownFormat", success, failed, skipped, canceled, unknown);
 }

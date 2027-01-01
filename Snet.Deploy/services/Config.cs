@@ -30,9 +30,9 @@ public static class Config
     /// <returns>反序列化的服务器列表。</returns>
     public static List<Target> Parse(string json)
     {
-        var list = json.ToJsonEntity<List<Target>>() ?? throw new InvalidDataException(Translate("列表为空", "Empty list"));
+        var list = json.ToJsonEntity<List<Target>>() ?? throw new InvalidDataException(App.Translate("列表为空"));
         if (list.Count is 0 or > 1000 || list.Any(t => t == null))
-            throw new InvalidDataException(Translate("仅支持 1 到 1000 条服务器记录", "Expected 1–1000 servers"));
+            throw new InvalidDataException(App.Translate("Expected11000Servers"));
         return list;
     }
 
@@ -59,7 +59,7 @@ public static class Config
         if (File.Exists(destination))
             return DeserializeWorkspace(File.ReadAllText(destination));
         if (File.Exists(destination + ".bak"))
-            throw new InvalidDataException(Translate("主配置缺失，请检查备份：", "Missing configuration. Check backup: ") + destination + ".bak");
+            throw new InvalidDataException(App.Format("MissingConfigurationCheckBackupFormat", destination + ".bak"));
         if (legacy == null || !File.Exists(legacy))
             return new([], []);
 
@@ -76,7 +76,7 @@ public static class Config
         }
         catch (JsonException error)
         {
-            throw new InvalidDataException(Translate("旧配置格式无效，未迁移：", "Invalid legacy configuration, migration skipped: ") + legacy, error);
+            throw new InvalidDataException(App.Format("InvalidLegacyConfigurationMigrationSkippedFormat", legacy), error);
         }
         finally
         {
@@ -95,7 +95,7 @@ public static class Config
         if (data.Servers == null || data.Packages == null || data.Servers.Any(s => s?.Server?.PackageOverrides == null
             || legacy && !s.Server.PackageOverrides.IsEmpty)
             || data.Packages.Any(p => p?.Settings?.PackageOverrides is not { IsEmpty: true } || string.IsNullOrWhiteSpace(p.Name)))
-            throw new InvalidDataException(Translate("本机配置缺少有效的服务器或部署包。", "Invalid local servers or packages."));
+            throw new InvalidDataException(App.Translate("InvalidLocalServersOrPackages"));
         var servers = data.Servers.Select(Restore).ToList();
         foreach (var server in servers)
             ServerGroups.Validate(server);
@@ -140,7 +140,7 @@ public static class Config
         token.ThrowIfCancellationRequested();
         var destination = Path.GetFullPath(file);
         if (destination.StartsWith(Path.GetFullPath(Root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new IOException(Translate("请导出到程序 config 目录以外的位置。", "Export outside the application config directory."));
+            throw new IOException(App.Translate("ExportOutsideApplicationConfigDirectory"));
         var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -196,7 +196,7 @@ public static class Config
         }
         catch (Exception ex) when (ex is CryptographicException or FormatException)
         {
-            throw new InvalidDataException(Translate("无法解密本机凭据，请使用原 Windows 账户或恢复备份。", "Cannot decrypt credentials. Use the original Windows account or restore a backup."), ex);
+            throw new InvalidDataException(App.Translate("CannotDecryptCredentialsUseOriginalWindows"), ex);
         }
     }
 

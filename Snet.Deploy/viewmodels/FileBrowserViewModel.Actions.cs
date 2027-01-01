@@ -73,7 +73,7 @@ internal sealed partial class FileBrowserViewModel
             }
             if (preview)
             {
-                Message = Translate("离线演示，仅可浏览目录。", "Offline preview. Browsing only.");
+                SetLocalMessage(static () => App.Translate("OfflinePreviewBrowsingOnly"));
                 return;
             }
             if (action == "download" && CanDownload)
@@ -98,9 +98,9 @@ internal sealed partial class FileBrowserViewModel
             string? destinationPath = null;
             if (action == "delete")
             {
-                if (!await desktop.ConfirmAsync(Translate("删除远程项目", "Delete remote item"),
+                if (!await desktop.ConfirmAsync(App.Translate("删除远程项目"),
                     $"{target.User}@{target.Host}:{target.Port}\n{entry!.Path}\n\n" +
-                    Translate("删除后无法撤销，确定继续？", "This cannot be undone. Continue?")))
+                    App.Translate("CannotUndoneContinue")))
                     return;
             }
             else
@@ -118,7 +118,7 @@ internal sealed partial class FileBrowserViewModel
             UpdateActions();
             try
             {
-                await operate(target, extract ? "解压中" : "管理文件", async token =>
+                await operate(target, extract ? TargetState.Extracting : TargetState.ManagingFiles, async token =>
                 {
                     await using var remote = new RemoteFiles(target);
                     try
@@ -127,7 +127,7 @@ internal sealed partial class FileBrowserViewModel
                         if (extract)
                         {
                             await remote.ExtractAsync(entry!.Path, destinationPath!, token);
-                            return Translate("已解压到 ", "Extracted to ") + destinationPath;
+                            return App.Format("ExtractedFormat", destinationPath);
                         }
                         if (action == "new")
                         {
@@ -136,29 +136,28 @@ internal sealed partial class FileBrowserViewModel
                                 if (!visible || CurrentPath != parent || !MatchesServer || token.IsCancellationRequested)
                                     return false;
                                 var question = $"{target.User}@{target.Host}:{target.Port}\n{destinationPath}\n\n" +
-                                    Translate("当前账户没有写入权限。是否仅此次使用 sudo 新建上面的文件夹，并将新目录交给当前账户？父目录和已有文件的权限保持不变。",
-                                        "Write access denied. Use sudo once to create this folder for the current account? Parent and existing permissions stay unchanged.");
-                                return await desktop.ConfirmAsync(Translate("使用 sudo 新建文件夹", "Create folder with sudo"), question)
+                                    App.Translate("WriteAccessDeniedUseSudoOnce");
+                                return await desktop.ConfirmAsync(App.Translate("CreateFolderSudo"), question)
                                     && !token.IsCancellationRequested && visible && ReferenceEquals(snapshot, listing) && MatchesServer;
                             });
                             if (!created)
-                                return Translate("已取消创建文件夹", "Folder creation cancelled");
-                            return Translate("已创建目录 ", "Created folder ") + destinationPath;
+                                return App.Translate("已取消创建文件夹");
+                            return App.Format("CreatedFolderFormat", destinationPath);
                         }
                         if (action == "rename")
                         {
                             await remote.RenameAsync(entry!.Path, destinationPath!, token);
-                            return Translate("已重命名为 ", "Renamed to ") + destinationPath;
+                            return App.Format("RenamedFormat", destinationPath);
                         }
                         var recursive = entry!.IsDirectory && await remote.HasEntriesAsync(entry.Path, token);
                         if (recursive && (!visible || !await desktop.ConfirmAsync(
-                            Translate("确认删除非空文件夹", "Delete non-empty folder?"),
+                            App.Translate("确认删除非空文件夹"),
                             $"{target.User}@{target.Host}:{target.Port}\n{entry.Path}\n\n" +
-                            Translate("这会永久删除该文件夹及其全部内容。", "This permanently deletes the folder and everything inside."))))
-                            return Translate("已取消删除", "Deletion cancelled");
+                            App.Translate("PermanentlyDeletesFolderEverythingInside"))))
+                            return App.Translate("已取消删除");
                         token.ThrowIfCancellationRequested();
                         await remote.DeleteAsync(entry.Path, recursive, token);
-                        return Translate("已删除 ", "Deleted ") + entry.Path;
+                        return App.Format("DeletedFormat", entry.Path);
                     }
                     catch (Exception ex)
                     {

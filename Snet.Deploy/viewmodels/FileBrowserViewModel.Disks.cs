@@ -34,12 +34,12 @@ internal sealed partial class FileBrowserViewModel
     /// <summary>区分尚未读取、成功但没有设备，以及保留旧快照的故障状态。</summary>
     public string DiskStatus => (diskFailed, diskLoading, DiskRows.Length > 0) switch
     {
-        (true, true, true) => Translate("数据已过时，正在重试…", "Outdated data. Retrying…"),
-        (true, false, true) => Translate("数据已过时，请刷新", "Outdated data. Refresh to retry."),
-        (true, true, false) => Translate("读取失败，正在重试…", "Read failed. Retrying…"),
-        (true, false, false) => Translate("无法读取磁盘，请刷新", "Cannot read disks. Refresh to retry."),
-        (false, true, false) => Translate("正在读取磁盘…", "Loading disks…"),
-        (false, false, false) => Translate("未发现磁盘", "No disks found"),
+        (true, true, true) => App.Translate("OutdatedDataRetrying"),
+        (true, false, true) => App.Translate("OutdatedDataRefreshRetry"),
+        (true, true, false) => App.Translate("ReadFailedRetrying"),
+        (true, false, false) => App.Translate("CannotReadDisksRefreshRetry"),
+        (false, true, false) => App.Translate("LoadingDisks"),
+        (false, false, false) => App.Translate("未发现磁盘"),
         _ => ""
     };
 
@@ -204,7 +204,7 @@ internal sealed partial class FileBrowserViewModel
                     previous = null;
                     DiskRates = "—";
                     if (!sampleFailed)
-                        log(target, Translate("未获取磁盘速率 · ", "Disk rates unavailable · ") + ex.Message);
+                        log(target, App.Format("DiskRatesUnavailableFormat", ex.Message));
                     sampleFailed = true;
                 }
             }
@@ -221,7 +221,7 @@ internal sealed partial class FileBrowserViewModel
     {
         MarkDiskStale(retrying);
         var reason = error is TimeoutException or SshOperationTimeoutException
-            ? Translate("磁盘读取超时", "Disk read timed out") : error.Message;
+            ? App.Translate("磁盘读取超时") : error.Message;
         log(target, reason + " · " + DiskStatus);
     }
 
@@ -262,12 +262,12 @@ internal sealed partial class FileBrowserViewModel
             }
         }
         foreach (var issue in warnings.Except(diskWarnings))
-            log(target, Translate("磁盘告警 · ", "Disk warning · ") + issue);
+            log(target, App.Format("DiskWarningFormat", issue));
         diskWarnings = warnings;
         DiskRows = rows.ToArray();
         listingNewer = false;
         if (diskFailed && !preview)
-            log(target, Translate("已重新读取磁盘清单", "Disk inventory refreshed"));
+            log(target, App.Translate("已重新读取磁盘清单"));
         diskLoading = diskFailed = false;
         if (Detail is { } selected)
             Detail = DiskRows.FirstOrDefault(selected.SameDevice);
@@ -363,27 +363,26 @@ internal sealed partial class FileBrowserViewModel
             return;
         if (preview)
         {
-            Message = Translate("离线演示不会挂载磁盘。", "Offline preview does not mount disks.");
+            SetLocalMessage(static () => App.Translate("OfflinePreviewDoesNotMountDisks"));
             return;
         }
         var host = target;
         int inspected = detailVersion;
         bool writable = WritableMount && !volume.ReadOnly;
-        string mode = writable ? Translate("读写（允许修改数据）", "Read/write (allows data changes)") :
-            Translate("只读（不回放文件系统日志）", "Read only (no journal replay)");
+        string mode = writable ? App.Translate("ReadWriteAllowsDataChanges") :
+            App.Translate("ReadOnlyNoJournalReplay");
         try
         {
             var prompt = $"{host.User}@{host.Host}:{host.Port}\n{node.Model} · {node.FileSystem} · {SizeText(volume.Size)}\n" +
                 $"UUID  {volume.Uuid}\n{VolumeMount.MountPoint(volume)}\n{mode}\n\n" +
-                Translate("仅挂载可信的数据分区。将使用 sudo 临时挂载，重启后失效。不格式化、不更改文件权限，禁止直接执行盘上程序。",
-                    "Only mount trusted data. Uses sudo until reboot, without formatting or permission changes. Direct execution is disabled.");
-            if (!await desktop.ConfirmAsync(Translate("确认临时挂载", "Confirm temporary mount"), prompt) ||
+                App.Translate("OnlyMountTrustedDataUsesSudo");
+            if (!await desktop.ConfirmAsync(App.Translate("确认临时挂载"), prompt) ||
                 !visible || !ReferenceEquals(target, host))
                 return;
             if (!Ready || inspected != detailVersion || Detail is not { } current || !IsCurrentDisk(current) || !node.SameDevice(current) ||
                 writable != (WritableMount && !volume.ReadOnly))
             {
-                Message = Translate("磁盘或操作状态已变化，请重新核对。", "Disk or operation changed. Review it again.");
+                SetLocalMessage(static () => App.Translate("DiskOrOperationChangedReviewAgain"));
                 return;
             }
             host.RequireVerifiedConnection();
@@ -393,10 +392,10 @@ internal sealed partial class FileBrowserViewModel
             bool success;
             try
             {
-                success = await operate(host, "管理文件", async token =>
+                success = await operate(host, TargetState.ManagingFiles, async token =>
                 {
                     path = await VolumeMount.MountAsync(host, volume, writable, token);
-                    return Translate("已临时挂载到 ", "Mounted until reboot at ") + path;
+                    return App.Format("MountedUntilRebootFormat", path);
                 }, CancellationToken.None);
             }
             finally

@@ -261,8 +261,8 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         if (preview)
         {
             Connected = true;
-            Status = Translate("离线演示", "Offline preview");
-            buffer.Append(Translate("仅模拟 pwd、echo 和 demo，不执行命令。", "Simulated pwd, echo and demo only. No commands run.") + PreviewPrompt);
+            Status = App.Translate("离线演示");
+            buffer.Append(App.Translate("SimulatedPwdEchoDemoOnlyNo") + PreviewPrompt);
             Render();
             return;
         }
@@ -278,7 +278,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         }
         session = current;
         ReconnectCommand.NotifyCanExecuteChanged();
-        Status = Translate("正在打开命令台…", "Opening terminal…");
+        Status = App.Translate("OpeningTerminal");
         try
         {
             await current.OpenAsync();
@@ -294,7 +294,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
             return;
         }
         Connected = true;
-        Status = Translate("已连接", "Connected");
+        Status = App.Translate("已连接");
         _ = MonitorAsync(current);
     }
 
@@ -331,9 +331,9 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
             Connected = false;
             ForgetInput();
             bool lost = !current.IsConnected;
-            Status = lost ? Translate("SSH 已断开，请重新测试连接。", "SSH disconnected. Test the connection again.")
-                : failed ? Translate("无法使用远程终端，请重连。", "Terminal unavailable. Reconnect to try again.")
-                : Translate("终端已退出，可重新连接。", "Shell exited. Reconnect to start again.");
+            Status = lost ? App.Translate("SSHDisconnectedTestConnectionAgain")
+                : failed ? App.Translate("TerminalUnavailableReconnectTryAgain")
+                : App.Translate("ShellExitedReconnectStartAgain");
             if (lost) disconnected();
         }
         await ReleaseAsync(current);
@@ -349,7 +349,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
     }
 
     /// <summary>粘贴内容不完整时提醒用户，保留当前输入和连接。</summary>
-    internal void RejectPaste() => Status = Translate("请粘贴单行内容，最多 4096 个字符。", "Paste one line, up to 4096 characters.");
+    internal void RejectPaste() => Status = App.Translate("PasteOneLineUp4096Characters");
 
     /// <summary>语言切换时仅刷新当前连接提示，保留终端输出与历史。</summary>
     internal void Relocalize()
@@ -357,13 +357,13 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         if (Connected)
             Status = mode switch
             {
-                TerminalInputMode.Sudo => Translate("请核对 sudo 提示后输入密码", "Verify the sudo prompt before typing"),
-                TerminalInputMode.Blocked => Translate("无法确认认证提示", "Unrecognized authentication prompt"),
-                TerminalInputMode.Waiting => Translate("等待服务器响应…", "Waiting for server…"),
-                _ => preview ? Translate("离线演示", "Offline preview") : Translate("已连接", "Connected")
+                TerminalInputMode.Sudo => App.Translate("VerifySudoPromptBeforeTyping"),
+                TerminalInputMode.Blocked => App.Translate("无法确认认证提示"),
+                TerminalInputMode.Waiting => App.Translate("WaitingServer"),
+                _ => preview ? App.Translate("离线演示") : App.Translate("已连接")
             };
         else if (session != null)
-            Status = Translate("正在打开命令台…", "Opening terminal…");
+            Status = App.Translate("OpeningTerminal");
     }
 
     /// <summary>仅接收本次手动填写的口令。提交前重新检查提示，独立发送一次，不回填、记录或重试。</summary>
@@ -374,12 +374,12 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         if (disposed || !SudoPrompt) return;
         if (Render())
         {
-            if (SudoPrompt) Status = Translate("提示已更新，请重新核对后输入。", "Prompt changed. Verify before re-entering.");
+            if (SudoPrompt) Status = App.Translate("PromptChangedVerifyBeforeReEntering");
             return;
         }
         if (password.Length is 0 or > 4096 || password.Any(char.IsControl))
         {
-            Status = Translate("请输入单行 sudo 密码。", "Enter a single-line sudo password.");
+            Status = App.Translate("EnterSingleLineSudoPassword");
             return;
         }
         SetMode(TerminalInputMode.Waiting);
@@ -423,13 +423,13 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         string line = Input;
         if (!interrupt && (line.Length > 4096 || line.Any(char.IsControl)))
         {
-            Status = Translate("仅支持最多 4096 个字符的单行输入。", "Enter a single line of up to 4096 characters.");
+            Status = App.Translate("EnterSingleLineUp4096Characters");
             return;
         }
         if (!interrupt && (ContainsCredential(line, Server.Secret) || ContainsCredential(line, Server.SudoPassword)))
         {
             Input = "";
-            Status = Translate("普通命令框不能发送密码，请等待 sudo 密码框。", "Wait for the sudo password field. Do not type passwords as commands.");
+            Status = App.Translate("WaitSudoPasswordFieldDoNot");
             return;
         }
         if (!interrupt && stagedCommand is { } command &&
@@ -437,7 +437,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         {
             var target = Server;
             int generation = Generation;
-            bool run = await dialogs.ConfirmAsync(Translate("确认执行快捷命令", "Confirm quick command"),
+            bool run = await dialogs.ConfirmAsync(App.Translate("确认执行快捷命令"),
                 $"{target.Name} · {target.User}@{target.Host}:{target.Port}\n{command.Name}\n\n{line}");
             Render();
             if (!run || disposed || !ReferenceEquals(target, Server) || generation != Generation ||
@@ -447,7 +447,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
             {
                 if (RunServiceAsync == null) return;
                 Input = "";
-                Status = Translate("请在运行日志中查看服务操作结果。", "See the activity log for service results.");
+                Status = App.Translate("SeeActivityLogServiceResults");
                 await RunServiceAsync(target, command);
                 return;
             }
@@ -466,7 +466,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
                 "demo" => "\u001b[1;33mUbuntu\u001b[0m · \u001b[1;36mSnet.Deploy\u001b[0m",
                 "echo" or "" => "",
                 _ when line.StartsWith("echo ", StringComparison.Ordinal) => line[5..],
-                _ => Translate("仅支持 pwd、echo 和 demo。", "Only pwd, echo and demo are simulated.")
+                _ => App.Translate("OnlyPwdEchoDemoSimulated")
             };
             buffer.Append((interrupt ? "^C" : line + "\n" + reply) + PreviewPrompt);
             Render();
@@ -580,7 +580,7 @@ internal sealed class TerminalViewModel : BindNotify, IDisposable
         try { await dialogs.CopyAsync(Output); }
         catch
         {
-            if (!disposed && buffer == source) Status = Translate("复制失败，请重试。", "Could not copy. Try again.");
+            if (!disposed && buffer == source) Status = App.Translate("CouldNotCopyTryAgain");
         }
     }
 

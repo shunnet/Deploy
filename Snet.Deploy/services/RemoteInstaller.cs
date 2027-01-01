@@ -66,13 +66,13 @@ internal sealed record RemoteInstaller(RemoteEntry File, string Command, string?
     {
         if (!Supports(entry) || RemotePath.Child(folder, entry.Name) != entry.Path || !RemotePath.CanModify(entry.Path) ||
             entry.Path.Any(c => CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format || c is '\u2028' or '\u2029'))
-            throw new InvalidDataException(Translate("安装文件或目录无效，请刷新后重试。", "Invalid installer or folder. Refresh and retry."));
+            throw new InvalidDataException(App.Translate("InvalidInstallerOrFolderRefreshRetry"));
 
         var stamp = new DateTimeOffset(entry.Modified).ToUnixTimeSeconds();
         string prefix = $"cd -- {Quote(folder)} && (pkg={Quote("./" + entry.Name)}; " +
             "if [ ! -f \"$pkg\" ] || [ -L \"$pkg\" ] || [ \"$(stat -c %s:%Y -- \"$pkg\")\" != " +
             FormattableString.Invariant($"'{entry.Size}:{stamp}' ]; then echo ") +
-            Quote(Translate("文件已改变，请刷新目录。", "File changed. Refresh the folder.")) + " >&2; exit 1; fi; ";
+            Quote(App.Translate("FileChangedRefreshFolder")) + " >&2; exit 1; fi; ";
         var format = Format(entry.Name);
         string action = format switch
         {
@@ -81,11 +81,11 @@ internal sealed record RemoteInstaller(RemoteEntry File, string Command, string?
             ".flatpak" => "flatpak install --user --bundle \"$pkg\"",
             ".flatpakref" => "flatpak install --user --from \"$pkg\"",
             ".appimage" => "dest=\"$HOME/.local/bin/${pkg#./}\"; if [ -e \"$dest\" ] || [ -L \"$dest\" ]; then " +
-                "echo " + Quote(Translate("目标文件已存在", "Destination already exists")) +
+                "echo " + Quote(App.Translate("目标文件已存在")) +
                 " >&2; exit 1; fi; install -Dm755 -- \"$pkg\" \"$dest\" && echo \"$dest\"",
             ".sh" or ".bash" => "bash -- \"$pkg\"",
             ".run" or ".bin" or ".bundle" => "chmod u+x -- \"$pkg\" && \"$pkg\"",
-            _ => throw new InvalidDataException(Translate("不支持该安装包。", "Unsupported installer."))
+            _ => throw new InvalidDataException(App.Translate("UnsupportedInstaller"))
         };
         string? admin = format switch
         {
@@ -96,7 +96,7 @@ internal sealed record RemoteInstaller(RemoteEntry File, string Command, string?
         string command = prefix + action + ")";
         string? elevated = admin == null ? null : prefix + admin + ")";
         if (Encoding.UTF8.GetByteCount(elevated ?? command) > 4095)
-            throw new InvalidDataException(Translate("路径太长，请将安装包放到较短的路径。", "Move the installer to a shorter path."));
+            throw new InvalidDataException(App.Translate("MoveInstallerShorterPath"));
         return new RemoteInstaller(entry, command, elevated) { UseAdmin = asAdmin && elevated != null };
     }
 

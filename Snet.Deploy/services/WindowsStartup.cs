@@ -34,14 +34,13 @@ internal sealed class WindowsStartup
     internal void SetEnabled(bool enabled)
     {
         if (enabled && (!File.Exists(executable) || Command.Length > 260))
-            throw new InvalidOperationException(Translate("请检查 Snet.Deploy.exe 是否存在且路径未超长。",
-                "Check that Snet.Deploy.exe exists and its path is not too long."));
+            throw new InvalidOperationException(App.Translate("CheckThatSnetDeployExeExists"));
         using var key = enabled ? Registry.CurrentUser.CreateSubKey(RunKey) : Registry.CurrentUser.OpenSubKey(RunKey, true);
         if (key == null)
             return;
         var existing = key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
         if (existing != null && !Command.Equals(existing as string, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException(Translate("同名启动项已被占用。", "The startup entry belongs to another command."));
+            throw new InvalidOperationException(App.Translate("StartupEntryBelongsAnotherCommand"));
         if (enabled)
             key.SetValue(name, Command, RegistryValueKind.String);
         else if (existing != null)

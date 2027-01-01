@@ -7,6 +7,7 @@ public partial class ServerEditor : System.Windows.Controls.UserControl
     public ServerEditor()
     {
         InitializeComponent();
+        PropertyLocalizer.Attach(ConnectionPanel);
         ConnectionPanel.ConfigureEditors(editors =>
         {
             editors.AutoUpdateText = true;

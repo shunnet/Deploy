@@ -17,44 +17,44 @@ internal static class NetworkAddressRules
     internal static string Validate(NetworkSnapshot snapshot, NetworkAdapterInfo adapter, string oldAddress, string newAddress)
     {
         if (!snapshot.Adapters.Contains(adapter) || string.IsNullOrEmpty(snapshot.Revision))
-            return Translate("请重新读取网卡和持久配置。", "Refresh the adapters and persistent configuration.");
+            return App.Translate("RefreshAdaptersPersistentConfiguration");
         if (!adapter.Editable)
-            return Translate("该网卡为只读，不能修改固定 IP。", "This adapter is read-only.");
+            return App.Translate("AdapterReadOnly");
         if (!snapshot.Adapters.Any(item => item.Addresses.Any(address => IsSshAddress(snapshot, address))))
-            return Translate("无法确认当前 SSH 地址，请刷新网卡后重试。", "Cannot identify the current SSH address. Refresh the adapters.");
+            return App.Translate("CannotIdentifyCurrentSSHAddressRefresh");
         if (oldAddress == newAddress)
-            return Translate("固定 IP 没有变化。", "The static IP has not changed.");
+            return App.Translate("StaticIPHasNotChanged");
 
         string originalIp = "";
         if (oldAddress.Length != 0)
         {
             if (!TryParseCidr(oldAddress, out originalIp) || !adapter.ConfiguredAddresses.Contains(oldAddress))
-                return Translate("只能修改或移除已保存的固定 IPv4 地址。", "Only a saved static IPv4 address can be edited or removed.");
+                return App.Translate("OnlySavedStaticIPv4AddressCan");
             if (IsSshAddress(snapshot, oldAddress))
-                return Translate("不能修改或移除当前 SSH 连接使用的地址。", "The active SSH address cannot be edited or removed.");
+                return App.Translate("ActiveSSHAddressCannotEditedOr");
             if (adapter.ProtectedAddresses?.Any(address => Host(address) == originalIp) == true)
-                return Translate("此固定 IP 由云端托管，请在云平台修改。", "This static IP is cloud-managed. Edit it in the cloud console.");
+                return App.Translate("StaticIPCloudManagedEditCloud");
         }
         if (newAddress.Length == 0)
             return "";
         if (!TryParseCidr(newAddress, out string newIp))
-            return Translate("请输入可用的 IPv4 主机地址和 1–32 的前缀长度，例如 192.168.10.41/24。", "Enter a valid IPv4 host address with a prefix of 1–32, e.g. 192.168.10.41/24.");
+            return App.Translate("EnterValidIPv4HostAddressPrefix");
         if (IsSshAddress(snapshot, newAddress))
-            return Translate("该 IP 正用于当前 SSH 连接。", "This IP is in use by the active SSH connection.");
+            return App.Translate("IPUseByActiveSSHConnection");
         if (!adapter.Connected && newIp != originalIp)
-            return Translate("网卡未连接，暂时无法检测新 IP 是否冲突。", "Connect the adapter before checking for duplicate IP addresses.");
+            return App.Translate("ConnectAdapterBeforeCheckingDuplicateIP");
 
         foreach (var item in snapshot.Adapters)
         {
             if (Host(item.Gateway) == newIp)
-                return Translate($"该 IP 是 {item.Name} 的网关。", $"This IP is the gateway of {item.Name}.");
+                return App.Format("IPGatewayFormat", item.Name);
             foreach (string address in item.Addresses.Concat(item.ConfiguredAddresses).Concat(item.ProtectedAddresses ?? []))
             {
                 // 只改前缀时，原配置及对应运行地址不构成重复。
                 if (item == adapter && address == oldAddress)
                     continue;
                 if (Host(address) == newIp)
-                    return Translate($"该 IP 已在网卡 {item.Name} 上使用或配置。", $"This IP is already active or configured on {item.Name}.");
+                    return App.Format("IPAlreadyActiveOrConfiguredFormat", item.Name);
             }
         }
         return "";

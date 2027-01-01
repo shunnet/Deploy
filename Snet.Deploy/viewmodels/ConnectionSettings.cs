@@ -64,10 +64,10 @@ internal sealed class ConnectionSettings : BindNotify
     public Target Apply(Target source)
     {
         if (!int.TryParse(PortText.Trim(), out int port) || port is < 1 or > 65535)
-            throw new InvalidDataException(Translate("SSH 端口必须为 1 至 65535 的整数", "SSH port must be an integer between 1 and 65535"));
+            throw new InvalidDataException(App.Translate("SSHPortMustIntegerBetween1"));
         string key = UsePrivateKey ? Key.Trim() : "";
         if (UsePrivateKey && !SourceInfo.IsLocalPath(key))
-            throw new InvalidDataException(Translate("请选择本机 SSH 私钥文件", "Choose a local SSH private key file"));
+            throw new InvalidDataException(App.Translate("ChooseLocalSSHPrivateKeyFile"));
         return source with
         {
             Name = Name.Trim(),
@@ -84,7 +84,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>服务器名称。</summary>
-    [Description("服务器名称"), DisplayName("Server name")]
+    [Description("PropertyServerName"), DisplayName("PropertyServerName")]
     public string Name
     {
         get => GetProperty(() => Name) ?? "";
@@ -92,7 +92,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>所属项目。</summary>
-    [Description("所属项目"), DisplayName("Project")]
+    [Description("PropertyProject"), DisplayName("PropertyProject")]
     [ItemsSourceProperty(nameof(Projects)), Editable(true)]
     public string Project
     {
@@ -115,7 +115,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>支持按斜杠划分子组，留空将归入未分组。</summary>
-    [Description("分组路径 (/)"), DisplayName("Group path (/)")]
+    [Description("PropertyGroupPath"), DisplayName("PropertyGroupPath")]
     [ItemsSourceProperty(nameof(GroupPaths)), Editable(true)]
     public string GroupPath
     {
@@ -124,7 +124,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>使用中英文逗号分隔自定义标签。</summary>
-    [Description("标签 (逗号分隔)"), DisplayName("Tags (comma)")]
+    [Description("PropertyTags"), DisplayName("PropertyTags")]
     public string Tags
     {
         get => GetProperty(() => Tags) ?? "";
@@ -132,7 +132,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>SSH 主机。</summary>
-    [Description("SSH 主机"), DisplayName("SSH host")]
+    [Description("PropertySshHost"), DisplayName("PropertySshHost")]
     public string Host
     {
         get => GetProperty(() => Host) ?? "";
@@ -140,7 +140,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>保留输入原文，提交时统一验证，避免类型转换失败后沿用旧端口。</summary>
-    [Description("SSH 端口"), DisplayName("SSH port")]
+    [Description("PropertySshPort"), DisplayName("PropertySshPort")]
     public string PortText
     {
         get => GetProperty(() => PortText) ?? "";
@@ -148,7 +148,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>部署用户。</summary>
-    [Description("部署用户"), DisplayName("Deploy user")]
+    [Description("PropertyDeployUser"), DisplayName("PropertyDeployUser")]
     public string User
     {
         get => GetProperty(() => User) ?? "";
@@ -156,7 +156,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>明确选择密码或私钥登录，切换时不混用两种凭据。</summary>
-    [Description("使用 SSH 私钥"), DisplayName("Use SSH key")]
+    [Description("PropertyUseSshKey"), DisplayName("PropertyUseSshKey")]
     public bool UsePrivateKey
     {
         get => GetProperty(() => UsePrivateKey);
@@ -164,7 +164,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>仅供密码认证使用的 SSH 登录密码。</summary>
-    [Description("SSH 密码"), DisplayName("SSH password")]
+    [Description("PropertySshPassword"), DisplayName("PropertySshPassword")]
     [VisibleBy(nameof(UsePrivateKey), false)]
     public string Secret
     {
@@ -173,7 +173,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>仅供密钥认证使用的本机 SSH 私钥文件。</summary>
-    [Description("SSH 私钥文件"), DisplayName("Private key")]
+    [Description("PropertyPrivateKey"), DisplayName("PropertyPrivateKey")]
     [VisibleBy(nameof(UsePrivateKey))]
     [InputFilePath("", "SSH|*.*")]
     public string Key
@@ -183,7 +183,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>可选私钥口令，切换回密码登录时不会发送到服务器。</summary>
-    [Description("SSH 私钥口令"), DisplayName("Key passphrase")]
+    [Description("PropertyPassphrase"), DisplayName("PropertyPassphrase")]
     [VisibleBy(nameof(UsePrivateKey))]
     public string Passphrase
     {
@@ -192,7 +192,7 @@ internal sealed class ConnectionSettings : BindNotify
     }
 
     /// <summary>sudo 密码。</summary>
-    [Description("sudo 密码"), DisplayName("sudo password")]
+    [Description("PropertySudoPassword"), DisplayName("PropertySudoPassword")]
     public string SudoPassword
     {
         get => GetProperty(() => SudoPassword) ?? "";

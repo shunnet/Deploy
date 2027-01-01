@@ -2,6 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:snet="https://snet.cn"
+    snet:ResxLocalizationProvider.DefaultAssembly="Snet.Deploy"
+    snet:ResxLocalizationProvider.DefaultDictionary="Language"
     xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:local="clr-namespace:Snet.Deploy"
@@ -15,9 +17,9 @@
         <md:Card DockPanel.Dock="Bottom" Style="{StaticResource WorkbenchBar}" Margin="0,10,0,0">
             <DockPanel Margin="6">
                 <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0" Click="Accept"
-                           ToolTip="{local:Text '确认','Confirm'}"><md:PackIcon Kind="CheckBold"/></ui:Button>
+                           ToolTip="{snet:Loc 确认}"><md:PackIcon Kind="CheckBold"/></ui:Button>
                 <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0,0,6,0" IsCancel="True"
-                           ToolTip="{local:Text '取消','Cancel'}"><md:PackIcon Kind="Close"/></ui:Button>
+                           ToolTip="{snet:Loc 取消}"><md:PackIcon Kind="Close"/></ui:Button>
                 <md:PackIcon>
                     <md:PackIcon.Style>
                         <Style TargetType="md:PackIcon" BasedOn="{StaticResource FieldIcon}">
@@ -67,41 +69,41 @@
                     <StackPanel Margin="12">
                         <DockPanel Margin="0,0,0,8">
                             <md:PackIcon Kind="FolderOpenOutline" Style="{StaticResource FieldIcon}"/>
-                            <snet:TextBlockEx Width="95" Text="{local:Text '分组','Group'}"/>
+                            <snet:TextBlockEx Width="95" Text="{snet:Loc 分组}"/>
                             <snet:ComboBoxControl DockPanel.Dock="Right" Width="169" Height="30" Margin="8,0,0,0"
-                                  Icon="{DynamicResource ObjectsFolder}" Hint="{local:Text '选择已有分组','Pick a group'}"
-                                  ToolTip="{local:Text '已有分组','Existing groups'}"
+                                  Icon="{DynamicResource ObjectsFolder}" Hint="{snet:Loc 选择已有分组}"
+                                  ToolTip="{snet:Loc 已有分组}"
                                   ItemsSource="{Binding Groups}" SelectedItem="{Binding ExistingGroup,Mode=TwoWay}"/>
                             <snet:TextBoxEx x:Name="GroupInput" Style="{StaticResource ToolInput}" MaxLength="64"
-                                  ToolTip="{local:Text '输入新分组，或从右侧选择已有分组','Enter a new group or pick one on the right'}"
+                                  ToolTip="{snet:Loc PickQuickGroupHint}"
                                   Text="{Binding Group,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"/>
                         </DockPanel>
                         <DockPanel Margin="0,0,0,8">
                             <md:PackIcon Kind="TagOutline" Style="{StaticResource FieldIcon}"/>
-                            <snet:TextBlockEx Width="95" Text="{local:Text '命令名称','Name'}"/>
+                            <snet:TextBlockEx Width="95" Text="{snet:Loc 命令名称}"/>
                             <snet:ComboBoxControl DockPanel.Dock="Right" Width="145" Height="30" Margin="6,0,0,0" DisplayMemberPath="Label"
-                                ToolTip="{local:Text '图标','Icon'}" ItemsSource="{Binding Icons}" SelectedItem="{Binding Icon,Mode=TwoWay}"/>
+                                ToolTip="{snet:Loc 图标}" ItemsSource="{Binding Icons}" SelectedItem="{Binding Icon,Mode=TwoWay}"/>
                             <md:PackIcon DockPanel.Dock="Right" Kind="{Binding Icon.Kind}" ToolTip="{Binding Icon.Label}" Margin="8,0,0,0"/>
                             <snet:TextBoxEx x:Name="NameInput" Style="{StaticResource ToolInput}" MaxLength="96"
                                 Text="{Binding Name,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"/>
                         </DockPanel>
                         <DockPanel Margin="0,0,0,10">
                             <md:PackIcon Kind="InformationOutline" Style="{StaticResource FieldIcon}"/>
-                            <snet:TextBlockEx Width="95" Text="{local:Text '说明','Description'}"/>
+                            <snet:TextBlockEx Width="95" Text="{snet:Loc 说明}"/>
                             <snet:TextBoxEx Style="{StaticResource ToolInput}" MaxLength="256"
                                 Text="{Binding Description,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"/>
                         </DockPanel>
                         <Border Style="{StaticResource DetailBar}" Height="Auto" Padding="0,8" Margin="0,0,0,8">
                             <DockPanel>
                                 <ui:Button DockPanel.Dock="Right" Style="{StaticResource PanelTool}" Click="InsertVariable"
-                                    Margin="6,0,0,0" ToolTip="{local:Text '在光标处插入变量','Insert variable at caret'}">
+                                    Margin="6,0,0,0" ToolTip="{snet:Loc 在光标处插入变量}">
                                     <md:PackIcon Kind="Plus"/>
                                 </ui:Button>
                                 <snet:ComboBoxControl DockPanel.Dock="Right" Width="169" Height="30" Icon="{DynamicResource Module}"
                                     ItemsSource="{Binding Variables}" SelectedItem="{Binding Variable,Mode=TwoWay}"
-                                    ToolTip="{local:Text '命令变量','Command variables'}"/>
+                                    ToolTip="{snet:Loc 命令变量}"/>
                                 <md:PackIcon Kind="Console" Style="{StaticResource FieldIcon}"/>
-                                <snet:TextBlockEx Text="{local:Text '命令模板','Template'}" FontWeight="SemiBold"/>
+                                <snet:TextBlockEx Text="{snet:Loc 命令模板}" FontWeight="SemiBold"/>
                             </DockPanel>
                         </Border>
                         <snet:TextBoxEx x:Name="CommandInput" Height="78" Padding="8" VerticalContentAlignment="Top"
@@ -113,7 +115,7 @@
                             <DockPanel Height="34" Margin="0,0,14,0">
                                 <ui:ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Center" IsChecked="{Binding RequiresAdmin,Mode=TwoWay}"/>
                                 <md:PackIcon Kind="ShieldAccountOutline" Style="{StaticResource FieldIcon}"/>
-                                <snet:TextBlockEx Text="{local:Text '管理员 (sudo)','Admin (sudo)'}"/>
+                                <snet:TextBlockEx Text="{snet:Loc AdminSudo}"/>
                             </DockPanel>
                             <DockPanel Height="34" Margin="14,0,0,0">
                                 <ui:ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Center" IsChecked="{Binding RequiresConfirmation,Mode=TwoWay}">
@@ -126,22 +128,22 @@
                                     </ui:ToggleSwitch.Style>
                                 </ui:ToggleSwitch>
                                 <md:PackIcon Kind="ShieldCheckOutline" Style="{StaticResource FieldIcon}"/>
-                                <snet:TextBlockEx Text="{local:Text '执行前确认','Confirm before run'}"/>
+                                <snet:TextBlockEx Text="{snet:Loc 执行前确认}"/>
                             </DockPanel>
                             <DockPanel Height="34" Margin="0,0,14,0">
                                 <ui:ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Center" IsChecked="{Binding AllowBatch,Mode=TwoWay}"/>
                                 <md:PackIcon Kind="Server" Style="{StaticResource FieldIcon}"/>
-                                <snet:TextBlockEx Text="{local:Text '允许批量（非交互）','Batch (non-interactive)'}"/>
+                                <snet:TextBlockEx Text="{snet:Loc AllowBatchNonInteractive}"/>
                             </DockPanel>
                             <DockPanel Height="34" Margin="14,0,0,0">
                                 <ui:ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Center" IsChecked="{Binding Favorite,Mode=TwoWay}"/>
                                 <md:PackIcon Kind="StarOutline" Style="{StaticResource FieldIcon}"/>
-                                <snet:TextBlockEx Text="{local:Text '收藏','Favorite'}"/>
+                                <snet:TextBlockEx Text="{snet:Loc 收藏}"/>
                             </DockPanel>
                         </UniformGrid>
                         <DockPanel Margin="0,4,0,8">
                             <md:PackIcon Kind="EyeOutline" Style="{StaticResource FieldIcon}"/>
-                            <snet:TextBlockEx Text="{local:Text '当前服务器预览','Current server preview'}" FontWeight="SemiBold"/>
+                            <snet:TextBlockEx Text="{snet:Loc 当前服务器预览}" FontWeight="SemiBold"/>
                         </DockPanel>
                         <Border CornerRadius="5" Padding="8" Background="{DynamicResource SubtleFillColorSecondaryBrush}" MinHeight="62">
                             <DockPanel VerticalAlignment="Top">

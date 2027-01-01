@@ -63,7 +63,7 @@ public static class PackageRollout
         }
         token.ThrowIfCancellationRequested();
         if (server.Pin == "")
-            throw new InvalidOperationException(Translate("请先测试连接并确认指纹", "Test connection and verify host key first"));
+            throw new InvalidOperationException(App.Translate("请先测试连接并确认指纹"));
         var prepared = new List<(Target Target, string File, DeploymentLog Context)>();
         foreach (var profile in selected)
         {
@@ -74,14 +74,14 @@ public static class PackageRollout
             try
             {
                 advance(1);
-                log(context.Format(Translate("正在预检 ", "Checking ") + target.Unit), "Deploy");
+                log(context.Format(App.Format("CheckingServiceFormat", target.Unit)), "Deploy");
                 bool web = sources[(target.Source, target.Entry, target.Net)];
                 await using var remote = new Remote(target);
                 await ensureRuntime(target, remote, web, token);
                 server.Arch = target.Arch;
                 await remote.ApplyAsync("check", Guid.NewGuid().ToString("N"), token);
                 advance(2);
-                log(context.Format(Translate("正在准备部署包", "Preparing package")), "Build");
+                log(context.Format(App.Translate("正在准备部署包")), "Build");
                 var file = await build(target).WaitAsync(token);
                 if (!web && await Task.Run(() => SourceInfo.RequiresWeb(file, target.Entry), token))
                     await ensureRuntime(target, remote, true, token);
@@ -110,10 +110,10 @@ public static class PackageRollout
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                var summary = Translate($"已完成 {done}/{prepared.Count}", $"Completed {done}/{prepared.Count}");
+                var summary = App.Format("CompletedFormat", done, prepared.Count);
                 throw new InvalidOperationException(context.ProgramMessage(summary + " · " + ex.Message), ex);
             }
         }
-        return Translate($"已部署 {done} 个包", $"Deployed {done} packages");
+        return App.Format("DeployedPackagesFormat", done);
     }
 }

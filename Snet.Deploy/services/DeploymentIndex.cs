@@ -25,8 +25,7 @@ internal sealed class DeploymentIndex
             var target = targets[i];
             target.Validate();
             if (Conflicts(host, target) || pending?.Conflicts(host, target) == true)
-                throw new InvalidDataException(Translate($"{target.Name} · {packages[i].Name} 的服务名、目录或端口冲突",
-                    $"{target.Name} · {packages[i].Name}: service, directory or port conflict"));
+                throw new InvalidDataException(App.Format("ServiceDirectoryOrPortConflictFormat", target.Name, packages[i].Name));
             pending?.Add(host, target);
         }
         foreach (var target in targets)

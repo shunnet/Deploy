@@ -56,7 +56,7 @@ internal sealed class DirectoryHistory
     /// <param name="directory">成功上传到的 Ubuntu 绝对目录。</param>
     public void RecordUpload(string source, string directory)
     {
-        var key = UploadKey(source) ?? throw new InvalidDataException(Translate("请选择本机绝对路径。", "Select an absolute local path."));
+        var key = UploadKey(source) ?? throw new InvalidDataException(App.Translate("SelectAbsoluteLocalPath"));
         var destination = RemotePath.Normalize(directory);
         Uploads.Remove(key);
         Uploads.Add(key, destination);

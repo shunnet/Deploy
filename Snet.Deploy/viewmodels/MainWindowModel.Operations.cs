@@ -12,8 +12,8 @@ internal sealed partial class MainWindowModel
     /// <summary>只能由发布操作接管只读预检或实时查看，不能抢占正在写入的任务。</summary>
     /// <param name="target">准备预约的目标主机。</param>
     /// <returns>可开始部署或接管只读任务时返回真。</returns>
-    internal bool CanDeploy(Target target) => !saving && target.State != "离线" && !reservations.Contains(target) &&
-        (!active.ContainsKey(target) || target.State == "预检中" || watching.Contains(target));
+    internal bool CanDeploy(Target target) => !saving && target.State != TargetState.Offline && !reservations.Contains(target) &&
+        (!active.ContainsKey(target) || target.State == TargetState.Checking || watching.Contains(target));
 
     /// <summary>正在执行任务或已进入队列时，提供单机停止入口。</summary>
     /// <param name="target">正在查询状态的主机。</param>
@@ -47,69 +47,69 @@ internal sealed partial class MainWindowModel
     /// <param name="ok">成功后的状态。</param>
     /// <param name="parent">上层批次的取消令牌。</param>
     /// <returns>操作完成后返回是否成功。</returns>
-    async Task<bool> RunOperationAsync(Target t, string state, Func<CancellationToken, Task<string>> run, string ok = "已完成", CancellationToken parent = default)
+    async Task<bool> RunOperationAsync(Target t, TargetState state, Func<CancellationToken, Task<string>> run, TargetState ok = TargetState.Completed, CancellationToken parent = default)
     {
         if (!Writable() || closing || !items.Any(x => ReferenceEquals(x, t)))
             return false;
-        if (state != "连接中" && t.State == "离线")
+        if (state != TargetState.Connecting && t.State == TargetState.Offline)
         {
-            Log(t.Name + Translate(" · SSH 已断开，请先重新连接。", " · SSH disconnected. Reconnect first."), "Warn", t);
+            Log(t.Name + App.Translate("SSHDisconnectedReconnectFirst"), "Warn", t);
             return false;
         }
-        if (active.ContainsKey(t) || state != "部署中" && (saving || reservations.Contains(t)))
+        if (active.ContainsKey(t) || state != TargetState.Deploying && (saving || reservations.Contains(t)))
         {
-            Log(t.Name + Translate(" · 正在执行其他任务，请稍后重试", " · Another task is in progress. Try again later."), "Warn", target: t);
+            Log(t.Name + App.Translate("AnotherTaskProgressTryAgainLater"), "Warn", target: t);
             return false;
         }
         if (!t.Approved)
         {
-            Log(t.Name + Translate(" 请先编辑并保存，确认导入配置", " Review and save imported settings first"), target: t);
+            Log(t.Name + App.Translate("ReviewSaveImportedSettingsFirst"), target: t);
             return false;
         }
         await using var linked = new UiCancellation(lifetime.Token, parent);
         active.Add(t, linked);
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         completion.Add(t, finished);
-        string previousState = t.State;
+        var previousState = t.State;
         // Netplan 试运行会短暂中断 SSH，由独立的复核及回滚流程确认结果。
-        if (state is "连接中" or "设置网络")
+        if (state is TargetState.Connecting or TargetState.ConfiguringNetwork)
             StopHeartbeat(t);
         t.State = state;
         bool gainedConnection = false;
-        bool affectsReleases = state is "连接中" or "部署中" or "回滚中";
+        bool affectsReleases = state is TargetState.Connecting or TargetState.Deploying or TargetState.Restoring;
         if (affectsReleases && ReferenceEquals(Current, t) && Tab == 4)
         {
             CancelVersionRead();
-            VersionText = Translate("操作结束后自动读取版本记录…", "Releases will load when this operation finishes…");
+            SetVersionNotice(static () => App.Translate("ReleasesWillLoadWhenOperationFinishes"));
         }
-        if (state == "连接中")
+        if (state == TargetState.Connecting)
         {
             CancelSnapshot(t);
             t.Snapshot = null;
             t.SshVerified = false;
-            t.Report = "尚未检查";
+            t.Preflight = default;
             if (ReferenceEquals(Current, t) && MonitorVisible)
-                ResetMonitor(Translate("正在连接 SSH…", "Connecting to SSH…"));
+                ResetMonitor(static () => App.Translate("ConnectingSSH"));
         }
-        if (state == "预检中")
-            t.Report = state;
+        if (state == TargetState.Checking)
+            t.Preflight = new(PreflightState.Checking);
         if (ReferenceEquals(Current, t))
             NotifyDetails();
-        if (state == "部署中")
+        if (state == TargetState.Deploying)
         {
             t.LastDeployment = DeploymentOutcome.Running;
             t.LastDeploymentError = "";
             Advance(t, 1);
         }
         UpdateRow(t);
-        var prefix = state is "部署中" or "预检中" ? DeploymentLog.Server(t.Name) : t.Name + " · ";
-        Log(prefix + Display(state), state == "部署中" ? "Deploy" : state == "连接中" ? "SSH" : "Info", target: t);
+        var prefix = state is TargetState.Deploying or TargetState.Checking ? DeploymentLog.Server(t.Name) : t.Name + " · ";
+        Log(prefix + state.Text(t.UserService), state == TargetState.Deploying ? "Deploy" : state == TargetState.Connecting ? "SSH" : "Info", target: t);
         try
         {
             linked.Token.ThrowIfCancellationRequested();
             var result = await run(linked.Token);
             linked.Token.ThrowIfCancellationRequested();
-            if (state == "部署中")
+            if (state == TargetState.Deploying)
             {
                 t.LastDeployment = DeploymentOutcome.Succeeded;
                 Advance(t, 5);
@@ -117,42 +117,44 @@ internal sealed partial class MainWindowModel
             t.State = ok;
             // 已信任的服务器也可能先通过服务菜单完成本次登录，当前页同样需要初始化。
             gainedConnection = !t.SshVerified && heartbeats.ContainsKey(t.SessionId);
-            if (ok is "已连接" or "已部署" or "预检通过" || gainedConnection)
+            if (ok is TargetState.Connected or TargetState.Deployed or TargetState.Ready || gainedConnection)
             {
                 t.SshVerified = true;
                 StartHeartbeat(t);
                 if (!closing && ReferenceEquals(Current, t) && MonitorVisible && !MonitorPaused && monitoring == null)
                     _ = RunGuardedAsync(() => MonitorAsync(t));
             }
-            if (state != "预检中")
+            if (state != TargetState.Checking)
                 Log(prefix + result, target: t);
-            if (state == "部署中")
+            if (state == TargetState.Deploying)
                 QueueTrayNotice(t, TrayNoticeKind.DeploymentSuccess);
-            if (previousState == "离线" && HasConnection(t))
+            if (previousState == TargetState.Offline && HasConnection(t))
                 QueueTrayNotice(t, TrayNoticeKind.Reconnect);
             return true;
         }
         catch (Exception e)
         {
             // 断线已抢先更新了服务器、任务和队列，晚到的取消或失败不能将它改回旧状态。
-            if (t.State == "离线")
+            if (t.State == TargetState.Offline)
                 return false;
-            t.State = previousState == "离线" ? "离线" : linked.IsCancellationRequested ? "已取消" : state == "部署中" ? "部署失败" : "操作失败";
-            if (state == "连接中" && !closing && ReferenceEquals(Current, t) && MonitorVisible)
-                ResetMonitor(linked.IsCancellationRequested ? Translate("连接已取消", "Connection cancelled") : Translate("SSH 测试失败", "SSH test failed"),
-                    Translate("请查看运行日志并重新测试连接。", "Check the log and retry."));
+            t.State = previousState == TargetState.Offline ? TargetState.Offline :
+                linked.IsCancellationRequested ? TargetState.Cancelled :
+                state == TargetState.Deploying ? TargetState.DeploymentFailed : TargetState.Failed;
+            if (state == TargetState.Connecting && !closing && ReferenceEquals(Current, t) && MonitorVisible)
+                ResetMonitor(linked.IsCancellationRequested ? static () => App.Translate("连接已取消") : static () => App.Translate("SSHTestFailed"),
+                    static () => App.Translate("CheckLogRetry"));
             if (watching.Contains(t) && linked.IsCancellationRequested)
             {
                 t.State = previousState;
-                Log(t.Name + Translate(" · 已停止实时查看，服务未停止", " · Stopped watching. Service unchanged."), target: t);
+                Log(t.Name + App.Translate("StoppedWatchingServiceUnchanged"), target: t);
                 return false;
             }
-            var detail = linked.IsCancellationRequested ? Translate("已请求停止，请核实远端状态", "Stop requested. Verify remote status.") : e.Message;
-            if (state == "预检中")
+            var detail = linked.IsCancellationRequested ? App.Translate("StopRequestedVerifyRemoteStatus") : e.Message;
+            if (state == TargetState.Checking)
             {
                 if (linked.IsCancellationRequested)
-                    t.Report = "已取消";
-                else if (t.Report == "预检中")
+                    t.Preflight = new(PreflightState.Cancelled);
+                else if (t.Preflight.State == PreflightState.Checking)
                     t.Report = detail;
                 if (reservations.Contains(t) && linked.IsCancellationRequested)
                 {
@@ -160,7 +162,7 @@ internal sealed partial class MainWindowModel
                     return false;
                 }
             }
-            if (state == "部署中")
+            if (state == TargetState.Deploying)
             {
                 t.LastDeployment = linked.IsCancellationRequested ? DeploymentOutcome.Cancelled : DeploymentOutcome.Failed;
                 t.LastDeploymentError = detail;
@@ -182,7 +184,7 @@ internal sealed partial class MainWindowModel
             {
                 if (!t.SshVerified)
                     StopHeartbeat(t);
-                else if (state == "设置网络")
+                else if (state == TargetState.ConfiguringNetwork)
                     StartHeartbeat(t);
                 UpdateRow(t);
                 if (ReferenceEquals(Current, t))
@@ -191,14 +193,14 @@ internal sealed partial class MainWindowModel
                     if (queued)
                         pendingPreflight = null;
                     NotifyDetails();
-                    if (gainedConnection || state is "连接中" or "部署中" or "预检中" || FilesVisible && Files == null)
+                    if (gainedConnection || state is TargetState.Connecting or TargetState.Deploying or TargetState.Checking || FilesVisible && Files == null)
                         ResumeServerTools();
                     if (ReportVisible && (queued || !linked.IsCancellationRequested &&
-                        (gainedConnection || state == "连接中" || state == "部署中" && t.LastDeployment == DeploymentOutcome.Succeeded)))
+                        (gainedConnection || state == TargetState.Connecting || state == TargetState.Deploying && t.LastDeployment == DeploymentOutcome.Succeeded)))
                         StartPreflight(t);
-                    if (VersionsVisible && (gainedConnection || affectsReleases || state == "预检中" && VersionText.Length == 0))
+                    if (VersionsVisible && (gainedConnection || affectsReleases || state == TargetState.Checking && VersionText.Length == 0))
                         _ = LoadVersionsAsync(t);
-                    if (InfoVisible && (state == "部署中" || gainedConnection && state != "连接中") && t.Snapshot == null)
+                    if (InfoVisible && (state == TargetState.Deploying || gainedConnection && state != TargetState.Connecting) && t.Snapshot == null)
                         _ = RefreshSnapshotAsync();
                 }
             }
@@ -239,7 +241,7 @@ internal sealed partial class MainWindowModel
     /// </summary>
     /// <param name="t">当前操作的服务器。</param>
     /// <returns>主机验证、运行时检测和系统快照任务。</returns>
-    internal Task TestAsync(Target t) => RunGuardedAsync(() => RunOperationAsync(t, "连接中", async ct =>
+    internal Task TestAsync(Target t) => RunGuardedAsync(() => RunOperationAsync(t, TargetState.Connecting, async ct =>
     {
         t.Validate();
         if (t.Pin == "")
@@ -247,8 +249,8 @@ internal sealed partial class MainWindowModel
             await using var probe = new Remote(t);
             var hash = await probe.ProbeAsync(ct);
             ct.ThrowIfCancellationRequested();
-            if (!await dialogs.ConfirmAsync(Translate("核对 SSH 主机指纹", "Verify SSH host key"), t.HostKeyPrompt(hash)))
-                throw new Exception(Translate("未信任主机", "Host not trusted"));
+            if (!await dialogs.ConfirmAsync(App.Translate("VerifySSHHostKey"), t.HostKeyPrompt(hash)))
+                throw new Exception(App.Translate("未信任主机"));
             ct.ThrowIfCancellationRequested();
             await SaveAsync(items.Select(item => ReferenceEquals(item, t) ? t with { Pin = hash } : item).ToList(), packages);
             t.Pin = hash;
@@ -256,8 +258,8 @@ internal sealed partial class MainWindowModel
         await using var r = new Remote(t);
         var runtime = await EnsureRuntimeAsync(t, r, ct, false, true);
         await ReadSnapshotAsync(t, r, ct);
-        return Translate("SSH 已连接 · ", "SSH connected · ") + "Linux " + t.Arch + " · " + runtime;
-    }, "已连接"));
+        return App.Format("SshConnectionFormat", t.Arch, runtime);
+    }, TargetState.Connected));
 
     readonly SemaphoreSlim installationGate = new(1, 1);
     readonly Dictionary<Guid, string> installationStages = [];
@@ -269,7 +271,7 @@ internal sealed partial class MainWindowModel
     {
         if (stage.Length == 0)
             installationStages.Remove(target.SessionId);
-        else if (!closing && target.State != "离线")
+        else if (!closing && target.State != TargetState.Offline)
         {
             installationStages[target.SessionId] = stage;
             Log(target.Name + " · " + stage, "Install", target);
@@ -298,22 +300,21 @@ internal sealed partial class MainWindowModel
             try
             {
                 if (installationGate.CurrentCount == 0)
-                    ReportInstallation(target, Translate("等待其他服务器的依赖安装结束…", "Waiting for another server's dependency installation…"));
+                    ReportInstallation(target, App.Translate("WaitingAnotherServerSDependencyInstallation"));
                 await installationGate.WaitAsync(token);
                 entered = true;
                 if (installationStages.ContainsKey(target.SessionId))
-                    ReportInstallation(target, Translate("正在重新检测依赖", "Rechecking dependencies"));
+                    ReportInstallation(target, App.Translate("正在重新检测依赖"));
                 found = await remote.DetectAsync(token);
                 if (found.Missing(target.Net, web) != "")
                 {
                     string package = found.Missing(target.Net, web);
-                    var installHint = package.Contains("dotnet-sdk-") ? Translate("\n从 dot.net 下载官方脚本并执行", "\nDownload the official script from dot.net and run") +
+                    var installHint = package.Contains("dotnet-sdk-") ? App.Translate("DownloadOfficialScriptFromDotNet") +
                         $"\nsudo ./dotnet-install.sh --version latest --install-dir /usr/share/dotnet --channel {target.Net}.0" : "";
-                    if (!await dialogs.ConfirmAsync(Translate("安装缺少的依赖？", "Install missing dependencies?"),
-                        Translate($"{target.Name} · {target.Host} 缺少部署依赖。是否使用 sudo 安装 {package}？系统工具使用 APT。{installHint}",
-                            $"{target.Name} · {target.Host} is missing dependencies. Use sudo to install {package}? System tools use APT. {installHint}")))
+                    if (!await dialogs.ConfirmAsync(App.Translate("InstallMissingDependencies"),
+                        App.Format("MissingDependenciesUseSudoInstallSystemFormat", target.Name, target.Host, package, installHint)))
                     {
-                        var message = Translate("未安装 ", "Missing ") + package;
+                        var message = App.Format("DependencyMissingFormat", package);
                         if (connectionOnly)
                             return message;
                         throw new InvalidOperationException(message);
@@ -322,16 +323,15 @@ internal sealed partial class MainWindowModel
                     var watch = System.Diagnostics.Stopwatch.StartNew();
                     await RuntimeInstallProgress.WatchAsync(
                         progress => remote.InstallRuntimeAsync(found, web, token, progress),
-                        Translate("正在安装 ", "Installing ") + package,
+                        App.Format("InstallingDependencyFormat", package),
                         stage => ReportInstallation(target, stage), token);
-                    ReportInstallation(target, Translate("正在复检运行时和系统依赖", "Verifying the runtime and system dependencies"));
+                    ReportInstallation(target, App.Translate("正在复检运行时和系统依赖"));
                     found = await remote.DetectAsync(token);
                     token.ThrowIfCancellationRequested();
                     if (found.Missing(target.Net, web) is { Length: > 0 } missing)
-                        throw new InvalidOperationException(Translate("安装后仍未检测到 ", "Still missing after installation: ") + missing);
+                        throw new InvalidOperationException(App.Format("StillMissingAfterInstallationFormat", missing));
                     var seconds = watch.Elapsed.TotalSeconds;
-                    Log(target.Name + Translate($" · {package} 安装并验证通过 · 用时 {seconds:F1} 秒",
-                        $" · {package} installed and verified · {seconds:F1} s"), "Info", target);
+                    Log(target.Name + App.Format("InstalledVerifiedSFormat", package, seconds), "Info", target);
                 }
             }
             finally
@@ -364,7 +364,7 @@ internal sealed partial class MainWindowModel
             return;
         if (saving || IsBusy(target))
         {
-            if (target.State != "预检中")
+            if (target.State != TargetState.Checking)
             {
                 pendingPreflight = target;
                 NotifyPreflight();
@@ -378,7 +378,7 @@ internal sealed partial class MainWindowModel
             NotifyPreflight();
             return;
         }
-        _ = RunGuardedAsync(() => RunOperationAsync(target, "预检中", ct => CheckPackagesAsync(target, ct), "预检通过"));
+        _ = RunGuardedAsync(() => RunOperationAsync(target, TargetState.Checking, ct => CheckPackagesAsync(target, ct), TargetState.Ready));
     }
 
     /// <summary>按包执行预检，SSH 失效时停止后续检查，其他错误保留在报告中。</summary>
@@ -405,19 +405,19 @@ internal sealed partial class MainWindowModel
                 var runtime = await remote.DetectAsync(ct);
                 t.Arch = target.Arch;
                 if (runtime.Missing(target.Net, web) is { Length: > 0 } missing)
-                    throw new InvalidOperationException(Translate("缺少依赖，部署时将询问是否安装 · ", "Missing dependencies. Deployment will prompt for installation · ") + missing);
+                    throw new InvalidOperationException(App.Format("MissingDependenciesDeploymentWillPromptInstallationFormat", missing));
                 framework = (runtime.Web ? ".NET + ASP.NET Core " : ".NET ") + target.Net + ".0";
                 var result = await remote.ApplyAsync("check", Guid.NewGuid().ToString("N"), ct);
                 ct.ThrowIfCancellationRequested();
                 checks.Add(new(profile.Name, target.Unit, target.IsZip, true, framework, result));
-                Log(context.Format(Translate("预检通过", "Preflight passed")), target: t);
+                Log(context.Format(App.Translate("预检通过")), target: t);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 ct.ThrowIfCancellationRequested();
                 failed = true;
                 checks.Add(new(profile.Name, target.Unit, target.IsZip, connecting, framework, Error: e.Message));
-                Log(context.Format(Translate("预检失败 · ", "Preflight failed · ") + e.Message), "Error", t);
+                Log(context.Format(App.Format("PreflightFailedFormat", e.Message)), "Error", t);
                 if (connecting && !remote.IsConnected)
                 {
                     if (!IsolatedReadFailure(t))
@@ -430,8 +430,8 @@ internal sealed partial class MainWindowModel
         t.CheckResults = checks;
         if (failed)
             throw new InvalidOperationException(t.SshVerified
-                ? Translate("预检未通过，详情见部署预检。", "Preflight failed. See Preflight for details.")
-                : Translate("SSH 已断开，预检中止。请查看运行日志并重新连接。", "SSH disconnected. Check the activity log and reconnect to run preflight again."));
+                ? App.Translate("PreflightFailedSeePreflightDetails")
+                : App.Translate("SSHDisconnectedCheckActivityLogReconnect"));
         return t.Report;
     }
 }

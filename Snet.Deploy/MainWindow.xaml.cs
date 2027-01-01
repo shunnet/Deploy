@@ -11,6 +11,7 @@ namespace Snet.Deploy;
 /// <summary>工作台宿主，仅处理 WpfMUI 生命周期、主题和语言。</summary>
 public partial class MainWindow : WindowBase
 {
+    bool displayedEnglish;
     bool waitingForViewSave;
     bool messageOpen;
 
@@ -48,21 +49,43 @@ public partial class MainWindow : WindowBase
         // 32 位进程直接应用 Snet 主题和 WPF 合成背景，避免重复设置窗口类画刷。
         if (!Environment.Is64BitProcess)
             SkinCommand = new AsyncRelayCommand(SwitchX86SkinAsync);
-        LanguageCommand = new AsyncRelayCommand(async () =>
-        {
-            await LanguageHandler.SetLanguageAsync(English ? Snet.Model.@enum.LanguageType.zh : Snet.Model.@enum.LanguageType.en);
-            Content = new Workbench();
-            Model.Relocalize();
-        });
+        LanguageCommand = new AsyncRelayCommand(() =>
+            LanguageHandler.SetLanguageAsync(App.English ? Snet.Model.@enum.LanguageType.zh : Snet.Model.@enum.LanguageType.en));
+        displayedEnglish = App.English;
+        Snet.Core.handler.LanguageHandler.OnLanguageEventAsync += OnLanguageChangedAsync;
         Closing += OnWindowClosing;
         Closed += (_, _) =>
         {
+            Snet.Core.handler.LanguageHandler.OnLanguageEventAsync -= OnLanguageChangedAsync;
             tray?.Dispose();
             tray = null;
             Model.Dispose();
         };
         if (!options.Preview)
             Loaded += RestoreLayout;
+    }
+
+    /// <summary>Snet 更新静态资源后刷新动态绑定，保留原工作台及其焦点、会话和任务。</summary>
+    /// <param name="sender">语言事件来源。</param>
+    /// <param name="result">Snet 语言切换结果。</param>
+    /// <returns>本次界面语言同步任务。</returns>
+    Task OnLanguageChangedAsync(object? sender, Snet.Model.data.EventLanguageResult result)
+    {
+        if (!result.Status || Dispatcher.HasShutdownStarted)
+            return Task.CompletedTask;
+        void RefreshLanguage()
+        {
+            // WindowBase 初始化对话框时也会发布当前语言，避免重复刷新及打断输入。
+            bool english = App.English;
+            if (displayedEnglish == english || !IsLoaded)
+                return;
+            displayedEnglish = english;
+            Model.Relocalize();
+        }
+        if (!Dispatcher.CheckAccess())
+            return Dispatcher.InvokeAsync(RefreshLanguage).Task;
+        RefreshLanguage();
+        return Task.CompletedTask;
     }
 
     /// <summary>恢复正常尺寸及最大化状态。屏幕变化时将窗口约束在当前工作区内。</summary>

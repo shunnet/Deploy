@@ -74,7 +74,7 @@ internal sealed record WorkbenchPreferences
 
     /// <summary>统一构造偏好损坏错误，不把文件内容带入日志。</summary>
     /// <returns>供工作台和配置恢复共同处理的异常。</returns>
-    static InvalidDataException Invalid() => new(Translate("工作台偏好无效。", "Invalid workspace preferences."));
+    static InvalidDataException Invalid() => new(App.Translate("InvalidWorkspacePreferences"));
 
     /// <summary>按已关联的部署包重新绑定服务，找不到旧目标时不改变工作区的默认选择。</summary>
     /// <param name="servers">已通过本机配置校验的服务器列表。</param>

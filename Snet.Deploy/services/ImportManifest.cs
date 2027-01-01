@@ -19,7 +19,7 @@ internal static class ImportManifest
         if (root.ValueKind == JsonValueKind.Array)
         {
             ValidateArray(root, 1);
-            foreach (var server in ReadRows<Target>(root, result, Translate("服务器", "Server")))
+            foreach (var server in ReadRows<Target>(root, result, App.Translate("Server")))
             {
                 try { ServerGroups.Validate(server); }
                 catch (InvalidDataException error)
@@ -28,7 +28,7 @@ internal static class ImportManifest
                     continue;
                 }
                 if (!server.PackageOverrides.IsEmpty)
-                    result.Issues.Add((server.Name, Translate("专属配置必须随部署包清单导入", "Server overrides require a package catalog")));
+                    result.Issues.Add((server.Name, App.Translate("专属配置必须随部署包清单导入")));
                 else
                     result.Servers.Add(server with { PackageIds = [] });
             }
@@ -38,30 +38,30 @@ internal static class ImportManifest
 
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(nameof(result.Packages), out var packages)
             || !root.TryGetProperty(nameof(result.Servers), out var servers))
-            throw new InvalidDataException(Translate("清单缺少部署包或服务器列表", "The manifest must provide Packages and Servers"));
+            throw new InvalidDataException(App.Translate("清单缺少部署包或服务器列表"));
         ValidateArray(packages, 1);
         ValidateArray(servers, 0);
         if (root.TryGetProperty(nameof(result.Groups), out var directory))
         {
             if (directory.ValueKind != JsonValueKind.Array || directory.GetArrayLength() > 2000)
-                throw new InvalidDataException(Translate("无效分组清单", "Invalid group list"));
+                throw new InvalidDataException(App.Translate("无效分组清单"));
             var groups = new List<ServerGroupPath>();
-            foreach (var entry in ReadRows<ServerGroupPath>(directory, result, Translate("分组", "Group")))
+            foreach (var entry in ReadRows<ServerGroupPath>(directory, result, App.Translate("分组")))
             {
                 try { groups.AddRange(ServerGroups.ValidateDirectory([entry])); }
-                catch (InvalidDataException error) { result.Issues.Add((Translate("分组", "Group"), error.Message)); }
+                catch (InvalidDataException error) { result.Issues.Add((App.Translate("分组"), error.Message)); }
             }
             result = result with { Groups = groups.Distinct().ToArray() };
         }
         var lookup = new Dictionary<Guid, PackageProfile>();
-        foreach (var group in ReadRows<PackageProfile>(packages, result, Translate("部署包", "Package")).GroupBy(p => p.Id))
+        foreach (var group in ReadRows<PackageProfile>(packages, result, App.Translate("Package")).GroupBy(p => p.Id))
         {
             var package = group.First();
             if (group.Key == Guid.Empty || group.Count() != 1 || package.Settings == null ||
                 !package.Settings.PackageOverrides.IsEmpty || string.IsNullOrWhiteSpace(package.Name))
             {
-                result.Issues.Add((package.Name ?? Translate("部署包", "Package"),
-                    Translate("部署包名称或设置无效，或标识无效、重复", "Invalid package name or settings, or invalid or duplicate ID")));
+                result.Issues.Add((package.Name ?? App.Translate("Package"),
+                    App.Translate("InvalidPackageNameOrSettingsOr")));
                 continue;
             }
             var profile = PackageProfile.From(package.Settings, package.Name);
@@ -69,13 +69,13 @@ internal static class ImportManifest
             result.Packages.Add(profile);
         }
 
-        foreach (var server in ReadRows<Target>(servers, result, Translate("服务器", "Server")))
+        foreach (var server in ReadRows<Target>(servers, result, App.Translate("Server")))
         {
             try
             {
                 ServerGroups.Validate(server);
                 if (server.PackageIds is not { Length: > 0 and <= 1000 })
-                    throw new InvalidDataException(Translate("缺少有效的部署包关联", "Missing or invalid package references"));
+                    throw new InvalidDataException(App.Translate("缺少有效的部署包关联"));
                 // 按原标识校验关联，再将专属配置与部署顺序一同迁移，不能依据包名或下标匹配。
                 var profiles = PackageCatalog.ResolveIndexed(server, lookup);
                 var remapped = server with
@@ -96,7 +96,7 @@ internal static class ImportManifest
     static void ValidateArray(JsonElement rows, int minimum)
     {
         if (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() < minimum || rows.GetArrayLength() > 1000)
-            throw new InvalidDataException(Translate("清单为空或超出限制", "Empty or oversized manifest"));
+            throw new InvalidDataException(App.Translate("清单为空或超出限制"));
     }
 
     /// <summary>按原顺序反序列化，字段类型错误不会导致整个清单丢失。</summary>
@@ -115,7 +115,7 @@ internal static class ImportManifest
             try { value = item.Deserialize<T>(options) ?? throw new JsonException(); }
             catch (Exception error) when (error is JsonException or ArgumentException or FormatException)
             {
-                workspace.Issues.Add(($"{label} #{index}", Translate("记录格式无效，请检查字段类型和空值", "Invalid row. Check field types and null values.")));
+                workspace.Issues.Add(($"{label} #{index}", App.Translate("InvalidRowCheckFieldTypesNull")));
                 continue;
             }
             yield return value;

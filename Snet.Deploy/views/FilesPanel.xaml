@@ -2,6 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:snet="https://snet.cn"
+    snet:ResxLocalizationProvider.DefaultAssembly="Snet.Deploy"
+    snet:ResxLocalizationProvider.DefaultDictionary="Language"
     xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:local="clr-namespace:Snet.Deploy"
@@ -99,12 +101,12 @@
                            Background="{DynamicResource SubtleFillColorSecondaryBrush}" BorderThickness="1"
                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0"
                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" IsEnabled="{Binding Editable}"
-                           Command="{Binding QueueCommand}" CommandParameter="files" ToolTip="{local:Text '选择文件或拖入文件与文件夹','Select files or drop files and folders'}">
+                           Command="{Binding QueueCommand}" CommandParameter="files" ToolTip="{snet:Loc FileDropPrompt}">
                     <StackPanel>
                         <md:PackIcon Kind="CloudUploadOutline" Width="28" Height="28" HorizontalAlignment="Center"/>
                         <snet:TextBlockEx FontWeight="SemiBold" Margin="0,6,0,2" HorizontalAlignment="Center"
-                                          Text="{local:Text '拖放文件或文件夹','Drop files or folders'}"/>
-                        <snet:TextBlockEx Style="{StaticResource FileNote}" HorizontalAlignment="Center" Text="{local:Text '支持多选与嵌套目录','Includes subfolders'}"/>
+                                          Text="{snet:Loc 拖放文件或文件夹}"/>
+                        <snet:TextBlockEx Style="{StaticResource FileNote}" HorizontalAlignment="Center" Text="{snet:Loc 支持多选与嵌套目录}"/>
                     </StackPanel>
                 </ui:Button>
             </Border>
@@ -117,15 +119,15 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding Editable}">
                             <ui:Button Style="{StaticResource PanelTool}" Command="{Binding QueueCommand}" CommandParameter="files"
-                                       ToolTip="{local:Text '添加多个文件','Add files'}" x:Name="AddFiles">
+                                       ToolTip="{snet:Loc 添加多个文件}" x:Name="AddFiles">
                                 <md:PackIcon Kind="FilePlusOutline"/>
                             </ui:Button>
                             <ui:Button Style="{StaticResource PanelTool}" Command="{Binding QueueCommand}" CommandParameter="folders"
-                                       ToolTip="{local:Text '添加多个文件夹，保留层级与空目录','Add folders including empty subfolders'}" x:Name="AddFolders">
+                                       ToolTip="{snet:Loc AddFoldersHint}" x:Name="AddFolders">
                                 <md:PackIcon Kind="FolderPlusOutline"/>
                             </ui:Button>
                             <ui:Button Command="{Binding QueueCommand}" CommandParameter="verify"
-                                       ToolTip="{local:Text '传输后回读校验 SHA256','Verify SHA256 after transfer'}">
+                                       ToolTip="{snet:Loc VerifyUploadSha256}">
                                 <ui:Button.Style>
                                     <Style TargetType="ui:Button" BasedOn="{StaticResource PanelTool}">
                                         <Style.Triggers>
@@ -139,12 +141,12 @@
                                 <md:PackIcon Kind="ShieldCheckOutline"/>
                             </ui:Button>
                             <ui:Button Style="{StaticResource PanelTool}" Command="{Binding QueueCommand}" CommandParameter="clear" Margin="1,0,0,0"
-                                       ToolTip="{local:Text '清空队列','Clear queue'}">
+                                       ToolTip="{snet:Loc 清空队列}">
                                 <md:PackIcon x:Name="ClearIcon" Kind="Eraser"/>
                             </ui:Button>
                         </StackPanel>
                         <md:PackIcon x:Name="QueueIcon" Kind="FormatListBulleted" Margin="5,0,8,0"/>
-                        <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '传输队列','Transfers'}"/>
+                        <snet:TextBlockEx FontWeight="SemiBold" Text="{snet:Loc 传输队列}"/>
                         <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{Binding Queue.Count}" Margin="8,0,0,0"/>
                     </DockPanel>
                 </Border>
@@ -222,7 +224,7 @@
                                 </Grid>
                                 <ui:Button Grid.Column="4" Style="{StaticResource FileAction}" Margin="0,0,3,0" Visibility="{Binding CanPause,Converter={StaticResource Visible}}"
                                            IsEnabled="{Binding DataContext.CanPause,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
-                                           Click="QueueItemAction" Tag="pause" ToolTip="{local:Text '暂停传输并保存进度','Pause and save progress'}">
+                                           Click="QueueItemAction" Tag="pause" ToolTip="{snet:Loc Snet.Deploy:Language:暂停传输并保存进度}">
                                     <md:PackIcon Kind="PauseCircleOutline" Width="20" Height="20"/>
                                 </ui:Button>
                                 <ui:Button Grid.Column="4" Style="{StaticResource FileAction}" Margin="0,0,3,0" Visibility="{Binding Paused,Converter={StaticResource Visible}}"
@@ -232,10 +234,10 @@
                                 </ui:Button>
                                 <ui:Button Grid.Column="4" Style="{StaticResource FileAction}" Margin="0,0,3,0" Visibility="{Binding Retryable,Converter={StaticResource Visible}}"
                                            IsEnabled="{Binding DataContext.Ready,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
-                                           Click="Retry" ToolTip="{local:Text '重试此项','Retry item'}">
+                                           Click="Retry" ToolTip="{snet:Loc Snet.Deploy:Language:重试此项}">
                                     <md:PackIcon Kind="Refresh"/>
                                 </ui:Button>
-                                <ui:Button Grid.Column="5" Style="{StaticResource FileAction}" ToolTip="{local:Text '移出队列','Remove from queue'}"
+                                <ui:Button Grid.Column="5" Style="{StaticResource FileAction}" ToolTip="{snet:Loc Snet.Deploy:Language:移出队列}"
                                            IsEnabled="{Binding DataContext.Editable,RelativeSource={RelativeSource AncestorType=ui:ListView}}"
                                            Command="{Binding DataContext.RemoveCommand,RelativeSource={RelativeSource AncestorType=ui:ListView}}" CommandParameter="{Binding}">
                                     <md:PackIcon Kind="Close" Width="14" Height="14"/>
@@ -246,7 +248,7 @@
                 </ui:ListView>
                 <snet:TextBlockEx x:Name="EmptyQueueHint" Grid.Row="1" Margin="{DynamicResource FilePaneInset}" IsHitTestVisible="False"
                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"
-                                  Text="{local:Text '添加或拖入文件、文件夹，保留完整目录结构','Add or drop files and folders to keep their structure'}">
+                                  Text="{snet:Loc QueueDropHint}">
                     <snet:TextBlockEx.Style>
                         <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource FileNote}">
                             <Style.Triggers>
@@ -263,25 +265,25 @@
             <DockPanel VerticalAlignment="Center">
                 <StackPanel x:Name="DirectoryTitle" Orientation="Horizontal" Margin="0,0,10,0">
                     <md:PackIcon x:Name="DirectoryIcon" Kind="ServerNetwork" Margin="5,0,8,0"/>
-                    <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text 'Ubuntu 目录','Ubuntu folders'}"/>
+                    <snet:TextBlockEx FontWeight="SemiBold" Text="{snet:Loc UbuntuFolders}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <ui:Button Style="{StaticResource PanelTool}" Margin="0,0,1,0" Command="{Binding BrowseCommand}" CommandParameter="home"
-                               ToolTip="{local:Text '主目录','Home directory'}">
+                               ToolTip="{snet:Loc 主目录}">
                         <md:PackIcon x:Name="HomeIcon" Kind="HomeOutline"/>
                     </ui:Button>
                     <ui:Button Style="{StaticResource PanelTool}" Command="{Binding BrowseCommand}" CommandParameter="up"
-                               ToolTip="{local:Text '上级目录','Parent folder'}">
+                               ToolTip="{snet:Loc 上级目录}">
                         <md:PackIcon Kind="ArrowUp"/>
                     </ui:Button>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <ui:Button x:Name="GoButton" Style="{StaticResource PanelTool}" Command="{Binding BrowseCommand}" CommandParameter="go"
-                               ToolTip="{local:Text '进入路径 (Enter)','Open path (Enter)'}">
+                               ToolTip="{snet:Loc OpenPathShortcut}">
                         <md:PackIcon Kind="ArrowRight"/>
                     </ui:Button>
                     <ui:Button Command="{Binding BrowseCommand}" CommandParameter="star" Style="{StaticResource PanelTool}"
-                               ToolTip="{local:Text '收藏或取消收藏当前目录','Toggle favorite folder'}">
+                               ToolTip="{snet:Loc 收藏或取消收藏当前目录}">
                         <md:PackIcon>
                             <md:PackIcon.Style>
                                 <Style TargetType="md:PackIcon" BasedOn="{StaticResource {x:Type md:PackIcon}}">
@@ -296,28 +298,28 @@
                         </md:PackIcon>
                     </ui:Button>
                     <ui:Button Style="{StaticResource PanelTool}" Command="{Binding ActionCommand}" CommandParameter="new"
-                               ToolTip="{local:Text '新建文件夹 (Ctrl+N)','Create folder (Ctrl+N)'}" IsEnabled="{Binding Ready}">
+                               ToolTip="{snet:Loc NewFolderShortcut}" IsEnabled="{Binding Ready}">
                         <md:PackIcon Kind="FolderPlusOutline"/>
                     </ui:Button>
                     <ui:Button Style="{StaticResource PanelTool}" Command="{Binding BrowseCommand}" CommandParameter="refresh"
-                               ToolTip="{local:Text '刷新 (F5)','Refresh (F5)'}">
+                               ToolTip="{snet:Loc RefreshShortcut}">
                         <md:PackIcon Kind="Refresh"/>
                     </ui:Button>
                     <ui:Button x:Name="DetailToggle" Style="{StaticResource PanelTool}" Command="{Binding DiskCommand}" CommandParameter="details"
-                               ToolTip="{local:Text '显示或收起磁盘详情','Toggle disk details'}">
+                               ToolTip="{snet:Loc 显示或收起磁盘详情}">
                         <md:PackIcon Kind="InformationOutline"/>
                     </ui:Button>
                     <ui:Button x:Name="SearchToggle" Style="{StaticResource PanelTool}" Margin="1,0,0,0" Click="ToggleSearch"
-                               ToolTip="{local:Text '筛选当前目录 (Ctrl+F)','Filter this folder (Ctrl+F)'}">
+                               ToolTip="{snet:Loc FilterFolderShortcut}">
                         <md:PackIcon x:Name="SearchIcon" Kind="Magnify" Width="20" Height="20"/>
                     </ui:Button>
                 </StackPanel>
                 <Grid Margin="6,0">
                     <snet:TextBoxEx x:Name="PathBox" Style="{StaticResource DirectoryInput}" Text="{Binding Address,UpdateSourceTrigger=PropertyChanged}"
-                                    ToolTip="{local:Text '输入绝对路径，按回车进入','Enter an absolute path and press Enter'}" KeyDown="EnterPath"/>
+                                    ToolTip="{snet:Loc AbsolutePathHint}" KeyDown="EnterPath"/>
                     <snet:TextBoxEx x:Name="FilterBox" Padding="26,0,6,0" Style="{StaticResource DirectoryInput}" Visibility="Collapsed"
                                     Text="{Binding Query,UpdateSourceTrigger=PropertyChanged}" KeyDown="EscapeSearch"
-                                    ToolTip="{local:Text '按名称筛选，Esc 退出','Filter by name. Esc to close'}"/>
+                                    ToolTip="{snet:Loc FilterEscapeHint}"/>
                     <md:PackIcon Kind="Magnify" Visibility="{Binding Visibility,ElementName=FilterBox}"
                                  IsHitTestVisible="False" Margin="6,0" HorizontalAlignment="Left"/>
                 </Grid>
@@ -334,7 +336,7 @@
                 <DockPanel>
                     <Border x:Name="ShortcutBar" DockPanel.Dock="Top" Style="{StaticResource DirectoryHeader}">
                         <UniformGrid x:Name="ShortcutButtons" Rows="1">
-                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="disks" ToolTip="{local:Text '磁盘和分区','Disks and partitions'}" Margin="0,0,2,0">
+                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="disks" ToolTip="{snet:Loc 磁盘和分区}" Margin="0,0,2,0">
                                 <ui:Button.Style>
                                     <Style TargetType="ui:Button" BasedOn="{StaticResource ShortcutButton}">
                                         <Style.Triggers>
@@ -346,7 +348,7 @@
                                 </ui:Button.Style>
                                 <md:PackIcon Kind="Harddisk"/>
                             </ui:Button>
-                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="tree" ToolTip="{local:Text '目录树','Tree'}" Margin="1,0">
+                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="tree" ToolTip="{snet:Loc 目录树}" Margin="1,0">
                                 <ui:Button.Style>
                                     <Style TargetType="ui:Button" BasedOn="{StaticResource ShortcutButton}">
                                         <Style.Triggers>
@@ -358,7 +360,7 @@
                                 </ui:Button.Style>
                                 <md:PackIcon Kind="FileTreeOutline"/>
                             </ui:Button>
-                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="stars" ToolTip="{local:Text '常用目录','Favorites'}" Margin="2,0,1,0">
+                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="stars" ToolTip="{snet:Loc 常用目录}" Margin="2,0,1,0">
                                 <ui:Button.Style>
                                     <Style TargetType="ui:Button" BasedOn="{StaticResource ShortcutButton}">
                                         <Style.Triggers>
@@ -370,7 +372,7 @@
                                 </ui:Button.Style>
                                 <md:PackIcon Kind="StarOutline"/>
                             </ui:Button>
-                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="recent" ToolTip="{local:Text '最近使用','Recent'}" Margin="2,0,0,0">
+                            <ui:Button Command="{Binding BrowseCommand}" CommandParameter="recent" ToolTip="{snet:Loc 最近使用}" Margin="2,0,0,0">
                                 <ui:Button.Style>
                                     <Style TargetType="ui:Button" BasedOn="{StaticResource ShortcutButton}">
                                         <Style.Triggers>
@@ -525,11 +527,11 @@
                     <DockPanel Margin="{DynamicResource FilePaneInset}" ClipToBounds="True">
                         <DockPanel x:Name="ModifiedHeader" DockPanel.Dock="Right" Width="144" Margin="0,0,3,0">
                             <md:PackIcon Kind="ClockOutline" Style="{StaticResource DirectoryColumnIcon}"/>
-                            <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{local:Text '修改时间','Modified'}"/>
+                            <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{snet:Loc 修改时间}"/>
                         </DockPanel>
                         <DockPanel x:Name="NameHeader" Margin="7,0,0,0">
                             <md:PackIcon Kind="FileDocumentOutline" Style="{StaticResource DirectoryColumnIcon}"/>
-                            <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{local:Text '名称','Name'}"/>
+                            <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{snet:Loc 名称}"/>
                         </DockPanel>
                     </DockPanel>
                 </Border>
@@ -540,7 +542,7 @@
                         <DataTemplate>
                             <DockPanel Height="30" ToolTip="{Binding Path}">
                                 <ui:Button DockPanel.Dock="Right" Style="{StaticResource FileAction}" Click="More"
-                                           ToolTip="{local:Text '更多操作','More actions'}">
+                                           ToolTip="{snet:Loc Snet.Deploy:Language:更多操作}">
                                     <md:PackIcon Kind="DotsHorizontal"/>
                                 </ui:Button>
                                 <snet:TextBlockEx DockPanel.Dock="Right" Text="{Binding Modified,StringFormat={}{0:MM-dd HH:mm}}">
@@ -618,22 +620,22 @@
                         </StackPanel.Style>
                         <ui:Button x:Name="ResumeBatch" Style="{StaticResource PanelTool}" Visibility="{Binding HasPaused,Converter={StaticResource Visible}}"
                                    IsEnabled="{Binding CanResume}" Command="{Binding QueueCommand}" CommandParameter="resume"
-                                   ToolTip="{local:Text '继续上次传输','Resume last transfer'}">
+                                   ToolTip="{snet:Loc 继续上次传输}">
                             <md:PackIcon Kind="PlayCircleOutline" Width="20" Height="20" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
                         </ui:Button>
                         <ui:Button x:Name="Upload" Style="{StaticResource PanelTool}" Command="{Binding UploadCommand}" Margin="1,0,0,0"
-                                   ToolTip="{local:Text '上传到所选目录','Upload to destination'}">
+                                   ToolTip="{snet:Loc 上传到所选目录}">
                             <md:PackIcon x:Name="UploadIcon" Kind="CloudUploadOutline"/>
                         </ui:Button>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Visibility="{Binding Running,Converter={StaticResource Visible}}">
                         <snet:TextBlockEx Style="{StaticResource FileNote}" MaxWidth="185" Text="{Binding Speed}"/>
                         <ui:Button Style="{StaticResource PanelTool}" Command="{Binding QueueCommand}" CommandParameter="pause"
-                                   IsEnabled="{Binding CanPause}" ToolTip="{local:Text '暂停传输并保存进度','Pause and save progress'}">
+                                   IsEnabled="{Binding CanPause}" ToolTip="{snet:Loc 暂停传输并保存进度}">
                             <md:PackIcon Kind="Pause"/>
                         </ui:Button>
                         <ui:Button Style="{StaticResource PanelTool}" Command="{Binding QueueCommand}" CommandParameter="cancel" Margin="1,0,0,0"
-                                   ToolTip="{local:Text '取消传输','Cancel transfer'}">
+                                   ToolTip="{snet:Loc 取消传输}">
                             <md:PackIcon Kind="StopCircleOutline"/>
                         </ui:Button>
                     </StackPanel>
@@ -645,7 +647,7 @@
                                 ToolTip="{Binding Hint}">
                         <snet:TextBlockEx Text="{Binding Kind}" FontWeight="SemiBold" FontSize="12"/>
                         <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{Binding Volume.Name}" MaxWidth="84" Margin="6,0,14,0"/>
-                        <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{local:Text '已用','Used'}" Margin="0,0,5,0"/>
+                        <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{snet:Loc 已用}" Margin="0,0,5,0"/>
                         <snet:TextBlockEx Style="{StaticResource FileNote}" Text="{Binding Percent}"/>
                         <Grid Margin="8,0,0,0" Height="5" Width="78" VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
@@ -671,7 +673,7 @@
                 <Grid>
                     <DockPanel>
                         <md:PackIcon x:Name="TargetIcon" Kind="FolderCheckOutline" Margin="5,0,8,0"/>
-                        <snet:TextBlockEx x:Name="TargetLabel" Text="{local:Text '目标','Target'}" Style="{StaticResource FileNote}" Margin="0,0,8,0"/>
+                        <snet:TextBlockEx x:Name="TargetLabel" Text="{snet:Loc 目标}" Style="{StaticResource FileNote}" Margin="0,0,8,0"/>
                         <snet:TextBlockEx x:Name="TargetFolder" Text="{Binding TargetPath}" ToolTip="{Binding TargetPath}" FontWeight="SemiBold"
                                           TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
@@ -686,7 +688,7 @@
                             </Style>
                         </DockPanel.Style>
                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource PanelTool}" Command="{Binding ActionCommand}"
-                                   CommandParameter="dismiss" ToolTip="{local:Text '关闭提示','Dismiss'}">
+                                   CommandParameter="dismiss" ToolTip="{snet:Loc 关闭提示}">
                             <md:PackIcon Kind="Close"/>
                         </ui:Button>
                         <snet:TextBlockEx Margin="5,0,0,0" Text="{Binding Message}" ToolTip="{Binding Message}" TextTrimming="CharacterEllipsis"/>
@@ -701,35 +703,35 @@
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="open" Visibility="{Binding CanEnter,Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="FolderOpenOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '打开文件夹','Open folder'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:打开文件夹}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="destination" Visibility="{Binding CanEnter,Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="FolderCheckOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '设为上传目录','Set upload folder'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:设为上传目录}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="install"
                                Visibility="{Binding MenuEntry.IsInstaller,Converter={StaticResource Visible},FallbackValue=Collapsed}"
-                               IsEnabled="{Binding CanChangeSelected}" ToolTip="{local:Text '在命令台核对并安装','Review and install in the terminal'}">
+                               IsEnabled="{Binding CanChangeSelected}" ToolTip="{snet:Loc Snet.Deploy:Language:在命令台核对并安装}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="PackageDown" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '安装…','Install…'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:InstallPrompt}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="install-admin"
                                Visibility="{Binding MenuEntry.IsAdminInstaller,Converter={StaticResource Visible},FallbackValue=Collapsed}"
-                               IsEnabled="{Binding CanChangeSelected}" ToolTip="{local:Text '在命令台核对 sudo 安装命令','Review the sudo install command in Terminal'}">
+                               IsEnabled="{Binding CanChangeSelected}" ToolTip="{snet:Loc Snet.Deploy:Language:ReviewSudoCommand}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="ShieldAccountOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '以管理员身份安装…','Install with sudo…'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:InstallWithSudoPrompt}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button x:Name="DownloadItem" Style="{StaticResource FileMenuItem}" CommandParameter="download" IsEnabled="{Binding CanDownload}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="DownloadOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '下载文件','Download file'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:下载文件}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="extract"
@@ -737,50 +739,50 @@
                                IsEnabled="{Binding CanChangeSelected}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="ArchiveArrowUpOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '解压到新文件夹…','Extract to new folder…'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:ExtractToFolderPrompt}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="child" IsEnabled="{Binding Ready}" Visibility="{Binding CanEnter,Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="FolderPlusOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '新建子文件夹','New subfolder'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:新建子文件夹}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="star" Visibility="{Binding CanEnter,Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="StarOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '切换收藏','Toggle favorite'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:切换收藏}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="new" IsEnabled="{Binding Ready}"
                                Visibility="{Binding MenuBackground,Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="FolderPlusOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '新建文件夹','New folder'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:新建文件夹}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="copy">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="ContentCopy" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '复制完整路径','Copy path'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:复制完整路径}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="rename" IsEnabled="{Binding CanChangeSelected}" Visibility="{Binding HasMenuEntry,Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="PencilOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '重命名','Rename'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:重命名}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="properties" Visibility="{Binding HasMenuEntry,Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="InformationOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '属性','Properties'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:属性}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" CommandParameter="delete" IsEnabled="{Binding CanChangeSelected}" Visibility="{Binding HasMenuEntry,Converter={StaticResource Visible}}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="DeleteOutline" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '删除','Delete'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:删除}"/>
                         </StackPanel>
                     </ui:Button>
                 </StackPanel>
@@ -796,7 +798,7 @@
                                    IsEnabled="{Binding CanPause}">
                             <StackPanel Orientation="Horizontal">
                                 <md:PackIcon Kind="PauseCircleOutline" Margin="2,0,10,0"/>
-                                <snet:TextBlockEx Text="{local:Text '暂停传输','Pause transfer'}"/>
+                                <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:暂停传输}"/>
                             </StackPanel>
                         </ui:Button>
                     </Grid>
@@ -805,27 +807,27 @@
                                    IsEnabled="{Binding Paused}" ToolTip="{Binding ResumeHint}">
                             <StackPanel Orientation="Horizontal">
                                 <md:PackIcon Kind="PlayCircleOutline" Margin="2,0,10,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}"/>
-                                <snet:TextBlockEx Text="{local:Text '继续传输','Resume transfer'}"/>
+                                <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:继续传输}"/>
                             </StackPanel>
                         </ui:Button>
                     </Grid>
                     <ui:Button Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="reveal">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="FolderOpenOutline" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '打开所在文件夹','Open location'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:打开所在文件夹}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="copy">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="ContentCopy" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '复制源路径','Copy source path'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:复制源路径}"/>
                         </StackPanel>
                     </ui:Button>
                     <ui:Button Style="{StaticResource FileMenuItem}" Command="{x:Null}" Click="QueueItemAction" Tag="top"
                                IsEnabled="{Binding DataContext.Editable,RelativeSource={RelativeSource AncestorType=Border}}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="ArrowUp" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '移到队首','Move to top'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:移到队首}"/>
                         </StackPanel>
                     </ui:Button>
                     <Grid IsEnabled="{Binding DataContext.Ready,RelativeSource={RelativeSource AncestorType=Border}}">
@@ -833,7 +835,7 @@
                                    IsEnabled="{Binding CanSend}">
                             <StackPanel Orientation="Horizontal">
                                 <md:PackIcon Kind="CloudUploadOutline" Margin="2,0,10,0"/>
-                                <snet:TextBlockEx Text="{local:Text '立即上传','Upload now'}"/>
+                                <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:立即上传}"/>
                             </StackPanel>
                         </ui:Button>
                     </Grid>
@@ -841,7 +843,7 @@
                                IsEnabled="{Binding DataContext.Editable,RelativeSource={RelativeSource AncestorType=Border}}">
                         <StackPanel Orientation="Horizontal">
                             <md:PackIcon Kind="Close" Margin="2,0,10,0"/>
-                            <snet:TextBlockEx Text="{local:Text '从队列移除','Remove from queue'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc Snet.Deploy:Language:从队列移除}"/>
                         </StackPanel>
                     </ui:Button>
                 </StackPanel>

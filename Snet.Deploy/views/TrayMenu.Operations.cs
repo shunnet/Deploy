@@ -42,15 +42,15 @@ internal sealed partial class TrayMenu
     {
         var groups = servers.GroupBy(s => s.GroupPath.Split('/').ElementAtOrDefault(level) ?? "").ToArray();
         Page(list, groups.Where(g => level == 0 || g.Key.Length > 0).ToArray(), group =>
-            Branch(Symbol.Folder20, (group.Key == "" ? Translate("未分组", "Ungrouped") : group.Key) + "   ·   " + group.Count(),
+            Branch(Symbol.Folder20, (group.Key == "" ? App.Translate("未分组") : group.Key) + "   ·   " + group.Count(),
                 next => Groups(next, group.ToArray(), level + 1)));
         if (level > 0 && groups.FirstOrDefault(g => g.Key == "") is { } direct)
             Page(list, direct.ToArray(), server =>
             {
-                var item = Branch(Symbol.Server20, $"{server.Name}   ·   {Display(server.State)}", actions => ServerActions(actions, server));
+                var item = Branch(Symbol.Server20, $"{server.Name}   ·   {server.State.Text(server.UserService)}", actions => ServerActions(actions, server));
                 item.ToolTip = $"{server.Host}:{server.Port}";
                 if (item.Icon is Ui.SymbolIcon icon)
-                    icon.Foreground = server.State is "离线" or "部署失败" or "操作失败" ? Brushes.IndianRed :
+                    icon.Foreground = server.State is TargetState.Offline or TargetState.DeploymentFailed or TargetState.Failed ? Brushes.IndianRed :
                         server.SshVerified ? Brushes.MediumSeaGreen : Brushes.Gray;
                 return item;
             });
@@ -78,34 +78,34 @@ internal sealed partial class TrayMenu
         if (!model.TrayTargetExists(server))
             return;
         var packages = model.TrayPackages(server);
-        list.Add(Action(Symbol.Desktop20, Translate("服务器信息", "Server details"), () => { Locate(server, 0); return Task.CompletedTask; }));
-        var test = Action(Symbol.PlugConnected20, Translate("测试连接", "Test connection"),
+        list.Add(Action(Symbol.Desktop20, App.Translate("ServerDetails"), () => { Locate(server, 0); return Task.CompletedTask; }));
+        var test = Action(Symbol.PlugConnected20, App.Translate("测试连接"),
             () => Locate(server, 0, true) ? model.TestAsync(server) : Task.CompletedTask);
         test.IsEnabled = !model.IsBusy(server);
         list.Add(test);
-        list.Add(Action(Symbol.DataLine20, Translate("资源监控", "Resources"), () => { Locate(server, 1); return Task.CompletedTask; }));
-        list.Add(Action(Symbol.WindowConsole20, Translate("命令台", "Terminal"), () => { Locate(server, 5); return Task.CompletedTask; }));
-        list.Add(Action(Symbol.Folder20, Translate("磁盘", "Disks"), () => { Locate(server, 6); return Task.CompletedTask; }));
+        list.Add(Action(Symbol.DataLine20, App.Translate("资源监控"), () => { Locate(server, 1); return Task.CompletedTask; }));
+        list.Add(Action(Symbol.WindowConsole20, App.Translate("命令台"), () => { Locate(server, 5); return Task.CompletedTask; }));
+        list.Add(Action(Symbol.Folder20, App.Translate("磁盘"), () => { Locate(server, 6); return Task.CompletedTask; }));
         var web = packages.Where(p => p.GetVisitAddress(server.Host) != null).ToArray();
-        if (web.Length > 0 && server.State != "离线")
-            list.Add(Branch(Symbol.Open20, Translate("浏览器访问", "Open in browser"), urls =>
+        if (web.Length > 0 && server.State != TargetState.Offline)
+            list.Add(Branch(Symbol.Open20, App.Translate("浏览器访问"), urls =>
                 Page(urls, web, p => Action(Symbol.Globe20, p.Name + " · " + p.GetVisitAddress(server.Host),
                     () => model.OpenTrayPackageAsync(p.Id, server, "visit")))));
         list.Add(Divider());
         string deploy = server.LastDeployment is DeploymentOutcome.Failed or DeploymentOutcome.Succeeded ?
-            Translate("重新部署", "Redeploy") : Translate("开始部署", "Deploy");
+            App.Translate("重新部署") : App.Translate("开始部署");
         var start = Action(Symbol.CloudArrowUp20, deploy,
             () => Locate(server, 0) ? model.DeployFromTrayAsync(server, deploy) : Task.CompletedTask);
         start.IsEnabled = model.CanDeploy(server) && packages.Length > 0;
         list.Add(start);
         if (server.LastDeployment == DeploymentOutcome.Running &&
             model.GetTrayTasks().FirstOrDefault(t => ReferenceEquals(t.Server, server) && t.IsDeployment) is { CanCancel: true } task)
-            list.Add(Action(Symbol.Stop20, Translate("停止部署", "Stop deployment"), () => ControlTaskAsync(task, "cancel")));
-        list.Add(Branch(Symbol.Settings20, Translate("服务管理与日志", "Services and logs"), services =>
+            list.Add(Action(Symbol.Stop20, App.Translate("停止部署"), () => ControlTaskAsync(task, "cancel")));
+        list.Add(Branch(Symbol.Settings20, App.Translate("服务管理与日志"), services =>
             Page(services, packages, package => Branch(Symbol.Box20, package.Name, commands =>
                 model.AddTrayServices(server, package, (key, label, execute) => commands.Add(Action(ServiceIcon(key), label, execute))))),
-            packages.Length > 0 && server.State != "离线" && !model.IsBusy(server)));
-        list.Add(Action(Symbol.Edit20, Translate("编辑服务器", "Edit server"), () =>
+            packages.Length > 0 && server.State != TargetState.Offline && !model.IsBusy(server)));
+        list.Add(Action(Symbol.Edit20, App.Translate("编辑服务器"), () =>
         {
             if (Locate(server, 0))
                 model.EditCommand.Execute(null);
@@ -141,12 +141,12 @@ internal sealed partial class TrayMenu
             {
                 if (server != null && server.PackageIds.Contains(package.Id))
                 {
-                    actions.Add(Action(Symbol.Server20, Translate("选为当前服务", "Select service") + " · " + server.Name,
+                    actions.Add(Action(Symbol.Server20, App.Translate("选为当前服务") + " · " + server.Name,
                         () => model.OpenTrayPackageAsync(package.Id, server, "select")));
-                    if (server.State != "离线" && row.EffectivePackage.GetVisitAddress(server.Host) is { } url)
+                    if (server.State != TargetState.Offline && row.EffectivePackage.GetVisitAddress(server.Host) is { } url)
                         actions.Add(Action(Symbol.Open20, url.AbsoluteUri, () => model.OpenTrayPackageAsync(package.Id, server, "visit")));
                 }
-                actions.Add(Action(Symbol.Edit20, Translate("编辑部署包", "Edit package"), () => model.OpenTrayPackageAsync(package.Id, null, "edit")));
+                actions.Add(Action(Symbol.Edit20, App.Translate("编辑部署包"), () => model.OpenTrayPackageAsync(package.Id, null, "edit")));
             });
         });
     }
@@ -165,7 +165,7 @@ internal sealed partial class TrayMenu
         var tasks = model.GetTrayTasks().Where(t => t.IsDeployment == deployment).ToArray();
         Page(list, tasks, TaskItem);
         if (!deployment && model.Current is { } current)
-            list.Add(Action(Symbol.Folder20, Translate("查看传输队列", "View transfer queue") + " · " + current.Name,
+            list.Add(Action(Symbol.Folder20, App.Translate("查看传输队列") + " · " + current.Name,
                 () => { Locate(current, 6); return Task.CompletedTask; }));
     }
 
@@ -193,16 +193,16 @@ internal sealed partial class TrayMenu
         bool expired = false;
         var item = Branch(task.IsDeployment ? Symbol.CloudArrowUp20 : Symbol.ArrowSwap20, Progress(task), actions =>
         {
-            actions.Add(Action(Symbol.Window20, task.IsDeployment ? Translate("查看部署", "View deployment") : Translate("查看传输队列", "View transfer queue"),
+            actions.Add(Action(Symbol.Window20, task.IsDeployment ? App.Translate("查看部署") : App.Translate("查看传输队列"),
                 () => { Locate(task.Server, task.IsDeployment ? 0 : 6); return Task.CompletedTask; }));
             if (expired)
                 return;
             if (task.CanPause)
-                actions.Add(Action(Symbol.Pause20, Translate("暂停传输", "Pause transfer"), () => ControlTaskAsync(task, "pause"), false));
+                actions.Add(Action(Symbol.Pause20, App.Translate("暂停传输"), () => ControlTaskAsync(task, "pause"), false));
             if (task.CanResume)
-                actions.Add(Action(Symbol.Play20, Translate("继续传输", "Resume transfer"), () => ControlTaskAsync(task, "resume")));
+                actions.Add(Action(Symbol.Play20, App.Translate("继续传输"), () => ControlTaskAsync(task, "resume")));
             if (task.CanCancel)
-                actions.Add(Action(Symbol.Stop20, Translate("停止任务", "Stop task"), () => ControlTaskAsync(task, "cancel")));
+                actions.Add(Action(Symbol.Stop20, App.Translate("停止任务"), () => ControlTaskAsync(task, "cancel")));
         });
         var title = new TextBlockEx { TextTrimming = TextTrimming.CharacterEllipsis };
         var detail = new TextBlockEx { FontSize = 12, Opacity = .8, VerticalAlignment = VerticalAlignment.Bottom, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -229,7 +229,7 @@ internal sealed partial class TrayMenu
                 }
             }
             expired = current == null;
-            title.Text = current == null ? Translate("状态已变更，请重新展开", "Status changed. Reopen this menu.") : Progress(current);
+            title.Text = current == null ? App.Translate("StatusChangedReopenMenu") : Progress(current);
             System.Windows.Automation.AutomationProperties.SetName(item, title.Text);
             item.ToolTip = title.Text.Length > 38 ? title.Text : null;
             track.Visibility = current?.Percent == null ? Visibility.Collapsed : Visibility.Visible;

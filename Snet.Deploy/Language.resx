@@ -1,0 +1,3906 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AbsolutePathHint" xml:space="preserve">
+    <value>输入绝对路径，按回车进入</value>
+  </data>
+  <data name="ActiveSSHAddressCannotEditedOr" xml:space="preserve">
+    <value>不能修改或移除当前 SSH 连接使用的地址。</value>
+  </data>
+  <data name="AdapterReadOnly" xml:space="preserve">
+    <value>该网卡为只读，不能修改固定 IP。</value>
+  </data>
+  <data name="AddFirstPackageHint" xml:space="preserve">
+    <value>暂无部署包。点击右上角 + 新建，保存后将自动勾选。</value>
+  </data>
+  <data name="AddFoldersHint" xml:space="preserve">
+    <value>添加多个文件夹，保留层级与空目录</value>
+  </data>
+  <data name="AddNumberIncomingFileName" xml:space="preserve">
+    <value>自动为传入的文件添加序号。</value>
+  </data>
+  <data name="AddProjectOrZipHint" xml:space="preserve">
+    <value>点击右上角 + 添加项目或 ZIP</value>
+  </data>
+  <data name="AddStaticAddressAction" xml:space="preserve">
+    <value>新增固定 IPv4</value>
+  </data>
+  <data name="AddStaticIPv4AddressesWithoutReplacing" xml:space="preserve">
+    <value>可添加多个固定 IPv4，保留现有网关、DNS 和 DHCP。</value>
+  </data>
+  <data name="AddStaticIpv4" xml:space="preserve">
+    <value>添加固定 IPv4</value>
+  </data>
+  <data name="AddressAlreadyUseChooseAnotherIP" xml:space="preserve">
+    <value>地址已被占用，请更换 IP。</value>
+  </data>
+  <data name="AddressesDifferFromLastChangeReview" xml:space="preserve">
+    <value>固定地址与上次变更不一致，请核对运行和保存状态。</value>
+  </data>
+  <data name="AdminSudo" xml:space="preserve">
+    <value>管理员 (sudo)</value>
+  </data>
+  <data name="AdministratorCommandTooLong" xml:space="preserve">
+    <value>管理员命令过长。</value>
+  </data>
+  <data name="AllFiles" xml:space="preserve">
+    <value>所有文件|*.*</value>
+  </data>
+  <data name="AllPropertiesCopied" xml:space="preserve">
+    <value>已复制全部属性。</value>
+  </data>
+  <data name="AllowBatchNonInteractive" xml:space="preserve">
+    <value>允许批量（非交互）</value>
+  </data>
+  <data name="AlwaysRestart" xml:space="preserve">
+    <value>  ·  始终重启</value>
+  </data>
+  <data name="AnotherNetworkChangeProgress" xml:space="preserve">
+    <value>已有网络变更正在进行。</value>
+  </data>
+  <data name="AnotherTaskProgressTryAgainLater" xml:space="preserve">
+    <value> · 正在执行其他任务，请稍后重试</value>
+  </data>
+  <data name="AppFormat" xml:space="preserve">
+    <value>程序「{0}」 - </value>
+  </data>
+  <data name="ArchitectureRuntimeUnitDirectoryChecked" xml:space="preserve">
+    <value>架构、运行时、服务名和目录检查通过</value>
+  </data>
+  <data name="ArchiveExcelZipExcelSummaryXlsx" xml:space="preserve">
+    <value>运维归档（含 Excel）|*.zip|Excel 汇总|*.xlsx</value>
+  </data>
+  <data name="AssignPackagesHint" xml:space="preserve">
+    <value>选择项目或 ZIP，再为每台服务器勾选一个或多个包。</value>
+  </data>
+  <data name="Autostart" xml:space="preserve">
+    <value>开机自启</value>
+  </data>
+  <data name="AvailableSpaceFormat" xml:space="preserve">
+    <value>可用 {0}</value>
+  </data>
+  <data name="BackupCleanupHint" xml:space="preserve">
+    <value>部署成功后只清理已登记的旧备份，保留当前版本和上一版本。</value>
+  </data>
+  <data name="BackupConfirmationDoNotMatch" xml:space="preserve">
+    <value>确认回执与备份不匹配。</value>
+  </data>
+  <data name="BackupDamagedOrBelongsAnotherWindows" xml:space="preserve">
+    <value>备份损坏或不属于当前 Windows 账户。</value>
+  </data>
+  <data name="BackupPathUnavailableVerifyServerSettings" xml:space="preserve">
+    <value>未取得备份路径，请重新核对服务器配置。</value>
+  </data>
+  <data name="BatchEstimateHint" xml:space="preserve">
+    <value>预计批数按当前项目范围计算，搜索和翻页不影响部署范围。</value>
+  </data>
+  <data name="BatchFinished" xml:space="preserve">
+    <value>本批次已结束。</value>
+  </data>
+  <data name="BatchIncompleteSubsequentBatchesStopped" xml:space="preserve">
+    <value>批次未全部完成，停止后续批次</value>
+  </data>
+  <data name="BatchInterruptedReviewDispatchedTasks" xml:space="preserve">
+    <value>批次中断，请核对已派发的任务。</value>
+  </data>
+  <data name="BatchStartedStepsFormat" xml:space="preserve">
+    <value>开始执行，共 {0} 项。</value>
+  </data>
+  <data name="BusyChangedOrUnapprovedTargetDeployment" xml:space="preserve">
+    <value> · 目标忙、已变更或尚未确认，未启动本次部署</value>
+  </data>
+  <data name="BytesFormat" xml:space="preserve">
+    <value>{0:N0} 字节</value>
+  </data>
+  <data name="CPU" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="CPUMemory" xml:space="preserve">
+    <value>CPU 与内存</value>
+  </data>
+  <data name="CUDAToolkit" xml:space="preserve">
+    <value>CUDA 工具包版本</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>已取消</value>
+  </data>
+  <data name="CanceledReviewDispatchedTasks" xml:space="preserve">
+    <value>已取消，请核对已派发的任务。</value>
+  </data>
+  <data name="CancelingWaitingActiveTasks" xml:space="preserve">
+    <value>正在取消，请等待已派发任务返回。</value>
+  </data>
+  <data name="CancellingCloseAgainShortly" xml:space="preserve">
+    <value>正在取消任务，请稍后关闭。</value>
+  </data>
+  <data name="CannotChangeInterfaceCheckNetplanPrivileges" xml:space="preserve">
+    <value>无法变更此接口，请检查 Netplan、系统权限和配置来源。</value>
+  </data>
+  <data name="CannotCheckConflictsCheckLinkArping" xml:space="preserve">
+    <value>无法检测地址冲突，请检查网卡连接和 arping。</value>
+  </data>
+  <data name="CannotCreateFoldersChooseWritableLocationFormat" xml:space="preserve">
+    <value>{0} 无权在 {1} 新建文件夹，请选择可写目录或联系管理员。</value>
+  </data>
+  <data name="CannotDecryptCredentialsUseOriginalWindows" xml:space="preserve">
+    <value>无法解密本机凭据，请使用原 Windows 账户或恢复备份。</value>
+  </data>
+  <data name="CannotDetermineUniqueEntryOrNET" xml:space="preserve">
+    <value>未能唯一识别入口或 .NET 版本</value>
+  </data>
+  <data name="CannotIdentifyCurrentSSHAddressRefresh" xml:space="preserve">
+    <value>无法确认当前 SSH 地址，请刷新网卡后重试。</value>
+  </data>
+  <data name="CannotIdentifySSHAddressViewOnly" xml:space="preserve">
+    <value>无法唯一识别当前 SSH 地址，仅可查看。</value>
+  </data>
+  <data name="CannotLockConfigurationCheckFolderOr" xml:space="preserve">
+    <value>无法锁定配置文件，请检查目录或等待其他实例完成保存。</value>
+  </data>
+  <data name="CannotReadConfigCommandsJsonQuick" xml:space="preserve">
+    <value>无法读取 config/commands.json，本次批量运维已停用快捷命令。</value>
+  </data>
+  <data name="CannotReadDisksRefreshRetry" xml:space="preserve">
+    <value>无法读取磁盘，请刷新</value>
+  </data>
+  <data name="CannotReadNetplanCheckSudoAccess" xml:space="preserve">
+    <value>无法读取 Netplan，请检查 sudo 权限。</value>
+  </data>
+  <data name="CannotResumeCheckQueueDisks" xml:space="preserve">
+    <value> · 暂不可继续，请在磁盘页核对任务。</value>
+  </data>
+  <data name="CannotSafelyParseNetworkConfigurationView" xml:space="preserve">
+    <value>网卡配置无法安全解析，仅可查看。</value>
+  </data>
+  <data name="CannotSeekSavedOffset" xml:space="preserve">
+    <value>无法定位到续传位置。</value>
+  </data>
+  <data name="CannotUndoneContinue" xml:space="preserve">
+    <value>删除后无法撤销，确定继续？</value>
+  </data>
+  <data name="CannotVerifySavedConfiguration" xml:space="preserve">
+    <value>无法核实已保存的网络配置。</value>
+  </data>
+  <data name="CannotWritePath" xml:space="preserve">
+    <value>不允许写入此路径。</value>
+  </data>
+  <data name="CheckArchiveReadFolderWritePermissions" xml:space="preserve">
+    <value>请检查压缩包读取权限和当前目录写入权限。</value>
+  </data>
+  <data name="CheckDeploymentDirectoryPermissionsThenReopen" xml:space="preserve">
+    <value>版本读取失败，请检查部署目录和权限后重新打开此页。</value>
+  </data>
+  <data name="CheckDescriptionDLLRestartDelay0" xml:space="preserve">
+    <value>请检查服务说明、入口 DLL 和重启间隔（0–86400 秒）</value>
+  </data>
+  <data name="CheckExecStartRuntimeDLLRestartSecSeconds" xml:space="preserve">
+    <value>请检查 ExecStart 的 dotnet、DLL 和 RestartSec 秒数</value>
+  </data>
+  <data name="CheckIpPython3ThenRefreshAdapters" xml:space="preserve">
+    <value>无法读取网卡，请检查 ip 和 python3 后刷新。</value>
+  </data>
+  <data name="CheckListenHostPort165535" xml:space="preserve">
+    <value>请检查启动 IP 和端口（1–65535）</value>
+  </data>
+  <data name="CheckLogRetry" xml:space="preserve">
+    <value>请查看运行日志并重新测试连接。</value>
+  </data>
+  <data name="CheckNetworkReconnect" xml:space="preserve">
+    <value>。请检查网络后重新测试连接。</value>
+  </data>
+  <data name="CheckRemainingListenersConflictsFirstURL" xml:space="preserve">
+    <value>请检查部署包的其他监听地址，不能与首地址冲突</value>
+  </data>
+  <data name="CheckRuntimeVersionArgumentsNoShell" xml:space="preserve">
+    <value>请检查 dotnet 路径、版本和参数，不支持 shell 表达式</value>
+  </data>
+  <data name="CheckSourceOrSetEntryVersion" xml:space="preserve">
+    <value>，请检查来源或手动设置入口和版本。</value>
+  </data>
+  <data name="CheckTasksConcurrencyIntervalTimeout" xml:space="preserve">
+    <value>请选择任务并检查并发数、间隔和超时。</value>
+  </data>
+  <data name="CheckTemporaryFileFormat" xml:space="preserve">
+    <value>请检查临时文件 {0}</value>
+  </data>
+  <data name="CheckThatSnetDeployExeExists" xml:space="preserve">
+    <value>请检查 Snet.Deploy.exe 是否存在且路径未超长。</value>
+  </data>
+  <data name="CheckingInstalledSDK" xml:space="preserve">
+    <value>正在检查 SDK 安装结果</value>
+  </data>
+  <data name="CheckingPackageStoppingServiceRetainLocal" xml:space="preserve">
+    <value>校验新包、停服保留现场文件并验证新版本</value>
+  </data>
+  <data name="CheckingProgress" xml:space="preserve">
+    <value>核对断点…</value>
+  </data>
+  <data name="CheckingServiceFormat" xml:space="preserve">
+    <value>正在预检 {0}</value>
+  </data>
+  <data name="ChecksContactListedSSHHostsContinue" xml:space="preserve">
+    <value>
+将读取本地文件并连接列表中的 SSH 主机。请确认列表可信。</value>
+  </data>
+  <data name="ChooseCsprojOrZip" xml:space="preserve">
+    <value>请选择 .csproj 或 .zip</value>
+  </data>
+  <data name="ChooseDedicatedSubdirectoryOptSrvHome" xml:space="preserve">
+    <value>请指定 /opt、/srv、/home、/var/www 下的独立子目录和有效运行环境</value>
+  </data>
+  <data name="ChooseFileOrFolderDriveRoots" xml:space="preserve">
+    <value>请选择普通文件或文件夹，不能上传驱动器根目录或链接。</value>
+  </data>
+  <data name="ChooseLocalProjectOrZIP" xml:space="preserve">
+    <value>请选择本机项目或 ZIP</value>
+  </data>
+  <data name="ChooseLocalSSHPrivateKeyFile" xml:space="preserve">
+    <value>请选择本机 SSH 私钥文件</value>
+  </data>
+  <data name="ChooseLocationOutsideConfigurationDirectory" xml:space="preserve">
+    <value>请将命令导出到配置目录之外。</value>
+  </data>
+  <data name="ChoosePackageFirst" xml:space="preserve">
+    <value>请先选择部署包。</value>
+  </data>
+  <data name="ChoosePastLogIntervalUpSeven" xml:space="preserve">
+    <value>日志范围应在过去，最长 7 天。</value>
+  </data>
+  <data name="ChooseQuickCommand" xml:space="preserve">
+    <value>请选择快捷命令。</value>
+  </data>
+  <data name="ChooseRegularArchiveFile" xml:space="preserve">
+    <value>请选择普通压缩文件。</value>
+  </data>
+  <data name="ChooseSourceFile" xml:space="preserve">
+    <value>请选择 .csproj 或 .zip</value>
+  </data>
+  <data name="ChooseTargetPackage" xml:space="preserve">
+    <value>请明确选择要操作的部署包。</value>
+  </data>
+  <data name="ChooseTask" xml:space="preserve">
+    <value>请选择任务。</value>
+  </data>
+  <data name="ChooseTxtOrLogFile" xml:space="preserve">
+    <value>请选择 .txt 或 .log 文件</value>
+  </data>
+  <data name="ChooseZIPOrXLSXFile" xml:space="preserve">
+    <value>请选择 ZIP 或 XLSX 文件。</value>
+  </data>
+  <data name="ClearAllTargetsHint" xml:space="preserve">
+    <value>取消全部选择（含隐藏项）</value>
+  </data>
+  <data name="ClickFillDoubleClickRun" xml:space="preserve">
+    <value>单击填入 · 双击运行</value>
+  </data>
+  <data name="ClickFillReviewBeforeSending" xml:space="preserve">
+    <value>单击填入 · 核对后发送</value>
+  </data>
+  <data name="ClickLocateProjectOrZIPSettings" xml:space="preserve">
+    <value>点击重新定位项目或 ZIP，保留配置和服务器关联。</value>
+  </data>
+  <data name="ClipboardUnavailableTryAgain" xml:space="preserve">
+    <value>剪贴板不可用，请重试。</value>
+  </data>
+  <data name="CombineChecksHint" xml:space="preserve">
+    <value>检查项可多选，服务变更和快捷命令单独执行。</value>
+  </data>
+  <data name="CommandChangedReviewAgain" xml:space="preserve">
+    <value>命令内容已变化，请重新审核。</value>
+  </data>
+  <data name="CommandLibraryExported" xml:space="preserve">
+    <value>命令库已导出。</value>
+  </data>
+  <data name="CommandMissingOrNotEnabledBatch" xml:space="preserve">
+    <value>该命令不存在或未允许批量执行。</value>
+  </data>
+  <data name="CompletedFormat" xml:space="preserve">
+    <value>已完成 {0}/{1}</value>
+  </data>
+  <data name="ConfigurationBeingSavedPleaseRetry" xml:space="preserve">
+    <value>正在保存配置，请稍后重试。</value>
+  </data>
+  <data name="ConfigurationChangedRefreshTryAgain" xml:space="preserve">
+    <value>配置已被修改，请刷新后重试。</value>
+  </data>
+  <data name="ConfigurationChangedReopenApplicationBeforeSaving" xml:space="preserve">
+    <value>本机配置已更改，请重新打开程序后再保存。</value>
+  </data>
+  <data name="ConfigurationUnavailableShowingLiveDataOnly" xml:space="preserve">
+    <value>读取持久配置失败，仅显示运行信息。</value>
+  </data>
+  <data name="ConfirmInstallHint" xml:space="preserve">
+    <value>确认来源和命令后按 Enter 安装。</value>
+  </data>
+  <data name="ConfirmStaticIPChange" xml:space="preserve">
+    <value>确认修改固定 IP</value>
+  </data>
+  <data name="ConfirmationUnavailableRecoveryRequestedReconnectAfterFormat" xml:space="preserve">
+    <value>未收到确认，已请求恢复。请在 120 秒保护期后重新连接核对配置。备份 {0}</value>
+  </data>
+  <data name="ConnectAdapterBeforeCheckingDuplicateIP" xml:space="preserve">
+    <value>网卡未连接，暂时无法检测新 IP 是否冲突。</value>
+  </data>
+  <data name="ConnectSSHWaitPrompt" xml:space="preserve">
+    <value>连接 SSH 并等待命令行就绪。</value>
+  </data>
+  <data name="ConnectViaSSHLoadAllNetwork" xml:space="preserve">
+    <value>SSH 未连接，连接成功后将自动读取全部网卡和 IP 地址。</value>
+  </data>
+  <data name="ConnectViaSSHLoadRemoteDirectory" xml:space="preserve">
+    <value>SSH 未连接，连接成功后将自动读取远程目录。</value>
+  </data>
+  <data name="ConnectViaSSHOpenTerminal" xml:space="preserve">
+    <value>SSH 未连接，连接成功后可使用命令台。</value>
+  </data>
+  <data name="ConnectingMonitoringSession" xml:space="preserve">
+    <value>正在连接监控通道…</value>
+  </data>
+  <data name="ConnectingSSH" xml:space="preserve">
+    <value>正在连接 SSH…</value>
+  </data>
+  <data name="ConnectionLostVerifyRemoteDeploymentBefore" xml:space="preserve">
+    <value>连接中断，重试前请核实远端部署状态。</value>
+  </data>
+  <data name="Console" xml:space="preserve">
+    <value>命令台</value>
+  </data>
+  <data name="CopyNameFormat" xml:space="preserve">
+    <value>{0} 副本</value>
+  </data>
+  <data name="CoresFormat" xml:space="preserve">
+    <value>  ·  {0} 核</value>
+  </data>
+  <data name="CouldNotArmAutomaticRollbackNo" xml:space="preserve">
+    <value>无法启用定时回滚，未应用变更。</value>
+  </data>
+  <data name="CouldNotConfirmCreationCheckSudoFormat" xml:space="preserve">
+    <value>无法确认创建 {0}。请检查 sudo 授权、密码和父目录权限。</value>
+  </data>
+  <data name="CouldNotConfirmExtractionRefreshFolder" xml:space="preserve">
+    <value>无法确认解压结果，请刷新目录检查。</value>
+  </data>
+  <data name="CouldNotCopyTryAgain" xml:space="preserve">
+    <value>复制失败，请重试。</value>
+  </data>
+  <data name="CouldNotLoadSettingsCheckConfiguration" xml:space="preserve">
+    <value>读取失败，请检查配置文件</value>
+  </data>
+  <data name="CouldNotLoadWorkspacePreferencesUsing" xml:space="preserve">
+    <value>工作台偏好加载失败，使用默认设置</value>
+  </data>
+  <data name="CouldNotPrepareCommandCheckConnection" xml:space="preserve">
+    <value>命令准备失败，请检查当前连接和部署目录。</value>
+  </data>
+  <data name="CouldNotReadCommandsJsonLibrary" xml:space="preserve">
+    <value>无法读取 commands.json，命令库只读。</value>
+  </data>
+  <data name="CouldNotReadProgressResumeWill" xml:space="preserve">
+    <value>未能读取断点长度，继续时将重新检查。</value>
+  </data>
+  <data name="CouldNotReadWindowsStartupSettings" xml:space="preserve">
+    <value>无法读取当前用户的 Windows 启动项。</value>
+  </data>
+  <data name="CouldNotSaveLocalRebootVerification" xml:space="preserve">
+    <value>本机无法保存重启复核记录。</value>
+  </data>
+  <data name="CouldNotSaveProgressKeepApp" xml:space="preserve">
+    <value>断点保存失败，请勿退出。检查 config 目录权限和可用空间。</value>
+  </data>
+  <data name="CouldNotSaveTraySettingsCheck" xml:space="preserve">
+    <value>无法保存托盘设置，请查看运行日志。</value>
+  </data>
+  <data name="CouldNotVerifyNewFolder" xml:space="preserve">
+    <value>无法确认新建目录。</value>
+  </data>
+  <data name="CouldNotVerifyNewFolderRefresh" xml:space="preserve">
+    <value>未能确认新目录，请刷新后检查。</value>
+  </data>
+  <data name="CreateFolderSudo" xml:space="preserve">
+    <value>使用 sudo 新建文件夹</value>
+  </data>
+  <data name="CreateSubgroupUnderSelectedGroup" xml:space="preserve">
+    <value>请在选中的分组下创建子组。</value>
+  </data>
+  <data name="CreatedFolderFormat" xml:space="preserve">
+    <value>已创建目录 {0}</value>
+  </data>
+  <data name="CurrentSSHAddressProtected" xml:space="preserve">
+    <value>不能修改当前 SSH 地址。</value>
+  </data>
+  <data name="CurrentSsh" xml:space="preserve">
+    <value>当前 SSH</value>
+  </data>
+  <data name="DHCPOff" xml:space="preserve">
+    <value>关闭 DHCP</value>
+  </data>
+  <data name="DHCPStatic" xml:space="preserve">
+    <value>DHCP + 固定</value>
+  </data>
+  <data name="DNSConfiguration" xml:space="preserve">
+    <value>DNS 配置</value>
+  </data>
+  <data name="DamagedEncryptedOrUnsupportedArchive" xml:space="preserve">
+    <value>压缩包损坏、已加密或压缩方式不受支持。</value>
+  </data>
+  <data name="DefaultGateway" xml:space="preserve">
+    <value>默认网关</value>
+  </data>
+  <data name="DelayS" xml:space="preserve">
+    <value>间隔 (s)</value>
+  </data>
+  <data name="DeleteGroupItsChildrenKeepAllFormat" xml:space="preserve">
+    <value>
+删除分组及子组，保留全部 {0} 台服务器并移到上级。</value>
+  </data>
+  <data name="DeleteProjectAllServersTheirGroupsFormat" xml:space="preserve">
+    <value>删除项目「{0}」？全部 {1} 台服务器及子分组将移到「{2}」，保留部署包关联。</value>
+  </data>
+  <data name="DeletedFormat" xml:space="preserve">
+    <value>已删除 {0}</value>
+  </data>
+  <data name="DependencyMissingFormat" xml:space="preserve">
+    <value>未安装 {0}</value>
+  </data>
+  <data name="DeployTargetsSearchOnlyLocatesServersFormat" xml:space="preserve">
+    <value>将部署 {0} 台。搜索框仅定位，不改变项目范围。
+</value>
+  </data>
+  <data name="DeployedPackagesFormat" xml:space="preserve">
+    <value>已部署 {0} 个包</value>
+  </data>
+  <data name="DeploymentFailedCheckActivityLog" xml:space="preserve">
+    <value>部署失败，请查看运行日志</value>
+  </data>
+  <data name="DescriptionExecStartWantedByRequired" xml:space="preserve">
+    <value>需要完整的 Description、ExecStart 和 WantedBy</value>
+  </data>
+  <data name="DestinationAlreadyExistsChooseAnotherFolder" xml:space="preserve">
+    <value>目标已存在，请换一个文件夹名称。</value>
+  </data>
+  <data name="DestinationChangedRetryTransfer" xml:space="preserve">
+    <value>目标已变化，请重试。</value>
+  </data>
+  <data name="DetectEntryHint" xml:space="preserve">
+    <value>从项目或 ZIP 识别入口和框架，版本留空时读取发布清单。</value>
+  </data>
+  <data name="DetectingRuntime" xml:space="preserve">
+    <value>识别中…</value>
+  </data>
+  <data name="DeviceIdentityChangedOrUUIDDuplicated" xml:space="preserve">
+    <value>设备身份变化或 UUID 重复，请刷新磁盘后重新核对。</value>
+  </data>
+  <data name="DirectoryOccupiesConfigurationFilePath" xml:space="preserve">
+    <value>目标配置路径已被目录占用。</value>
+  </data>
+  <data name="DirectoryPathChangedRefreshListing" xml:space="preserve">
+    <value>目录路径已改变，请刷新。</value>
+  </data>
+  <data name="DirectoryReadTimedOutReconnecting" xml:space="preserve">
+    <value>目录读取超时，正在重新连接…</value>
+  </data>
+  <data name="Disk" xml:space="preserve">
+    <value>磁盘</value>
+  </data>
+  <data name="DiskOrOperationChangedReviewAgain" xml:space="preserve">
+    <value>磁盘或操作状态已变化，请重新核对。</value>
+  </data>
+  <data name="DiskRateHint" xml:space="preserve">
+    <value>整盘读取和写入速率，每 2 秒采样</value>
+  </data>
+  <data name="DiskRatesUnavailableFormat" xml:space="preserve">
+    <value>未获取磁盘速率 · {0}</value>
+  </data>
+  <data name="DiskSamplingTimeUnavailable" xml:space="preserve">
+    <value>无法读取磁盘采样时间。</value>
+  </data>
+  <data name="DiskUseReadOnlyOrBeing" xml:space="preserve">
+    <value>磁盘已在使用、只读或正在挂载，请刷新磁盘。</value>
+  </data>
+  <data name="DiskWarningFormat" xml:space="preserve">
+    <value>磁盘告警 · {0}</value>
+  </data>
+  <data name="DoNotStoreCredentialsCommands" xml:space="preserve">
+    <value>请勿在快捷命令中保存凭据。</value>
+  </data>
+  <data name="DotNetMajorVersion" xml:space="preserve">
+    <value>.NET 主版本</value>
+  </data>
+  <data name="DotnetPath" xml:space="preserve">
+    <value>dotnet 路径</value>
+  </data>
+  <data name="Down" xml:space="preserve">
+    <value>未连接</value>
+  </data>
+  <data name="DownloadOfficialScriptFromDotNet" xml:space="preserve">
+    <value>
+从 dot.net 下载官方脚本并执行</value>
+  </data>
+  <data name="DownloadedMiBCheckingFileSizeFormat" xml:space="preserve">
+    <value>已下载 {0:F1} MiB，正在核对文件大小</value>
+  </data>
+  <data name="DownloadingNETInstallScript" xml:space="preserve">
+    <value>正在下载 .NET 官方安装脚本</value>
+  </data>
+  <data name="DownloadingNETSDK" xml:space="preserve">
+    <value>正在下载 .NET SDK</value>
+  </data>
+  <data name="DropServerFromProjectMoveHere" xml:space="preserve">
+    <value>
+拖入同项目服务器以移动分组。</value>
+  </data>
+  <data name="DuplicateBuiltCommandBeforeMovingDifferent" xml:space="preserve">
+    <value>请先复制内置命令，再移动副本。</value>
+  </data>
+  <data name="DuplicateOrConflictingEntriesArchive" xml:space="preserve">
+    <value>压缩包内有重名或冲突的条目。</value>
+  </data>
+  <data name="EditBuiltinCopy" xml:space="preserve">
+    <value>编辑（内置另存）</value>
+  </data>
+  <data name="EditStaticIPv4" xml:space="preserve">
+    <value>修改固定 IPv4</value>
+  </data>
+  <data name="EditStaticIp" xml:space="preserve">
+    <value>修改固定 IP</value>
+  </data>
+  <data name="Elapsed" xml:space="preserve">
+    <value> · 已用时 </value>
+  </data>
+  <data name="ElapsedSFormat" xml:space="preserve">
+    <value> · 已用时 {0} 秒</value>
+  </data>
+  <data name="EmptyOrOversizedTransferRecord" xml:space="preserve">
+    <value>续传记录为空或过大。</value>
+  </data>
+  <data name="Enabled" xml:space="preserve">
+    <value>  ·  自启</value>
+  </data>
+  <data name="EncryptedCredentialsHint" xml:space="preserve">
+    <value>包含本机加密凭据，仅当前 Windows 账户可恢复。</value>
+  </data>
+  <data name="EnterAbsoluteUbuntuPathStarting" xml:space="preserve">
+    <value>请输入以 / 开头的 Ubuntu 绝对路径。</value>
+  </data>
+  <data name="EnterCommandPreview" xml:space="preserve">
+    <value>输入模板后显示预览。</value>
+  </data>
+  <data name="EnterGroupAndName" xml:space="preserve">
+    <value>请输入分组和名称。</value>
+  </data>
+  <data name="EnterGroupName" xml:space="preserve">
+    <value>分组名称不能为空。</value>
+  </data>
+  <data name="EnterListenPortFrom165535" xml:space="preserve">
+    <value>启动端口必须为 1 至 65535 的整数。</value>
+  </data>
+  <data name="EnterNameProjectSourceHostValid" xml:space="preserve">
+    <value>请填写服务器、项目、路径、主机、有效端口和非 root 部署用户</value>
+  </data>
+  <data name="EnterNameWithoutPath" xml:space="preserve">
+    <value>只填写名称，不能包含路径。</value>
+  </data>
+  <data name="EnterNameWithoutPathSeparatorsOr" xml:space="preserve">
+    <value>请输入名称，不能包含路径分隔符或控制字符。</value>
+  </data>
+  <data name="EnterOneCommandLineUp4096" xml:space="preserve">
+    <value>请填写一行命令，最长 4096 个字符。</value>
+  </data>
+  <data name="EnterOneTopLevelGroupName" xml:space="preserve">
+    <value>请为未分组设备输入一个一级分组名称。</value>
+  </data>
+  <data name="EnterSingleLineSudoPassword" xml:space="preserve">
+    <value>请输入单行 sudo 密码。</value>
+  </data>
+  <data name="EnterSingleLineUp4096Characters" xml:space="preserve">
+    <value>仅支持最多 4096 个字符的单行输入。</value>
+  </data>
+  <data name="EnterValidHostPortNonRoot" xml:space="preserve">
+    <value>请填写有效主机、端口和非 root 部署用户</value>
+  </data>
+  <data name="EnterValidIPv4HostAddressPrefix" xml:space="preserve">
+    <value>请输入可用的 IPv4 主机地址和 1–32 的前缀长度，例如 192.168.10.41/24。</value>
+  </data>
+  <data name="EnterValidLocalTimeUsingYyyy" xml:space="preserve">
+    <value>请填写有效本地时间 yyyy-MM-dd HH:mm。</value>
+  </data>
+  <data name="EnterValidNameUp255UTF" xml:space="preserve">
+    <value>请填写有效名称，UTF-8 编码后不得超过 255 字节。</value>
+  </data>
+  <data name="EnterValidProjectNameWithoutPath" xml:space="preserve">
+    <value>请输入有效项目名，不能包含路径分隔符或控制字符。</value>
+  </data>
+  <data name="EnterWholeNumberRangeFormat" xml:space="preserve">
+    <value>请输入范围内的整数 · {0}</value>
+  </data>
+  <data name="EntireProject" xml:space="preserve">
+    <value> · 整个项目</value>
+  </data>
+  <data name="EntryDll" xml:space="preserve">
+    <value>入口 DLL</value>
+  </data>
+  <data name="EnvironmentLineHint" xml:space="preserve">
+    <value>每行一个 NAME=value，+ 补入示例</value>
+  </data>
+  <data name="EnvironmentOverridesCannotExceed4096Characters" xml:space="preserve">
+    <value>专属环境变量不能超过 4096 个字符</value>
+  </data>
+  <data name="EnvironmentVariablesStartupArgumentsExportedAs" xml:space="preserve">
+    <value>环境变量和启动参数将以明文写入 JSON。请确认其中没有密钥、口令或令牌。SSH 和 sudo 凭据不会导出。是否继续？</value>
+  </data>
+  <data name="ExitSnetDeploy" xml:space="preserve">
+    <value>退出 Snet.Deploy</value>
+  </data>
+  <data name="ExpandedCommandExceeds4096Characters" xml:space="preserve">
+    <value>展开后的命令超过 4096 字符。</value>
+  </data>
+  <data name="Expected11000Servers" xml:space="preserve">
+    <value>仅支持 1 到 1000 条服务器记录</value>
+  </data>
+  <data name="ExpectedRegularFile" xml:space="preserve">
+    <value>此路径不是普通文件。</value>
+  </data>
+  <data name="ExportCanceled" xml:space="preserve">
+    <value>已取消导出。</value>
+  </data>
+  <data name="ExportOutsideApplicationConfigDirectory" xml:space="preserve">
+    <value>请导出到程序 config 目录以外的位置。</value>
+  </data>
+  <data name="ExportResultsFormats" xml:space="preserve">
+    <value>导出本次结果 ZIP 或 Excel</value>
+  </data>
+  <data name="ExportingReport" xml:space="preserve">
+    <value>正在导出报告…</value>
+  </data>
+  <data name="ExternallyManagedOrComplexConfigurationView" xml:space="preserve">
+    <value>此网卡由外部管理或使用复杂配置，仅可查看。</value>
+  </data>
+  <data name="ExtractToFolderPrompt" xml:space="preserve">
+    <value>解压到新文件夹…</value>
+  </data>
+  <data name="ExtractedFormat" xml:space="preserve">
+    <value>已解压到 {0}</value>
+  </data>
+  <data name="ExtractingNETSDK" xml:space="preserve">
+    <value>正在解压 .NET SDK</value>
+  </data>
+  <data name="ExtractionStoppedDueUnsafePathLink" xml:space="preserve">
+    <value>压缩包包含不安全路径、链接或特殊文件，已终止解压。</value>
+  </data>
+  <data name="FavoriteCommands" xml:space="preserve">
+    <value>收藏</value>
+  </data>
+  <data name="FileChangedOrIncompleteWrite" xml:space="preserve">
+    <value>文件发生变化或写入不完整。</value>
+  </data>
+  <data name="FileChangedRefreshFolder" xml:space="preserve">
+    <value>文件已改变，请刷新目录。</value>
+  </data>
+  <data name="FileConnectionLostTestSSHAgain" xml:space="preserve">
+    <value>文件连接已断开，请重新测试 SSH。</value>
+  </data>
+  <data name="FileDropPrompt" xml:space="preserve">
+    <value>选择文件或拖入文件与文件夹</value>
+  </data>
+  <data name="FileFormat" xml:space="preserve">
+    <value>文件「{0}」</value>
+  </data>
+  <data name="FileLengthChanged" xml:space="preserve">
+    <value>文件长度已变化。</value>
+  </data>
+  <data name="FileLengthChangedDuringResumeVerification" xml:space="preserve">
+    <value>续传校验时文件长度已变化。</value>
+  </data>
+  <data name="FileMissingOrUnsupportedFileType" xml:space="preserve">
+    <value>文件已不存在或类型不受支持。</value>
+  </data>
+  <data name="FileOrFolderNameAlreadyExists" xml:space="preserve">
+    <value>同名文件或文件夹已存在。</value>
+  </data>
+  <data name="FileTransfers" xml:space="preserve">
+    <value>文件传输</value>
+  </data>
+  <data name="FileTypeConflictZIP" xml:space="preserve">
+    <value>ZIP 中文件与目录同名</value>
+  </data>
+  <data name="FilesCompletedFoldersSkippedFormat" xml:space="preserve">
+    <value>完成 {0} 个文件，{1} 个文件夹，跳过 {2} 个文件。</value>
+  </data>
+  <data name="FilterEscapeHint" xml:space="preserve">
+    <value>按名称筛选，Esc 退出</value>
+  </data>
+  <data name="FilterFolderShortcut" xml:space="preserve">
+    <value>筛选当前目录 (Ctrl+F)</value>
+  </data>
+  <data name="FinishCurrentInputOrInstallerPrompt" xml:space="preserve">
+    <value>请先处理当前输入或安装提示。</value>
+  </data>
+  <data name="FolderNoLongerEmptyRefreshConfirm" xml:space="preserve">
+    <value>该目录已有内容，已取消删除。请刷新并重新确认。</value>
+  </data>
+  <data name="FolderProgress" xml:space="preserve">
+    <value>目录总进度 </value>
+  </data>
+  <data name="FollowServiceLog" xml:space="preserve">
+    <value>实时服务日志</value>
+  </data>
+  <data name="FormatRequiresLibarchiveUbuntuInstallLibarchive" xml:space="preserve">
+    <value>此格式需要 Ubuntu 的 libarchive。请安装 libarchive-tools 后重试。</value>
+  </data>
+  <data name="Free" xml:space="preserve">
+    <value> 可用</value>
+  </data>
+  <data name="FullBackupCurrentWindowsAccount" xml:space="preserve">
+    <value>完整配置备份（当前 Windows 账户）</value>
+  </data>
+  <data name="FullBackupExportedRestoreWindowsAccount" xml:space="preserve">
+    <value>已导出完整配置，仅本机当前 Windows 账户可恢复。</value>
+  </data>
+  <data name="FullBackupLocalEncryption" xml:space="preserve">
+    <value>完整配置备份（本机加密）</value>
+  </data>
+  <data name="GPUComputeProcesses" xml:space="preserve">
+    <value>GPU 计算进程</value>
+  </data>
+  <data name="GPUDriver" xml:space="preserve">
+    <value>GPU 与驱动</value>
+  </data>
+  <data name="GPUDriverCUDA" xml:space="preserve">
+    <value>GPU 驱动与 CUDA</value>
+  </data>
+  <data name="GPUQueryTimedOut" xml:space="preserve">
+    <value>GPU 查询超时</value>
+  </data>
+  <data name="GPUTimeoutRetrying" xml:space="preserve">
+    <value>GPU 查询超时，正在重试</value>
+  </data>
+  <data name="GPUVRAMUsage" xml:space="preserve">
+    <value>GPU 与显存占用</value>
+  </data>
+  <data name="GpuAndMemory" xml:space="preserve">
+    <value>GPU / 显存</value>
+  </data>
+  <data name="GroupAlreadyExistsProject" xml:space="preserve">
+    <value>同一项目内已存在此分组。</value>
+  </data>
+  <data name="GroupAlreadyHasCommandName" xml:space="preserve">
+    <value>同一分组已存在这个名称。</value>
+  </data>
+  <data name="GroupCannotMoveIntoItsOwn" xml:space="preserve">
+    <value>不能移到自身下级。</value>
+  </data>
+  <data name="GroupNamesMustTrimmed" xml:space="preserve">
+    <value>分组名称两侧不能有空格。</value>
+  </data>
+  <data name="GroupPathExample" xml:space="preserve">
+    <value>项目内的完整路径，例如 车间/一线</value>
+  </data>
+  <data name="HealthCheck" xml:space="preserve">
+    <value>健康检查</value>
+  </data>
+  <data name="HealthCheckPassHint" xml:space="preserve">
+    <value>留空仅检查 systemd。回环地址返回 HTTP 200–299 即通过。</value>
+  </data>
+  <data name="HealthCheckUrl" xml:space="preserve">
+    <value>HTTP 健康检查地址</value>
+  </data>
+  <data name="HealthLoopbackHint" xml:space="preserve">
+    <value>使用服务器本机回环地址，例如 http://127.0.0.1:7000/health。</value>
+  </data>
+  <data name="HealthUrlExample" xml:space="preserve">
+    <value>示例 http://127.0.0.1:7000/health</value>
+  </data>
+  <data name="HiddenFormat" xml:space="preserve">
+    <value> · 隐藏 {0}</value>
+  </data>
+  <data name="HighTemperatureFormat" xml:space="preserve">
+    <value>温度偏高 {0}</value>
+  </data>
+  <data name="HostKeyUnknownOrChangedVerifyFormat" xml:space="preserve">
+    <value>主机指纹未确认或已变化，请核实 SHA256:{0}</value>
+  </data>
+  <data name="IPAlreadyActiveOrConfiguredFormat" xml:space="preserve">
+    <value>该 IP 已在网卡 {0} 上使用或配置。</value>
+  </data>
+  <data name="IPGatewayFormat" xml:space="preserve">
+    <value>该 IP 是 {0} 的网关。</value>
+  </data>
+  <data name="IPUseByActiveSSHConnection" xml:space="preserve">
+    <value>该 IP 正用于当前 SSH 连接。</value>
+  </data>
+  <data name="ImportConflictHint" xml:space="preserve">
+    <value>冲突项禁止导入。离线或指纹待核对的服务器请手动勾选，导入后须编辑确认。</value>
+  </data>
+  <data name="ImportedDuplicatesSkippedFormat" xml:space="preserve">
+    <value>已导入 {0} 条，跳过重复项。</value>
+  </data>
+  <data name="ImportedPackagesServersFormat" xml:space="preserve">
+    <value>已导入 {0} 个部署包、{1} 台服务器。</value>
+  </data>
+  <data name="IncludingSubgroups" xml:space="preserve">
+    <value>（含下级）</value>
+  </data>
+  <data name="IncompleteDiskInventoryRefreshRetry" xml:space="preserve">
+    <value>磁盘信息不完整，请刷新后重试。</value>
+  </data>
+  <data name="IncompleteNetworkDataRefreshRetry" xml:space="preserve">
+    <value>网卡运行信息不完整，请重新读取。</value>
+  </data>
+  <data name="IncompleteRollbackFormat" xml:space="preserve">
+    <value>配置回退不完整，请检查原件目录：{0}</value>
+  </data>
+  <data name="InsertEnvironmentDefaults" xml:space="preserve">
+    <value>补入缺少的 NO_PROXY 和 ASPNETCORE_URLS</value>
+  </data>
+  <data name="InstallIputilsArpingCheckAddressConflicts" xml:space="preserve">
+    <value>请安装 iputils-arping 后再检测地址冲突。</value>
+  </data>
+  <data name="InstallMissingDependencies" xml:space="preserve">
+    <value>安装缺少的依赖？</value>
+  </data>
+  <data name="InstallPrompt" xml:space="preserve">
+    <value>安装…</value>
+  </data>
+  <data name="InstallPython3UbuntuExtractArchives" xml:space="preserve">
+    <value>解压需要在 Ubuntu 上安装 Python 3。</value>
+  </data>
+  <data name="InstallWithSudoPrompt" xml:space="preserve">
+    <value>以管理员身份安装…</value>
+  </data>
+  <data name="InstalledSDKs" xml:space="preserve">
+    <value>SDK 列表</value>
+  </data>
+  <data name="InstalledVerifiedSFormat" xml:space="preserve">
+    <value> · {0} 安装并验证通过 · 用时 {1:F1} 秒</value>
+  </data>
+  <data name="InstallerRetryingNETSDKDownload" xml:space="preserve">
+    <value>.NET SDK 下载未成功，安装器正在重试</value>
+  </data>
+  <data name="InstallingDependencyFormat" xml:space="preserve">
+    <value>正在安装 {0}</value>
+  </data>
+  <data name="InstallingDotnetSdk110" xml:space="preserve">
+    <value>正在安装 dotnet-sdk-11.0</value>
+  </data>
+  <data name="InsufficientSpaceNeedAvailableShortByFormat" xml:space="preserve">
+    <value>目标分区空间不足 · {0} · 需要 {1}，可用 {2}，还差 {3}。</value>
+  </data>
+  <data name="InsufficientSpaceOrExtractionLimitReached" xml:space="preserve">
+    <value>空间不足或压缩包超过解压限制。</value>
+  </data>
+  <data name="InterfacesIP" xml:space="preserve">
+    <value>网卡与 IP</value>
+  </data>
+  <data name="InterruptHint" xml:space="preserve">
+    <value>按 Ctrl+C 中断当前操作。</value>
+  </data>
+  <data name="InterruptShortcut" xml:space="preserve">
+    <value>中断当前命令 (Ctrl+C)</value>
+  </data>
+  <data name="InvalidAddressOrRequestRefreshCheck" xml:space="preserve">
+    <value>地址或请求无效，请刷新并核对输入。</value>
+  </data>
+  <data name="InvalidBackupFormatPathOrSize" xml:space="preserve">
+    <value>备份格式、配置路径或大小无效。最多 4096 个文件、总计 32 MiB。</value>
+  </data>
+  <data name="InvalidCommandLibraryLimit512Commands" xml:space="preserve">
+    <value>命令库格式错误，最多 512 条、4 MiB。</value>
+  </data>
+  <data name="InvalidGPUOutput" xml:space="preserve">
+    <value>GPU 输出格式异常</value>
+  </data>
+  <data name="InvalidGroupListOrMoreThan" xml:space="preserve">
+    <value>分组清单无效或超过 2000 组。</value>
+  </data>
+  <data name="InvalidInstallerOrFolderRefreshRetry" xml:space="preserve">
+    <value>安装文件或目录无效，请刷新后重试。</value>
+  </data>
+  <data name="InvalidLegacyConfigurationMigrationSkippedFormat" xml:space="preserve">
+    <value>旧配置格式无效，未迁移：{0}</value>
+  </data>
+  <data name="InvalidLocalFileName" xml:space="preserve">
+    <value>无效的本机文件名。</value>
+  </data>
+  <data name="InvalidLocalServersOrPackages" xml:space="preserve">
+    <value>本机配置缺少有效的服务器或部署包。</value>
+  </data>
+  <data name="InvalidMaintenanceFileLength" xml:space="preserve">
+    <value>运维文件大小异常。</value>
+  </data>
+  <data name="InvalidMaintenanceHistory" xml:space="preserve">
+    <value>运维历史损坏。</value>
+  </data>
+  <data name="InvalidMaintenancePlanCheckTasksLimits" xml:space="preserve">
+    <value>运维方案无效，请核对任务和执行参数。</value>
+  </data>
+  <data name="InvalidPackageNameOrSettingsOr" xml:space="preserve">
+    <value>部署包名称或设置无效，或标识无效、重复</value>
+  </data>
+  <data name="InvalidPartitionIdentityRefreshDisks" xml:space="preserve">
+    <value>分区标识无效，请刷新磁盘。</value>
+  </data>
+  <data name="InvalidPreferencesOrMoreThan100" xml:space="preserve">
+    <value>本机运维配置无效或超过 100 个方案。</value>
+  </data>
+  <data name="InvalidRetentionHint" xml:space="preserve">
+    <value>请输入 1 至 100 之间的整数作为备份保留数量。</value>
+  </data>
+  <data name="InvalidRowCheckFieldTypesNull" xml:space="preserve">
+    <value>记录格式无效，请检查字段类型和空值</value>
+  </data>
+  <data name="InvalidServerViewSettings" xml:space="preserve">
+    <value>无效的列表视图偏好。</value>
+  </data>
+  <data name="InvalidSettingNameOrLength" xml:space="preserve">
+    <value>配置名称或长度无效。</value>
+  </data>
+  <data name="InvalidSudoPasswordFormat" xml:space="preserve">
+    <value>sudo 密码格式无效</value>
+  </data>
+  <data name="InvalidTransferRecord" xml:space="preserve">
+    <value>续传记录无效。</value>
+  </data>
+  <data name="InvalidWorkspacePreferences" xml:space="preserve">
+    <value>工作台偏好无效。</value>
+  </data>
+  <data name="IpAddresses" xml:space="preserve">
+    <value>IP 地址</value>
+  </data>
+  <data name="Ipv4Mode" xml:space="preserve">
+    <value>IPv4 来源</value>
+  </data>
+  <data name="KeepCustomCommandsRestoreBuiltIns" xml:space="preserve">
+    <value>保留自定义命令，恢复所有内置项和默认顺序。</value>
+  </data>
+  <data name="KeepExistingFileContinueTransfer" xml:space="preserve">
+    <value>保留已有文件，继续传输其他文件。</value>
+  </data>
+  <data name="KeepExistingFilesFoldersWillNotFormat" xml:space="preserve">
+    <value>保留 {0}，不覆盖同名文件或文件夹。</value>
+  </data>
+  <data name="KernelArchitecture" xml:space="preserve">
+    <value>内核 / 架构</value>
+  </data>
+  <data name="Last50Lines" xml:space="preserve">
+    <value>最近 50 行日志</value>
+  </data>
+  <data name="LastSnapshotReadOnly" xml:space="preserve">
+    <value>上次读取的快照，仅供参考</value>
+  </data>
+  <data name="LessThan10Free" xml:space="preserve">
+    <value>可用空间不足 10%</value>
+  </data>
+  <data name="LineUnsupportedDuplicateOrInvalidDirectiveFormat" xml:space="preserve">
+    <value>第 {0} 行指令不支持、重复或格式错误</value>
+  </data>
+  <data name="LinksReparsePointsCannotTransferred" xml:space="preserve">
+    <value>不能传输链接或重解析点。</value>
+  </data>
+  <data name="ListenIP" xml:space="preserve">
+    <value>启动 IP</value>
+  </data>
+  <data name="LiveSavedAddressesVerifiedAfterReboot" xml:space="preserve">
+    <value>已在重启后复核运行地址与持久配置。</value>
+  </data>
+  <data name="LiveSavedAddressesVerifiedReopenAfter" xml:space="preserve">
+    <value>运行地址与配置已核对，重启后再次打开设置可复核。</value>
+  </data>
+  <data name="LoadingDirectory" xml:space="preserve">
+    <value>正在读取目录…</value>
+  </data>
+  <data name="LoadingDisks" xml:space="preserve">
+    <value>正在读取磁盘…</value>
+  </data>
+  <data name="LoadingReleases" xml:space="preserve">
+    <value>正在读取版本记录…</value>
+  </data>
+  <data name="LoadingSettings" xml:space="preserve">
+    <value>正在读取配置…</value>
+  </data>
+  <data name="LocalDotnetMissingInstallMatchingNET" xml:space="preserve">
+    <value>本机未找到 dotnet，请安装对应 .NET SDK 或选择发布 ZIP。</value>
+  </data>
+  <data name="LocalFileOperationsProgressCloseAgain" xml:space="preserve">
+    <value>正在读写本地文件，请稍后关闭。</value>
+  </data>
+  <data name="LocalProjectOrZIPMissing" xml:space="preserve">
+    <value>本地项目或 ZIP 缺失</value>
+  </data>
+  <data name="LocalPublishFailedBeforeUpload" xml:space="preserve">
+    <value>本地发布失败，尚未上传。</value>
+  </data>
+  <data name="LocalRecordsNotFullySavedFormat" xml:space="preserve">
+    <value> 本地记录未完整保存 · {0}</value>
+  </data>
+  <data name="MaintenanceReviewHint" xml:space="preserve">
+    <value>请逐台核对目标和命令。停止执行无法撤销已完成的操作。</value>
+  </data>
+  <data name="MaintenanceSearchHint" xml:space="preserve">
+    <value>名称、IP、分组、#标签</value>
+  </data>
+  <data name="MaintenanceSettingsChangedReopenWindow" xml:space="preserve">
+    <value>运维设置已变更，请重新打开窗口。</value>
+  </data>
+  <data name="Manual" xml:space="preserve">
+    <value>  ·  手动</value>
+  </data>
+  <data name="MissingConfigurationCheckBackupFormat" xml:space="preserve">
+    <value>主配置缺失，请检查备份：{0}</value>
+  </data>
+  <data name="MissingDependenciesDeploymentWillPromptInstallationFormat" xml:space="preserve">
+    <value>缺少依赖，部署时将询问是否安装 · {0}</value>
+  </data>
+  <data name="MissingDependenciesUseSudoInstallSystemFormat" xml:space="preserve">
+    <value>{0} · {1} 缺少部署依赖。是否使用 sudo 安装 {2}？系统工具使用 APT。{3}</value>
+  </data>
+  <data name="MissingNetplanScript" xml:space="preserve">
+    <value>缺少内置脚本 netplan.py</value>
+  </data>
+  <data name="MissingProjectRootProjectFile" xml:space="preserve">
+    <value>项目文件缺少 Project 根节点</value>
+  </data>
+  <data name="MissingRuntimeconfigJson" xml:space="preserve">
+    <value>缺少 runtimeconfig.json</value>
+  </data>
+  <data name="MissingZIPRootFormat" xml:space="preserve">
+    <value>ZIP 根目录未找到 {0}</value>
+  </data>
+  <data name="Monitor01HostFingerprintVerified" xml:space="preserve">
+    <value>监控节点 01 · 主机指纹已核对</value>
+  </data>
+  <data name="MonitorFormat" xml:space="preserve">
+    <value>监控节点 {0:00}</value>
+  </data>
+  <data name="MountFailedCheckFileSystemKernel" xml:space="preserve">
+    <value>挂载失败，请检查文件系统状态及服务器内核支持。</value>
+  </data>
+  <data name="MountModeNotAvailablePartitionRefresh" xml:space="preserve">
+    <value>当前分区不允许此挂载模式，请刷新磁盘。</value>
+  </data>
+  <data name="MountResultUnknownRefreshDisksCheck" xml:space="preserve">
+    <value>无法确认挂载结果，请刷新磁盘并检查 sudo 授权。</value>
+  </data>
+  <data name="MountResultUnknownRefreshDisksFirst" xml:space="preserve">
+    <value>无法确认挂载结果，请先刷新磁盘。</value>
+  </data>
+  <data name="MountStoppedDirectoryNotEmptyUntrusted" xml:space="preserve">
+    <value>挂载目录非空、不受信任或不可用，已停止操作。</value>
+  </data>
+  <data name="MountedUntilRebootFormat" xml:space="preserve">
+    <value>已临时挂载到 {0}</value>
+  </data>
+  <data name="MoveInstallerShorterPath" xml:space="preserve">
+    <value>路径太长，请将安装包放到较短的路径。</value>
+  </data>
+  <data name="NETEnvironment" xml:space="preserve">
+    <value>.NET 环境</value>
+  </data>
+  <data name="NameConflictReturnDisksRetryConfirm" xml:space="preserve">
+    <value>目标重名，请回到「磁盘」页重试并确认。</value>
+  </data>
+  <data name="NamesCannotContainPathSeparatorsInvalid" xml:space="preserve">
+    <value>名称不能包含路径分隔符、无效字符或控制字符。</value>
+  </data>
+  <data name="NetplanMayInterruptConnectivityBackupTrial" xml:space="preserve">
+    <value>应用 Netplan 可能短暂中断网络。将先备份并试运行，重新连接 SSH 验证通过后保存。120 秒内未确认将自动尝试恢复。</value>
+  </data>
+  <data name="NetplanNotFoundViewOnly" xml:space="preserve">
+    <value>未找到 Netplan，仅可查看。</value>
+  </data>
+  <data name="NetplanReadTimedOutShowingLive" xml:space="preserve">
+    <value>读取 Netplan 超时，仅显示运行信息。请刷新重试。</value>
+  </data>
+  <data name="NetplanValidationFailed" xml:space="preserve">
+    <value>Netplan 配置校验失败。</value>
+  </data>
+  <data name="NetworkChangePendingRefreshLater" xml:space="preserve">
+    <value>网络配置正在变更，请稍后刷新。</value>
+  </data>
+  <data name="NetworkChangesCouldNotAppliedOr" xml:space="preserve">
+    <value>网络变更未通过应用或验证，请重新读取配置。</value>
+  </data>
+  <data name="NetworkVerifiedBackup" xml:space="preserve">
+    <value>网络已验证，备份 </value>
+  </data>
+  <data name="NewFolderShortcut" xml:space="preserve">
+    <value>新建文件夹 (Ctrl+N)</value>
+  </data>
+  <data name="NewSSHVerificationFailedChangesRevertedFormat" xml:space="preserve">
+    <value>新 SSH 连接未通过验证，已撤销变更。备份 {0}</value>
+  </data>
+  <data name="NextCommandShortcut" xml:space="preserve">
+    <value>下一条命令 (↓)</value>
+  </data>
+  <data name="NoAutomaticRestart" xml:space="preserve">
+    <value>  ·  不自动重启</value>
+  </data>
+  <data name="NoConfigurationBackUp" xml:space="preserve">
+    <value>没有可备份的配置。</value>
+  </data>
+  <data name="NoEditableNetplanConfigurationInterface" xml:space="preserve">
+    <value>此网卡没有可编辑的 Netplan 配置。</value>
+  </data>
+  <data name="NoExitStatusReceivedSSHChannel" xml:space="preserve">
+    <value>SSH 通道没有返回退出码，请核对远端执行结果。</value>
+  </data>
+  <data name="NoGPUData" xml:space="preserve">
+    <value>暂无 GPU 读数</value>
+  </data>
+  <data name="NoGPUDetected" xml:space="preserve">
+    <value>未检测到 GPU</value>
+  </data>
+  <data name="NoItems" xml:space="preserve">
+    <value>暂无记录</value>
+  </data>
+  <data name="NoMaintenanceHistoryYet" xml:space="preserve">
+    <value>暂无运维历史。</value>
+  </data>
+  <data name="NoMatchingTasks" xml:space="preserve">
+    <value>没有匹配的任务。</value>
+  </data>
+  <data name="NoSSHHeartbeatResponseAfterRetry" xml:space="preserve">
+    <value>SSH 心跳重试后仍未收到应答</value>
+  </data>
+  <data name="NoServerMatchesHint" xml:space="preserve">
+    <value>暂无匹配服务器，点击搜索框右侧的 + 添加</value>
+  </data>
+  <data name="NoUniqueEntryZIPRoot" xml:space="preserve">
+    <value>ZIP 根目录未找到唯一入口</value>
+  </data>
+  <data name="NoUniqueInterfaceConfigurationViewOnly" xml:space="preserve">
+    <value>无法唯一匹配网卡配置，仅可查看。</value>
+  </data>
+  <data name="NoValidValueFormat" xml:space="preserve">
+    <value>当前目标缺少有效值 {0}</value>
+  </data>
+  <data name="NotificationAreaUnavailableKeepingWindowVisible" xml:space="preserve">
+    <value>通知区域不可用，保留主窗口。</value>
+  </data>
+  <data name="NuGetDowngradeDetectedAlignDirectReferences" xml:space="preserve">
+    <value>检测到 NuGet 包降级，请对齐项目直接引用与依赖链要求的版本。</value>
+  </data>
+  <data name="NvidiaSmiExitFormat" xml:space="preserve">
+    <value>nvidia-smi 退出码 {0}</value>
+  </data>
+  <data name="NvidiaSmiNotFound" xml:space="preserve">
+    <value>未找到 nvidia-smi</value>
+  </data>
+  <data name="OfflineBusyOrUnassignedServersMarked" xml:space="preserve">
+    <value>离线、忙碌或未关联部署包的设备会标记为跳过。</value>
+  </data>
+  <data name="OfflineDemonstration" xml:space="preserve">
+    <value>离线演示 · 不连接服务器</value>
+  </data>
+  <data name="OfflinePreview" xml:space="preserve">
+    <value> · 离线预览</value>
+  </data>
+  <data name="OfflinePreviewBrowsingOnly" xml:space="preserve">
+    <value>离线演示，仅可浏览目录。</value>
+  </data>
+  <data name="OfflinePreviewDoesNotMountDisks" xml:space="preserve">
+    <value>离线演示不会挂载磁盘。</value>
+  </data>
+  <data name="OfflinePreviewLeavesServerUnchanged" xml:space="preserve">
+    <value>离线演示不会修改服务器。</value>
+  </data>
+  <data name="OfflinePreviewNoConnection" xml:space="preserve">
+    <value>离线演示 · 未连接设备</value>
+  </data>
+  <data name="OfflinePreviewNoFilesTransferred" xml:space="preserve">
+    <value>离线演示，不执行实际传输。</value>
+  </data>
+  <data name="OneLineKeepVariablesOutsideQuotes" xml:space="preserve">
+    <value>单行命令，变量放在引号外。请勿保存密码或令牌。</value>
+  </data>
+  <data name="OneTransferRecordCouldNotRead" xml:space="preserve">
+    <value>一条续传记录无法读取，已保留原记录。请检查文件或使用原 Windows 账户。</value>
+  </data>
+  <data name="Online" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="OnlineDeployingTransfersAlertsFormat" xml:space="preserve">
+    <value>在线 {0}/{1}   ·   部署 {2}   ·   传输 {3}   ·   异常 {4}</value>
+  </data>
+  <data name="OnlineFormat" xml:space="preserve">
+    <value>在线 {0} / {1}</value>
+  </data>
+  <data name="OnlyMountTrustedDataUsesSudo" xml:space="preserve">
+    <value>仅挂载可信的数据分区。将使用 sudo 临时挂载，重启后失效。不格式化、不更改文件权限，禁止直接执行盘上程序。</value>
+  </data>
+  <data name="OnlyPwdEchoDemoSimulated" xml:space="preserve">
+    <value>仅支持 pwd、echo 和 demo。</value>
+  </data>
+  <data name="OnlySavedStaticIPv4AddressCan" xml:space="preserve">
+    <value>只能修改或移除已保存的固定 IPv4 地址。</value>
+  </data>
+  <data name="OpenPathShortcut" xml:space="preserve">
+    <value>进入路径 (Enter)</value>
+  </data>
+  <data name="OpeningTerminal" xml:space="preserve">
+    <value>正在打开命令台…</value>
+  </data>
+  <data name="OperationFailedCheckFileFormatFolder" xml:space="preserve">
+    <value>操作失败，请检查文件格式及目录权限。</value>
+  </data>
+  <data name="OutcomeUnknownCheckRemoteStateBefore" xml:space="preserve">
+    <value>结果未知，请先核对远端状态，不会自动重试。</value>
+  </data>
+  <data name="OutdatedDataRefreshRetry" xml:space="preserve">
+    <value>数据已过时，请刷新</value>
+  </data>
+  <data name="OutdatedDataRetrying" xml:space="preserve">
+    <value>数据已过时，正在重试…</value>
+  </data>
+  <data name="OverrideEnvironmentHint" xml:space="preserve">
+    <value>每行一个 NAME=value。勾选后整段替换，留空则清除。</value>
+  </data>
+  <data name="Package" xml:space="preserve">
+    <value>部署包</value>
+  </data>
+  <data name="PackageChangesHint" xml:space="preserve">
+    <value>部署包修改将在所有关联服务器下次部署时生效。请勿在环境变量和启动参数中填写机密。</value>
+  </data>
+  <data name="PackageOrCommandMissingReconfigurePlan" xml:space="preserve">
+    <value>该方案的包或快捷命令已不存在，请重新设置。</value>
+  </data>
+  <data name="PackageOverridesAndOrderHint" xml:space="preserve">
+    <value>勾选后点齿轮设置专属配置。清空搜索后可用箭头排序。</value>
+  </data>
+  <data name="PackageSelectionFormat" xml:space="preserve">
+    <value>已选 {0} / {1}</value>
+  </data>
+  <data name="PartialFileHasChanged" xml:space="preserve">
+    <value>续传分片已变化。</value>
+  </data>
+  <data name="PartialGPUReadings" xml:space="preserve">
+    <value>部分 GPU 指标不可用</value>
+  </data>
+  <data name="PassedFailedSkippedCanceledUnknownFormat" xml:space="preserve">
+    <value>成功 {0} · 失败 {1} · 跳过 {2} · 取消 {3} · 待核对 {4}</value>
+  </data>
+  <data name="PasteOneLineUp4096Characters" xml:space="preserve">
+    <value>请粘贴单行内容，最多 4096 个字符。</value>
+  </data>
+  <data name="PathDoesNotAllowSudoCreation" xml:space="preserve">
+    <value>该路径不支持 sudo 创建。</value>
+  </data>
+  <data name="PathSourceVerified" xml:space="preserve">
+    <value> · 路径和发布来源已验证</value>
+  </data>
+  <data name="PausedResumeUsesOriginalDestination" xml:space="preserve">
+    <value>已暂停，继续时使用原目标目录。</value>
+  </data>
+  <data name="PermanentlyDeletesFolderEverythingInside" xml:space="preserve">
+    <value>这会永久删除该文件夹及其全部内容。</value>
+  </data>
+  <data name="PickQuickGroupHint" xml:space="preserve">
+    <value>输入新分组，或从右侧选择已有分组</value>
+  </data>
+  <data name="PlaceVariablesOutsideQuotesAvoidEscapes" xml:space="preserve">
+    <value>请将 {{变量}} 放在引号外，避免转义和嵌套表达式。</value>
+  </data>
+  <data name="PlanLoadedReviewSelectedServers" xml:space="preserve">
+    <value>已载入方案，请核对勾选的目标设备。</value>
+  </data>
+  <data name="PreferencesUnavailableOriginalLeftUnchanged" xml:space="preserve">
+    <value>运维配置读取失败，未覆盖原件。</value>
+  </data>
+  <data name="PreflightFailedFormat" xml:space="preserve">
+    <value>预检失败 · {0}</value>
+  </data>
+  <data name="PreflightFailedSeePreflightDetails" xml:space="preserve">
+    <value>预检未通过，详情见部署预检。</value>
+  </data>
+  <data name="PreflightWillStartWhenCurrentTask" xml:space="preserve">
+    <value>当前任务结束后自动预检…</value>
+  </data>
+  <data name="PrepareSudoHint" xml:space="preserve">
+    <value>准备 sudo 安装命令，按 Enter 才执行</value>
+  </data>
+  <data name="PreparingImportChecks" xml:space="preserve">
+    <value>正在准备导入自检…</value>
+  </data>
+  <data name="PreparingTasks" xml:space="preserve">
+    <value>正在准备任务…</value>
+  </data>
+  <data name="PressCtrlCStopFollowing" xml:space="preserve">
+    <value>按 Ctrl+C 停止跟随。</value>
+  </data>
+  <data name="PreviousCommandShortcut" xml:space="preserve">
+    <value>上一条命令 (↑)</value>
+  </data>
+  <data name="PreviousSettingsSavedFormat" xml:space="preserve">
+    <value>原配置已备份至 {0}</value>
+  </data>
+  <data name="PreviousTransfersSSHAccountBelongResumeFormat" xml:space="preserve">
+    <value>同一 SSH 账户的历史断点已由「{0}」接管，请到该服务器行继续原任务。</value>
+  </data>
+  <data name="ProjectAlreadyExistsChooseAnotherName" xml:space="preserve">
+    <value>此项目已存在，请使用其他名称。</value>
+  </data>
+  <data name="ProjectNameFormat" xml:space="preserve">
+    <value>项目 · {0}</value>
+  </data>
+  <data name="ProjectOrGroupHasNoServers" xml:space="preserve">
+    <value>当前项目或分组暂无服务器。</value>
+  </data>
+  <data name="ProjectOrGroupNoLongerExists" xml:space="preserve">
+    <value>项目或分组已不存在，请重新选择。</value>
+  </data>
+  <data name="ProjectOrZIP" xml:space="preserve">
+    <value>项目或 ZIP</value>
+  </data>
+  <data name="ProjectOrZIPMissing" xml:space="preserve">
+    <value>项目或 ZIP 不存在</value>
+  </data>
+  <data name="ProjectOrZIPMissingOrInaccessible" xml:space="preserve">
+    <value>项目或 ZIP 不存在或无法访问</value>
+  </data>
+  <data name="ProjectOrZIPMissingSelectLocal" xml:space="preserve">
+    <value>项目或 ZIP 不存在，请重新选择本机路径</value>
+  </data>
+  <data name="PromptChangedVerifyBeforeReEntering" xml:space="preserve">
+    <value>提示已更新，请重新核对后输入。</value>
+  </data>
+  <data name="PropertyArchitecture" xml:space="preserve">
+    <value>运行架构</value>
+  </data>
+  <data name="PropertyArguments" xml:space="preserve">
+    <value>启动参数</value>
+  </data>
+  <data name="PropertyDeployUser" xml:space="preserve">
+    <value>部署用户</value>
+  </data>
+  <data name="PropertyEnableAtBoot" xml:space="preserve">
+    <value>随系统或会话启动</value>
+  </data>
+  <data name="PropertyEntryDll" xml:space="preserve">
+    <value>入口 DLL</value>
+  </data>
+  <data name="PropertyGroupPath" xml:space="preserve">
+    <value>分组路径 (/)</value>
+  </data>
+  <data name="PropertyListenIp" xml:space="preserve">
+    <value>启动 IP</value>
+  </data>
+  <data name="PropertyListenPort" xml:space="preserve">
+    <value>启动端口</value>
+  </data>
+  <data name="PropertyPackageName" xml:space="preserve">
+    <value>部署包名称</value>
+  </data>
+  <data name="PropertyPassphrase" xml:space="preserve">
+    <value>SSH 私钥口令</value>
+  </data>
+  <data name="PropertyPreserveProduction" xml:space="preserve">
+    <value>优先现场生产配置</value>
+  </data>
+  <data name="PropertyPrivateKey" xml:space="preserve">
+    <value>SSH 私钥文件</value>
+  </data>
+  <data name="PropertyProject" xml:space="preserve">
+    <value>所属项目</value>
+  </data>
+  <data name="PropertyReleaseVersion" xml:space="preserve">
+    <value>发布版本（空为自动）</value>
+  </data>
+  <data name="PropertyRestartOnFailure" xml:space="preserve">
+    <value>异常退出自动重启</value>
+  </data>
+  <data name="PropertyRestartOnSuccess" xml:space="preserve">
+    <value>正常退出也重启</value>
+  </data>
+  <data name="PropertyServerName" xml:space="preserve">
+    <value>服务器名称</value>
+  </data>
+  <data name="PropertyServiceName" xml:space="preserve">
+    <value>服务名</value>
+  </data>
+  <data name="PropertySource" xml:space="preserve">
+    <value>项目或 ZIP</value>
+  </data>
+  <data name="PropertySshHost" xml:space="preserve">
+    <value>SSH 主机</value>
+  </data>
+  <data name="PropertySshPassword" xml:space="preserve">
+    <value>SSH 密码</value>
+  </data>
+  <data name="PropertySshPort" xml:space="preserve">
+    <value>SSH 端口</value>
+  </data>
+  <data name="PropertySudoPassword" xml:space="preserve">
+    <value>sudo 密码</value>
+  </data>
+  <data name="PropertyTags" xml:space="preserve">
+    <value>标签 (逗号分隔)</value>
+  </data>
+  <data name="PropertyUbuntuDirectory" xml:space="preserve">
+    <value>Ubuntu 目录</value>
+  </data>
+  <data name="PropertyUseSshKey" xml:space="preserve">
+    <value>使用 SSH 私钥</value>
+  </data>
+  <data name="PropertyUserService" xml:space="preserve">
+    <value>用户级服务</value>
+  </data>
+  <data name="ProtectedPathsCannotDeleted" xml:space="preserve">
+    <value>禁止删除受保护的路径。</value>
+  </data>
+  <data name="PythonYAMLSupportMissingViewOnly" xml:space="preserve">
+    <value>缺少 Python YAML 支持，仅可查看。</value>
+  </data>
+  <data name="QueueDropHint" xml:space="preserve">
+    <value>添加或拖入文件、文件夹，保留完整目录结构</value>
+  </data>
+  <data name="QuickCommandsHeading" xml:space="preserve">
+    <value>快捷命令</value>
+  </data>
+  <data name="QuickCommandsShortcut" xml:space="preserve">
+    <value>快捷命令 (Ctrl+K)</value>
+  </data>
+  <data name="ReadFailedRetrying" xml:space="preserve">
+    <value>读取失败，正在重试…</value>
+  </data>
+  <data name="ReadOnly" xml:space="preserve">
+    <value> · 只读</value>
+  </data>
+  <data name="ReadOnlyConfigurationCheckLocalConfiguration" xml:space="preserve">
+    <value>配置只读，请先检查本地配置文件。</value>
+  </data>
+  <data name="ReadOnlyFileSystemCannotUploadFormat" xml:space="preserve">
+    <value>目标分区为只读，无法上传到 {0}。</value>
+  </data>
+  <data name="ReadOnlyNoJournalReplay" xml:space="preserve">
+    <value>只读（不回放文件系统日志）</value>
+  </data>
+  <data name="ReadWriteAllowsDataChanges" xml:space="preserve">
+    <value>读写（允许修改数据）</value>
+  </data>
+  <data name="Reading" xml:space="preserve">
+    <value>正在读取…</value>
+  </data>
+  <data name="ReadingAdaptersIPAddresses" xml:space="preserve">
+    <value>正在读取网卡与 IP 地址…</value>
+  </data>
+  <data name="ReadingAdaptersIPAddressesTimedOut" xml:space="preserve">
+    <value>读取网卡与 IP 地址超时，请刷新重试。</value>
+  </data>
+  <data name="ReadingCurrentRelease" xml:space="preserve">
+    <value>正在读取当前版本…</value>
+  </data>
+  <data name="ReadingSourcePleaseWait" xml:space="preserve">
+    <value>正在识别发布来源，请稍候</value>
+  </data>
+  <data name="ReadySelectResultAfterRunningView" xml:space="preserve">
+    <value>就绪。执行后可选择单条结果查看详情。</value>
+  </data>
+  <data name="ReadyVerifySSHFingerprintFirstConnection" xml:space="preserve">
+    <value>就绪。首次连接请核对 SSH 主机指纹。</value>
+  </data>
+  <data name="RecoveryFailedCheckBackupServerConsole" xml:space="preserve">
+    <value>自动恢复未成功，请通过服务器控制台核对备份。</value>
+  </data>
+  <data name="RefreshAdaptersPersistentConfiguration" xml:space="preserve">
+    <value>请重新读取网卡和持久配置。</value>
+  </data>
+  <data name="RefreshShortcut" xml:space="preserve">
+    <value>刷新 (F5)</value>
+  </data>
+  <data name="ReleaseChangedPreviewAgain" xml:space="preserve">
+    <value>线上版本已改变，请重新预览。</value>
+  </data>
+  <data name="ReleaseHistoryHeading" xml:space="preserve">
+    <value>版本记录</value>
+  </data>
+  <data name="ReleasesWillLoadWhenOperationFinishes" xml:space="preserve">
+    <value>操作结束后自动读取版本记录…</value>
+  </data>
+  <data name="ReloadSystemd" xml:space="preserve">
+    <value>重载 systemd 配置</value>
+  </data>
+  <data name="RelocateProjectOrZip" xml:space="preserve">
+    <value>重新定位项目或 ZIP</value>
+  </data>
+  <data name="RemoteExitFormat" xml:space="preserve">
+    <value>远程命令退出 {0}  {1} {2}</value>
+  </data>
+  <data name="RemoteFolderMissingOrCreationNot" xml:space="preserve">
+    <value>远程目录不存在或不允许创建。</value>
+  </data>
+  <data name="RemoveLocalHostFormat" xml:space="preserve">
+    <value>{0} · 不会删除远程文件或服务</value>
+  </data>
+  <data name="RemoveStaticIp" xml:space="preserve">
+    <value>移除固定 IP</value>
+  </data>
+  <data name="RenameWithinSameFolderOnly" xml:space="preserve">
+    <value>只允许在原目录内重命名。</value>
+  </data>
+  <data name="RenamedFormat" xml:space="preserve">
+    <value>已重命名为 {0}</value>
+  </data>
+  <data name="ReopenDisksTab" xml:space="preserve">
+    <value>请重新打开「磁盘」页。</value>
+  </data>
+  <data name="ReplaceExistingFileIncomingFile" xml:space="preserve">
+    <value>用传入的文件替换目标文件。</value>
+  </data>
+  <data name="ReportExportedFormat" xml:space="preserve">
+    <value>报告已导出 · {0}</value>
+  </data>
+  <data name="RequiresSmartmontoolsReadsStatusWithoutStarting" xml:space="preserve">
+    <value>需已安装 smartmontools。仅读取状态，不启动自检。</value>
+  </data>
+  <data name="ReservedDeploymentFileZIP" xml:space="preserve">
+    <value>ZIP 不允许包含部署工具的版本或清单文件</value>
+  </data>
+  <data name="ResetFingerprintFormat" xml:space="preserve">
+    <value>{0} 将断开监控，下次连接须重新核对指纹。</value>
+  </data>
+  <data name="ResolvingNETSDKVersion" xml:space="preserve">
+    <value>正在获取 .NET SDK 版本信息</value>
+  </data>
+  <data name="RestartFailure" xml:space="preserve">
+    <value>  ·  异常重启</value>
+  </data>
+  <data name="RestoreSettingsFilesServersPackagesFolderFormat" xml:space="preserve">
+    <value>将恢复 {0} 个配置文件，含 {1} 台服务器、{2} 个部署包、{3} 份目录偏好。</value>
+  </data>
+  <data name="RestoredPausedTransfersChooseResumeContinueFormat" xml:space="preserve">
+    <value>已找回 {0} 个暂停任务，点击继续可从断点恢复。</value>
+  </data>
+  <data name="ResumeManuallyAfterReconnecting" xml:space="preserve">
+    <value>重新连接后可手动继续。</value>
+  </data>
+  <data name="RetrySudoHint" xml:space="preserve">
+    <value>点击右侧重试按钮准备 sudo 命令，核对后按 Enter。</value>
+  </data>
+  <data name="ReviewBeforeRun" xml:space="preserve">
+    <value>执行任务，变更前须确认</value>
+  </data>
+  <data name="ReviewCanceledNothingRun" xml:space="preserve">
+    <value>已取消审核，未执行。</value>
+  </data>
+  <data name="ReviewCommandPressEnter" xml:space="preserve">
+    <value>已填入，请核对后按 Enter。</value>
+  </data>
+  <data name="ReviewConfirmTargetsCommandsFirst" xml:space="preserve">
+    <value>请先预览并确认目标和完整命令。</value>
+  </data>
+  <data name="ReviewImportFormat" xml:space="preserve">
+    <value>审核导入 · {0} 条</value>
+  </data>
+  <data name="ReviewSaveImportedServerFirst" xml:space="preserve">
+    <value>请先编辑并保存服务器，确认导入配置。</value>
+  </data>
+  <data name="ReviewSaveImportedSettingsFirst" xml:space="preserve">
+    <value> 请先编辑并保存，确认导入配置</value>
+  </data>
+  <data name="ReviewSudoCommand" xml:space="preserve">
+    <value>在命令台核对 sudo 安装命令</value>
+  </data>
+  <data name="Root" xml:space="preserve">
+    <value>/  根目录</value>
+  </data>
+  <data name="RootDisk" xml:space="preserve">
+    <value>磁盘 /</value>
+  </data>
+  <data name="RunChangesCustomCommandsSeparately" xml:space="preserve">
+    <value>写入操作和自定义命令须单独执行。</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>任务执行中…</value>
+  </data>
+  <data name="RuntimeLabelWidth" xml:space="preserve">
+    <value>114</value>
+  </data>
+  <data name="SFTPDisconnected" xml:space="preserve">
+    <value>SFTP 连接已断开</value>
+  </data>
+  <data name="SFTPDisconnectedTestSSHAgain" xml:space="preserve">
+    <value>SFTP 已断开，请重新测试 SSH。</value>
+  </data>
+  <data name="SHA256Mismatch" xml:space="preserve">
+    <value>SHA256 校验失败。</value>
+  </data>
+  <data name="SLeftFormat" xml:space="preserve">
+    <value>剩余 {0:0} 秒</value>
+  </data>
+  <data name="SMARTFailed" xml:space="preserve">
+    <value>SMART 异常</value>
+  </data>
+  <data name="SSH" xml:space="preserve">
+    <value>SSH</value>
+  </data>
+  <data name="SSHAddressLockedAddingIPKeeps" xml:space="preserve">
+    <value>当前 SSH 地址已锁定，新增 IP 不会替换原地址。</value>
+  </data>
+  <data name="SSHCommandTimedOutAfterSFormat" xml:space="preserve">
+    <value>SSH 命令等待超过 {0} 秒，请检查网络并核实远端状态。</value>
+  </data>
+  <data name="SSHConnectedSampling" xml:space="preserve">
+    <value>SSH 已连接，正在采样…</value>
+  </data>
+  <data name="SSHConnectionFailed" xml:space="preserve">
+    <value>SSH 连接失败</value>
+  </data>
+  <data name="SSHDisconnected" xml:space="preserve">
+    <value>SSH 连接已断开</value>
+  </data>
+  <data name="SSHDisconnectedCheckActivityLogReconnect" xml:space="preserve">
+    <value>SSH 已断开，预检中止。请查看运行日志并重新连接。</value>
+  </data>
+  <data name="SSHDisconnectedCheckNetworkReconnect" xml:space="preserve">
+    <value>SSH 连接已断开，请检查网络后重新连接。</value>
+  </data>
+  <data name="SSHDisconnectedReconnectFirst" xml:space="preserve">
+    <value> · SSH 已断开，请先重新连接。</value>
+  </data>
+  <data name="SSHDisconnectedTestConnectionAgain" xml:space="preserve">
+    <value>SSH 已断开，请重新测试连接。</value>
+  </data>
+  <data name="SSHHeartbeatChannelClosed" xml:space="preserve">
+    <value>SSH 心跳通道已关闭。</value>
+  </data>
+  <data name="SSHHeartbeatFailed" xml:space="preserve">
+    <value>SSH 心跳检测失败</value>
+  </data>
+  <data name="SSHHeartbeatInterruptedRecentSFTPWrites" xml:space="preserve">
+    <value> · SSH 心跳异常，近期收到 SFTP 写入确认，部署继续，稍后复核连接。</value>
+  </data>
+  <data name="SSHHeartbeatRecovered" xml:space="preserve">
+    <value> · SSH 心跳已恢复。</value>
+  </data>
+  <data name="SSHHeartbeatTimedOut" xml:space="preserve">
+    <value>SSH 心跳超时。</value>
+  </data>
+  <data name="SSHNotConnected" xml:space="preserve">
+    <value>SSH 未连接</value>
+  </data>
+  <data name="SSHNotConnectedCheckLogRetry" xml:space="preserve">
+    <value>SSH 未连接，请查看运行日志并重试。</value>
+  </data>
+  <data name="SSHPortMustIntegerBetween1" xml:space="preserve">
+    <value>SSH 端口必须为 1 至 65535 的整数</value>
+  </data>
+  <data name="SSHServerConnectionTimedOut" xml:space="preserve">
+    <value>连接 SSH 服务器超时。</value>
+  </data>
+  <data name="SSHTestFailed" xml:space="preserve">
+    <value>SSH 测试失败</value>
+  </data>
+  <data name="SSHVerifiedSaveKeepHostKey" xml:space="preserve">
+    <value>SSH 认证成功。保存后记住指纹。</value>
+  </data>
+  <data name="SamplingTimedOutReconnectingMonitor" xml:space="preserve">
+    <value>采样超时，正在重新连接监控通道…</value>
+  </data>
+  <data name="SamplingTimedOutTwiceMonitoringPaused" xml:space="preserve">
+    <value>连续采样超时，已暂停。点击继续重试。</value>
+  </data>
+  <data name="SaveBackupOutsideConfigurationFolder" xml:space="preserve">
+    <value>请将备份保存到程序配置目录之外。</value>
+  </data>
+  <data name="SaveFailedCheckConfigDirectoryPermissions" xml:space="preserve">
+    <value>保存失败，请检查 config 目录权限。</value>
+  </data>
+  <data name="SaveServerAfterOverrideHint" xml:space="preserve">
+    <value>应用后请保存服务器。环境变量和启动参数会随清单导出，请勿填写机密。</value>
+  </data>
+  <data name="SavedRolloutSettingsHint" xml:space="preserve">
+    <value>所有项目共用，重启后保留。备份策略适用于单台和批量部署。</value>
+  </data>
+  <data name="SavingChanges" xml:space="preserve">
+    <value>正在保存…</value>
+  </data>
+  <data name="SavingProgress" xml:space="preserve">
+    <value>正在保存断点…</value>
+  </data>
+  <data name="SearchCommandsShortcut" xml:space="preserve">
+    <value>搜索命令 Ctrl+K</value>
+  </data>
+  <data name="SearchMaintenanceTargets" xml:space="preserve">
+    <value>搜索名称、IP、分组或标签</value>
+  </data>
+  <data name="SearchPackageHint" xml:space="preserve">
+    <value>搜索包名、服务、入口或地址</value>
+  </data>
+  <data name="Seconds" xml:space="preserve">
+    <value>耗时 (秒)</value>
+  </data>
+  <data name="SeeActivityLogServiceResults" xml:space="preserve">
+    <value>请在运行日志中查看服务操作结果。</value>
+  </data>
+  <data name="SelectAbsoluteLocalPath" xml:space="preserve">
+    <value>请选择本机绝对路径。</value>
+  </data>
+  <data name="SelectDistinctServersScope" xml:space="preserve">
+    <value>请选择当前范围内的服务器，不能重复。</value>
+  </data>
+  <data name="SelectFolderNotEntireDrive" xml:space="preserve">
+    <value>请选择文件夹，不能上传整个驱动器。</value>
+  </data>
+  <data name="SelectKeepSettingsLinksLocateFile" xml:space="preserve">
+    <value>勾选导入可保留配置和关联，部署前请重新定位文件。</value>
+  </data>
+  <data name="SelectLeastOneDistinctPackage" xml:space="preserve">
+    <value>请至少选择一个部署包，且不能重复</value>
+  </data>
+  <data name="SelectLinkedPackageFirst" xml:space="preserve">
+    <value>请先选择已关联的部署包。</value>
+  </data>
+  <data name="SelectNET6Through30" xml:space="preserve">
+    <value>仅支持 .NET 6 至 30</value>
+  </data>
+  <data name="SelectNETMajorVersion630" xml:space="preserve">
+    <value>请选择 .NET 主版本（6 至 30）</value>
+  </data>
+  <data name="SelectPackageServerEditorLink" xml:space="preserve">
+    <value>该包未关联，请在服务器编辑窗口中勾选。</value>
+  </data>
+  <data name="SelectPastIntervalUp7Days" xml:space="preserve">
+    <value>请选择过去的时间段，最长 7 天。</value>
+  </data>
+  <data name="SelectPlanOrEnterItsName" xml:space="preserve">
+    <value>请选择方案或输入名称。</value>
+  </data>
+  <data name="SelectServerPreview" xml:space="preserve">
+    <value>选择服务器后可预览。</value>
+  </data>
+  <data name="SelectSingleRecordEachSSHEndpoint" xml:space="preserve">
+    <value>同一 SSH 地址有多条记录，请只选择其中一条。</value>
+  </data>
+  <data name="SelectSupportedArchiveNewFolderSame" xml:space="preserve">
+    <value>请选择支持的压缩包和同级新目录。</value>
+  </data>
+  <data name="SelectUp4096OperationsTime" xml:space="preserve">
+    <value>本次超过 4096 项，请分批选择。</value>
+  </data>
+  <data name="SelectedFormat" xml:space="preserve">
+    <value>已选 {0} / {1}</value>
+  </data>
+  <data name="SendCommandShortcut" xml:space="preserve">
+    <value>发送命令 (Enter)</value>
+  </data>
+  <data name="Server" xml:space="preserve">
+    <value>服务器</value>
+  </data>
+  <data name="ServerAndSsh" xml:space="preserve">
+    <value>服务器与 SSH</value>
+  </data>
+  <data name="ServerAssignmentOrConnectionChangedReview" xml:space="preserve">
+    <value>服务器、关联或连接已变化，请重新核对。</value>
+  </data>
+  <data name="ServerBusyPreviewAgain" xml:space="preserve">
+    <value>服务器忙，请重新预览。</value>
+  </data>
+  <data name="ServerBusyTryInstallingAgainLater" xml:space="preserve">
+    <value>当前服务器忙，请稍后再安装。</value>
+  </data>
+  <data name="ServerChangedOrBusyPleaseRetry" xml:space="preserve">
+    <value>服务器已变更或正在执行任务，请稍后重试。</value>
+  </data>
+  <data name="ServerCountSuffix" xml:space="preserve">
+    <value> · {0} 台</value>
+  </data>
+  <data name="ServerDetails" xml:space="preserve">
+    <value>服务器信息</value>
+  </data>
+  <data name="ServerFormat" xml:space="preserve">
+    <value>服务器「{0}」 - </value>
+  </data>
+  <data name="ServerOfflineReconnectBeforeDeploying" xml:space="preserve">
+    <value> · 服务器离线，请重新连接后再部署。</value>
+  </data>
+  <data name="ServerOverrideHint" xml:space="preserve">
+    <value>勾选要单独设置的属性，其余跟随部署包。启动 IP 和端口只影响首个监听地址。</value>
+  </data>
+  <data name="ServerOverridesActive" xml:space="preserve">
+    <value>此服务器使用专属配置，在编辑服务器中修改</value>
+  </data>
+  <data name="ServerOverridesFormat" xml:space="preserve">
+    <value>服务器专属配置 · {0}</value>
+  </data>
+  <data name="ServerPackageListJson" xml:space="preserve">
+    <value>服务器与部署包清单（JSON）</value>
+  </data>
+  <data name="ServerPagination" xml:space="preserve">
+    <value>共 {0} 台    ·    {1} / {2} 页</value>
+  </data>
+  <data name="ServerSearchHint" xml:space="preserve">
+    <value>搜索名称、IP、项目、分组或硬件，输入 #标签 精确匹配。</value>
+  </data>
+  <data name="ServerSearchPlaceholder" xml:space="preserve">
+    <value>名称 / IP / 分组 / 标签</value>
+  </data>
+  <data name="ServerViewSettingsFileTooLarge" xml:space="preserve">
+    <value>列表视图偏好文件过大。</value>
+  </data>
+  <data name="ServersBusyWaitTheseTasksFinish" xml:space="preserve">
+    <value>服务器忙，请等待任务完成。</value>
+  </data>
+  <data name="ServersFormat" xml:space="preserve">
+    <value>{0} 台</value>
+  </data>
+  <data name="ServersInclHiddenEnterSaveEscFormat" xml:space="preserve">
+    <value>涉及 {0} 台服务器（含隐藏项） · Enter 保存，Esc 取消</value>
+  </data>
+  <data name="ServersPerBatchLimit" xml:space="preserve">
+    <value>每批最大并发数（1–12）</value>
+  </data>
+  <data name="ServersProjectsFormat" xml:space="preserve">
+    <value>共 {0} 台    ·    {1} 个项目</value>
+  </data>
+  <data name="ServersRunSkippedParallelDelaySFormat" xml:space="preserve">
+    <value>{0} 台 · 执行 {1} 项 · 跳过 {2} 项 · 并发 {3} · 间隔 {4} s · 超时 {5} s</value>
+  </data>
+  <data name="ServiceBackupRetentionLimit" xml:space="preserve">
+    <value>每个服务保留的备份数（1–100）</value>
+  </data>
+  <data name="ServiceDirectoryOrPortConflictFormat" xml:space="preserve">
+    <value>{0} · {1} 的服务名、目录或端口冲突</value>
+  </data>
+  <data name="ServiceWillRestartPreviousDirectoryS" xml:space="preserve">
+    <value>服务将重启，版本目录内的配置和数据也会切换到上一版，请先备份。外部数据不变。</value>
+  </data>
+  <data name="SetBothHostPortWhenPackage" xml:space="preserve">
+    <value>部署包没有监听地址，请同时设置启动 IP 和端口</value>
+  </data>
+  <data name="SettingsRestoredReopenSnetDeployAfter" xml:space="preserve">
+    <value>配置已恢复。关闭后请重新打开 Snet.Deploy。</value>
+  </data>
+  <data name="SettingsStillBeingSavedPleaseRetry" xml:space="preserve">
+    <value>配置仍在写入，请稍后重试。</value>
+  </data>
+  <data name="ShareManifestHint" xml:space="preserve">
+    <value>可跨设备导入，不含 SSH 和 sudo 凭据。</value>
+  </data>
+  <data name="ShellExitedReconnectStartAgain" xml:space="preserve">
+    <value>终端已退出，可重新连接。</value>
+  </data>
+  <data name="SimulatedPwdEchoDemoOnlyNo" xml:space="preserve">
+    <value>仅模拟 pwd、echo 和 demo，不执行命令。</value>
+  </data>
+  <data name="SingleInstanceNextLaunch" xml:space="preserve">
+    <value>单实例运行（下次启动生效）</value>
+  </data>
+  <data name="SkipReasonFormat" xml:space="preserve">
+    <value>跳过 · {0}</value>
+  </data>
+  <data name="SkippedExistingFileKeptOriginal" xml:space="preserve">
+    <value>已跳过同名文件，保留原件。</value>
+  </data>
+  <data name="SlowSSHReplyWaitingExistingChannel" xml:space="preserve">
+    <value> · SSH 回应较慢，正在等待原通道恢复。</value>
+  </data>
+  <data name="SmartRequirements" xml:space="preserve">
+    <value>需要设备支持 SMART 并允许当前用户读取</value>
+  </data>
+  <data name="SnapshotFailureFormat" xml:space="preserve">
+    <value>{0} · 读取系统快照失败 · {1}</value>
+  </data>
+  <data name="SomeSettingsCouldNotSavedCheck" xml:space="preserve">
+    <value>有设置未能保存，请检查 config 目录权限后重试。</value>
+  </data>
+  <data name="SomeTargetsDidNotReportFree" xml:space="preserve">
+    <value> 部分目标无法预查可用空间，已按实际写入结果确认。</value>
+  </data>
+  <data name="SourceChangedRetryTransfer" xml:space="preserve">
+    <value>源文件已变化，请重试。</value>
+  </data>
+  <data name="SourceDestinationOrPartialFileNo" xml:space="preserve">
+    <value>来源、目标或临时文件与断点不符。请检查文件，或移除任务后重新传输。</value>
+  </data>
+  <data name="SourceFileChangedRefreshFolderRetry" xml:space="preserve">
+    <value>源文件已变动，请刷新目录后重试。</value>
+  </data>
+  <data name="SshConnectionFormat" xml:space="preserve">
+    <value>SSH 已连接 · Linux {0} · {1}</value>
+  </data>
+  <data name="Star" xml:space="preserve">
+    <value>收藏</value>
+  </data>
+  <data name="StartWindowsSign" xml:space="preserve">
+    <value>登录 Windows 时启动</value>
+  </data>
+  <data name="StartingUpload0" xml:space="preserve">
+    <value>开始上传 0%</value>
+  </data>
+  <data name="StartupEntryBelongsAnotherCommand" xml:space="preserve">
+    <value>同名启动项已被占用。</value>
+  </data>
+  <data name="StaticIPCloudManagedEditCloud" xml:space="preserve">
+    <value>此固定 IP 由云端托管，请在云平台修改。</value>
+  </data>
+  <data name="StaticIPHasNotChanged" xml:space="preserve">
+    <value>固定 IP 没有变化。</value>
+  </data>
+  <data name="StatusChangedReopenMenu" xml:space="preserve">
+    <value>状态已变更，请重新展开</value>
+  </data>
+  <data name="StillMissingAfterInstallationFormat" xml:space="preserve">
+    <value>安装后仍未检测到 {0}</value>
+  </data>
+  <data name="StopRequestedVerifyRemoteStatus" xml:space="preserve">
+    <value>已请求停止，请核实远端状态</value>
+  </data>
+  <data name="StopWatchingFormat" xml:space="preserve">
+    <value>停止实时查看 · {0}</value>
+  </data>
+  <data name="StoppedAfterPreviousBatch" xml:space="preserve">
+    <value>前一批异常，未执行</value>
+  </data>
+  <data name="StoppedCheckRemoteState" xml:space="preserve">
+    <value>已停止，请核对远程状态。</value>
+  </data>
+  <data name="StoppedWatchingServiceUnchanged" xml:space="preserve">
+    <value> · 已停止实时查看，服务未停止</value>
+  </data>
+  <data name="SubmitSudoShortcut" xml:space="preserve">
+    <value>提交本次 sudo 密码 (Enter)</value>
+  </data>
+  <data name="SudoAuthenticatePassword" xml:space="preserve">
+    <value>[sudo: authenticate] 密码： </value>
+  </data>
+  <data name="SudoPassword" xml:space="preserve">
+    <value>sudo 密码</value>
+  </data>
+  <data name="SwitchMaintenanceHistory" xml:space="preserve">
+    <value>切换本机运维历史与当前结果</value>
+  </data>
+  <data name="SwitchServiceHint" xml:space="preserve">
+    <value>切换当前服务，在服务器编辑中修改关联</value>
+  </data>
+  <data name="SymbolicLinksCannotUsedAccessFiles" xml:space="preserve">
+    <value>不能通过符号链接访问文件或目录。</value>
+  </data>
+  <data name="SystemLoginDirectoriesProtected" xml:space="preserve">
+    <value>不允许修改系统目录或登录主目录。</value>
+  </data>
+  <data name="SystemdPreviewHint" xml:space="preserve">
+    <value>选择项目或 ZIP，填写目录和服务名后，这里将预览完整的 systemd 配置。</value>
+  </data>
+  <data name="SystemdStatus" xml:space="preserve">
+    <value>systemd 运行状态</value>
+  </data>
+  <data name="SystemdUnit" xml:space="preserve">
+    <value>systemd 服务配置</value>
+  </data>
+  <data name="SystemdUnitEditHint" xml:space="preserve">
+    <value>点击铅笔整段编辑。WantedBy 决定用户级或系统级服务，用户、目录和 dotnet 路径按服务器自动适配。</value>
+  </data>
+  <data name="TargetDeployFailed" xml:space="preserve">
+    <value>部署失败</value>
+  </data>
+  <data name="TargetNotFolder" xml:space="preserve">
+    <value>目标不是文件夹。</value>
+  </data>
+  <data name="TargetReady" xml:space="preserve">
+    <value>预检通过</value>
+  </data>
+  <data name="TargetsBatchesFormat" xml:space="preserve">
+    <value>当前范围 {0} 台    ·    预计 {1} 批</value>
+  </data>
+  <data name="TasksRunningRequestCancellationPauseTransfers" xml:space="preserve">
+    <value>仍有任务正在运行。退出将请求取消任务、暂停传输并关闭 SSH 会话。确定退出？</value>
+  </data>
+  <data name="TasksStillFinishingWindowWillStay" xml:space="preserve">
+    <value>仍在清理任务，窗口已保留，请稍后再退出。</value>
+  </data>
+  <data name="TemplatesOnlySkipDuplicatesConfirmationBatch" xml:space="preserve">
+    <value>仅添加模板，跳过重复项。导入后关闭批量并启用执行确认。</value>
+  </data>
+  <data name="TemporaryFileCleanupCouldNotConfirmed" xml:space="preserve">
+    <value>无法确认已清理临时文件。</value>
+  </data>
+  <data name="TemporaryMountHint" xml:space="preserve">
+    <value>临时挂载，默认只读</value>
+  </data>
+  <data name="TerminalCommandHint" xml:space="preserve">
+    <value>Enter 发送命令，↑ / ↓ 查看历史。密码仅在专用框中输入。</value>
+  </data>
+  <data name="TerminalConnectedExitingClosesSSHSession" xml:space="preserve">
+    <value>命令台仍已连接。退出将断开 SSH 会话，远端命令可能继续运行。确定退出？</value>
+  </data>
+  <data name="TerminalUnavailableReconnectTryAgain" xml:space="preserve">
+    <value>无法使用远程终端，请重连。</value>
+  </data>
+  <data name="TestConnectionAgain" xml:space="preserve">
+    <value>请重新测试连接。</value>
+  </data>
+  <data name="TestConnectionInstallFormat" xml:space="preserve">
+    <value>请测试连接并安装 {0}</value>
+  </data>
+  <data name="TestConnectionStartMonitoringAutomatically" xml:space="preserve">
+    <value>请先测试连接，连接成功后将自动开始资源监控。</value>
+  </data>
+  <data name="TestSSHConnectionLoadCurrentPrevious" xml:space="preserve">
+    <value>SSH 未连接，测试连接成功后将自动读取版本记录。</value>
+  </data>
+  <data name="TestSSHConnectionViewServerInformation" xml:space="preserve">
+    <value>SSH 未连接，测试连接成功后将显示服务器信息。</value>
+  </data>
+  <data name="TestSSHVerifyHostKeyFirst" xml:space="preserve">
+    <value>请先测试 SSH 连接并确认主机指纹。</value>
+  </data>
+  <data name="TestSSHVerifySHA256" xml:space="preserve">
+    <value>待测试连接并核对 SHA256</value>
+  </data>
+  <data name="TestSshButton" xml:space="preserve">
+    <value>测试连接</value>
+  </data>
+  <data name="TestSshConnection" xml:space="preserve">
+    <value>测试 SSH 连接</value>
+  </data>
+  <data name="ThreadsFormat" xml:space="preserve">
+    <value>  ·  {0} 线程</value>
+  </data>
+  <data name="TimeoutS" xml:space="preserve">
+    <value>超时 (s)</value>
+  </data>
+  <data name="TimesShownLocalTimeZone" xml:space="preserve">
+    <value>修改时间使用本机时区。</value>
+  </data>
+  <data name="TransferPausedProgressSaved" xml:space="preserve">
+    <value>传输已暂停，断点已保存。</value>
+  </data>
+  <data name="TransferSourceDirectionOrDestinationChanged" xml:space="preserve">
+    <value>续传来源、方向或目标已变化。</value>
+  </data>
+  <data name="TransfersFailedRetryIndividualItemsFormat" xml:space="preserve">
+    <value>{0} 项传输失败，可逐项重试。</value>
+  </data>
+  <data name="TrayServerCountFormat" xml:space="preserve">
+    <value>{0} 台</value>
+  </data>
+  <data name="TraySettingsUnavailableTryAgainLater" xml:space="preserve">
+    <value>暂时无法修改托盘设置，请稍后重试。</value>
+  </data>
+  <data name="TrialExpiredRefreshCheckSettings" xml:space="preserve">
+    <value>试运行已到期，请刷新核对配置。</value>
+  </data>
+  <data name="UbuntuDeployment" xml:space="preserve">
+    <value>Ubuntu 部署工具</value>
+  </data>
+  <data name="UbuntuFolder" xml:space="preserve">
+    <value>Ubuntu 目录</value>
+  </data>
+  <data name="UbuntuFolders" xml:space="preserve">
+    <value>Ubuntu 目录</value>
+  </data>
+  <data name="UbuntuPathTooLong" xml:space="preserve">
+    <value>Ubuntu 路径过长。</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>未指定项目</value>
+  </data>
+  <data name="UnavailableRefreshRetry" xml:space="preserve">
+    <value>读取失败，请刷新</value>
+  </data>
+  <data name="UngroupedOnly" xml:space="preserve">
+    <value> · 仅未分组</value>
+  </data>
+  <data name="UngroupedReservedChooseAnotherName" xml:space="preserve">
+    <value>未分组是系统保留名称，请使用其他名称。</value>
+  </data>
+  <data name="UnitExceeds16384Characters" xml:space="preserve">
+    <value>服务配置超过 16384 个字符</value>
+  </data>
+  <data name="UnknownVariableChooseListedVariable" xml:space="preserve">
+    <value>未知变量。请使用变量列表。</value>
+  </data>
+  <data name="UnsafeZIPPathDuplicateLinkOr" xml:space="preserve">
+    <value>ZIP 包含不安全路径、重复文件、链接或超出大小限制</value>
+  </data>
+  <data name="UnspecifiedAllAssignedVersions" xml:space="preserve">
+    <value>未指定（版本检查时为全部关联包）</value>
+  </data>
+  <data name="UnsupportedInstaller" xml:space="preserve">
+    <value>不支持该安装包。</value>
+  </data>
+  <data name="Up" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="UpdatingAPTPackageIndex" xml:space="preserve">
+    <value>正在更新 APT 软件包索引</value>
+  </data>
+  <data name="UploadCompletionFormat" xml:space="preserve">
+    <value>上传完成 100% · {0:F1} MiB · {1:F1} s · {2:F1} MiB/s</value>
+  </data>
+  <data name="UploadProgressFormat" xml:space="preserve">
+    <value>正在上传 {0}% · {1:F1} MiB/s</value>
+  </data>
+  <data name="Uploading" xml:space="preserve">
+    <value>上传</value>
+  </data>
+  <data name="UptimeDHFormat" xml:space="preserve">
+    <value>  ·  已运行 {0} 天 {1} 小时</value>
+  </data>
+  <data name="UseBetweenUp8Groups1" xml:space="preserve">
+    <value>分组用 / 分隔，最多 8 层，每层 1–60 字符。</value>
+  </data>
+  <data name="UseHTTPSLocalhostOr127" xml:space="preserve">
+    <value>健康检查仅支持 localhost 或 127.0.0.1 的 HTTP(S) 地址，端口范围 1–65535</value>
+  </data>
+  <data name="UseJsonManifest" xml:space="preserve">
+    <value>清单文件请使用 .json 扩展名。</value>
+  </data>
+  <data name="UseLettersNumbersUnderscoresOrHyphens" xml:space="preserve">
+    <value>服务名只含字母、数字、横线和下划线，入口示例为 Monitor.dll</value>
+  </data>
+  <data name="UseLocalAbsoluteCsprojOrZIP" xml:space="preserve">
+    <value>请选择本机项目或 ZIP 的绝对路径</value>
+  </data>
+  <data name="UseOneNonSecretNAMEValue" xml:space="preserve">
+    <value>环境变量每行 NAME=value，仅限非敏感值。监听地址使用 ASPNETCORE_URLS。</value>
+  </data>
+  <data name="UsePlugBelowConnectViaSSH" xml:space="preserve">
+    <value>SSH 未连接，点击下方插头，连接成功后自动执行预检。</value>
+  </data>
+  <data name="UseSnetbackupFullBackup" xml:space="preserve">
+    <value>完整备份请使用 .snetbackup 扩展名。</value>
+  </data>
+  <data name="UseTrustedBackupOnlyCanContain" xml:space="preserve">
+    <value>仅恢复可信备份。备份可包含登录凭据、主机信任、快捷命令和自动清理策略。将先备份并替换同名配置，未包含的文件保持不变。成功后程序将关闭，是否继续？</value>
+  </data>
+  <data name="UseURLPortEGHttp" xml:space="preserve">
+    <value>请填写有效监听地址和端口，如 http://0.0.0.0:7000，多个地址用分号分隔</value>
+  </data>
+  <data name="UseUp24DistinctTags40" xml:space="preserve">
+    <value>每台服务器最多 24 个不同标签，每个限 40 字符。</value>
+  </data>
+  <data name="VERSIONWillReadWhenFillingCommand" xml:space="preserve">
+    <value>VERSION 将在填入时读取。</value>
+  </data>
+  <data name="ValidatingImport" xml:space="preserve">
+    <value>正在自检…</value>
+  </data>
+  <data name="VerificationFailedOriginalSettingsRestoredBackupFormat" xml:space="preserve">
+    <value>网络复核未通过，已恢复原配置。备份 {0}</value>
+  </data>
+  <data name="VerifiedAddressesBootIDUnavailable" xml:space="preserve">
+    <value>地址已核对，未取得启动标识，无法判断是否重启。</value>
+  </data>
+  <data name="VerifyFingerprintAdministratorConfirmSignServer" xml:space="preserve">
+    <value>请与管理员核对指纹。确认后将使用当前凭据登录上述服务器。</value>
+  </data>
+  <data name="VerifyHostFirst" xml:space="preserve">
+    <value>请先测试 SSH 连接并确认指纹</value>
+  </data>
+  <data name="VerifySHA256Format" xml:space="preserve">
+    <value>待核对 SHA256:{0}</value>
+  </data>
+  <data name="VerifySSHHostKey" xml:space="preserve">
+    <value>核对 SSH 主机指纹</value>
+  </data>
+  <data name="VerifySshHostHint" xml:space="preserve">
+    <value>点击右上角图标测试 SSH，首次连接请核对主机指纹。</value>
+  </data>
+  <data name="VerifySudoHint" xml:space="preserve">
+    <value>仅在确认本次 sudo 请求后输入。Enter 提交，Ctrl+C 取消。</value>
+  </data>
+  <data name="VerifySudoPromptBeforeTyping" xml:space="preserve">
+    <value>请核对 sudo 提示后输入密码</value>
+  </data>
+  <data name="VerifyUploadSha256" xml:space="preserve">
+    <value>传输后回读校验 SHA256</value>
+  </data>
+  <data name="Verifying" xml:space="preserve">
+    <value>正在校验…</value>
+  </data>
+  <data name="VerifyingNetworkChanges" xml:space="preserve">
+    <value>正在验证网络变更…</value>
+  </data>
+  <data name="VirtualOrSubordinateInterfacesReadOnly" xml:space="preserve">
+    <value>虚拟或从属网卡仅可查看。</value>
+  </data>
+  <data name="VolumesFormat" xml:space="preserve">
+    <value>卷  {0}</value>
+  </data>
+  <data name="WaitActiveTasksFinishBeforeRestoring" xml:space="preserve">
+    <value>请等待当前任务完成后再恢复配置。</value>
+  </data>
+  <data name="WaitConfigurationChangesFinishBeforeExporting" xml:space="preserve">
+    <value>配置正在读写，完成后再导出。</value>
+  </data>
+  <data name="WaitCurrentTaskFinishBeforeSwitching" xml:space="preserve">
+    <value>当前主机忙，请在任务完成后切换服务</value>
+  </data>
+  <data name="WaitCurrentTransferFinish" xml:space="preserve">
+    <value>请等待当前传输结束。</value>
+  </data>
+  <data name="WaitSudoPasswordFieldDoNot" xml:space="preserve">
+    <value>普通命令框不能发送密码，请等待 sudo 密码框。</value>
+  </data>
+  <data name="WaitingAnotherServerSDependencyInstallation" xml:space="preserve">
+    <value>等待其他服务器的依赖安装结束…</value>
+  </data>
+  <data name="WaitingForDeploymentFormat" xml:space="preserve">
+    <value>等待服务器完成部署 · {0:F0} s</value>
+  </data>
+  <data name="WaitingInstallerExitStatus" xml:space="preserve">
+    <value>安装命令已执行，等待退出状态</value>
+  </data>
+  <data name="WaitingServer" xml:space="preserve">
+    <value>等待服务器响应…</value>
+  </data>
+  <data name="WillCheckedAgainAfterPublishing" xml:space="preserve">
+    <value> · 发布后再次核对</value>
+  </data>
+  <data name="WillRestorePreviousProgramCurrentService" xml:space="preserve">
+    <value> 将仅恢复上一版程序，保留当前服务配置。</value>
+  </data>
+  <data name="WillRestorePreviousProgramUnitFile" xml:space="preserve">
+    <value> 将恢复上一版程序、服务文件和自启设置。</value>
+  </data>
+  <data name="WindowsCredentialsHint" xml:space="preserve">
+    <value>SSH 和 sudo 凭据由当前 Windows 账户加密保存。</value>
+  </data>
+  <data name="WindowsStartupSettingsNotAvailable" xml:space="preserve">
+    <value>当前环境无法修改启动项。</value>
+  </data>
+  <data name="WindowsStartupUpdateFailed" xml:space="preserve">
+    <value>Windows 启动项更新失败</value>
+  </data>
+  <data name="WriteAccessDeniedUseSudoOnce" xml:space="preserve">
+    <value>当前账户没有写入权限。是否仅此次使用 sudo 新建上面的文件夹，并将新目录交给当前账户？父目录和已有文件的权限保持不变。</value>
+  </data>
+  <data name="ZIPArchive" xml:space="preserve">
+    <value>ZIP 压缩包</value>
+  </data>
+  <data name="ZIPCheckFailed" xml:space="preserve">
+    <value>ZIP 检查失败</value>
+  </data>
+  <data name="上一版本" xml:space="preserve">
+    <value>上一版本</value>
+  </data>
+  <data name="上一页" xml:space="preserve">
+    <value>上一页</value>
+  </data>
+  <data name="上传" xml:space="preserve">
+    <value>上传</value>
+  </data>
+  <data name="上传到所选目录" xml:space="preserve">
+    <value>上传到所选目录</value>
+  </data>
+  <data name="上级目录" xml:space="preserve">
+    <value>上级目录</value>
+  </data>
+  <data name="下一页" xml:space="preserve">
+    <value>下一页</value>
+  </data>
+  <data name="下载" xml:space="preserve">
+    <value>下载</value>
+  </data>
+  <data name="下载文件" xml:space="preserve">
+    <value>下载文件</value>
+  </data>
+  <data name="专属环境变量名称不能重复" xml:space="preserve">
+    <value>专属环境变量名称不能重复</value>
+  </data>
+  <data name="专属配置必须随部署包清单导入" xml:space="preserve">
+    <value>专属配置必须随部署包清单导入</value>
+  </data>
+  <data name="主机指纹" xml:space="preserve">
+    <value>主机指纹</value>
+  </data>
+  <data name="主目录" xml:space="preserve">
+    <value>主目录</value>
+  </data>
+  <data name="云端托管" xml:space="preserve">
+    <value>云端托管</value>
+  </data>
+  <data name="仅当前服务器" xml:space="preserve">
+    <value>仅当前服务器</value>
+  </data>
+  <data name="仅重试本次失败项" xml:space="preserve">
+    <value>仅重试本次失败项</value>
+  </data>
+  <data name="今天" xml:space="preserve">
+    <value>今天</value>
+  </data>
+  <data name="从队列移除" xml:space="preserve">
+    <value>从队列移除</value>
+  </data>
+  <data name="以管理员身份运行安装器" xml:space="preserve">
+    <value>以管理员身份运行安装器</value>
+  </data>
+  <data name="任务" xml:space="preserve">
+    <value>任务</value>
+  </data>
+  <data name="任务超时" xml:space="preserve">
+    <value>任务超时</value>
+  </data>
+  <data name="传输中" xml:space="preserve">
+    <value>传输中</value>
+  </data>
+  <data name="传输结束" xml:space="preserve">
+    <value>传输结束</value>
+  </data>
+  <data name="传输队列" xml:space="preserve">
+    <value>传输队列</value>
+  </data>
+  <data name="保存" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="保存分组" xml:space="preserve">
+    <value>保存分组</value>
+  </data>
+  <data name="保存方案" xml:space="preserve">
+    <value>保存方案</value>
+  </data>
+  <data name="保留两个文件" xml:space="preserve">
+    <value>保留两个文件</value>
+  </data>
+  <data name="修改时间" xml:space="preserve">
+    <value>修改时间</value>
+  </data>
+  <data name="停止任务" xml:space="preserve">
+    <value>停止任务</value>
+  </data>
+  <data name="停止全部任务" xml:space="preserve">
+    <value>停止全部任务</value>
+  </data>
+  <data name="停止实时查看" xml:space="preserve">
+    <value>停止实时查看</value>
+  </data>
+  <data name="停止当前服务" xml:space="preserve">
+    <value>停止当前服务</value>
+  </data>
+  <data name="停止执行" xml:space="preserve">
+    <value>停止执行</value>
+  </data>
+  <data name="停止服务" xml:space="preserve">
+    <value>停止服务</value>
+  </data>
+  <data name="停止部署" xml:space="preserve">
+    <value>停止部署</value>
+  </data>
+  <data name="健康" xml:space="preserve">
+    <value>健康</value>
+  </data>
+  <data name="健康检查" xml:space="preserve">
+    <value>健康检查</value>
+  </data>
+  <data name="健康检查超时" xml:space="preserve">
+    <value>健康检查超时</value>
+  </data>
+  <data name="允许写入" xml:space="preserve">
+    <value>允许写入</value>
+  </data>
+  <data name="先添加部署包" xml:space="preserve">
+    <value>先添加部署包</value>
+  </data>
+  <data name="入口文件内容不同" xml:space="preserve">
+    <value>入口文件内容不同</value>
+  </data>
+  <data name="全部命令" xml:space="preserve">
+    <value>全部命令</value>
+  </data>
+  <data name="全部恢复为部署包默认值" xml:space="preserve">
+    <value>全部恢复为部署包默认值</value>
+  </data>
+  <data name="全部部署" xml:space="preserve">
+    <value>全部部署</value>
+  </data>
+  <data name="全部项目" xml:space="preserve">
+    <value>全部项目</value>
+  </data>
+  <data name="关联的部署包不存在" xml:space="preserve">
+    <value>关联的部署包不存在</value>
+  </data>
+  <data name="关闭" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="关闭到托盘" xml:space="preserve">
+    <value>关闭到托盘</value>
+  </data>
+  <data name="关闭异常重启" xml:space="preserve">
+    <value>关闭异常重启</value>
+  </data>
+  <data name="关闭提示" xml:space="preserve">
+    <value>关闭提示</value>
+  </data>
+  <data name="关闭时只读挂载" xml:space="preserve">
+    <value>关闭时只读挂载</value>
+  </data>
+  <data name="关闭自启" xml:space="preserve">
+    <value>关闭自启</value>
+  </data>
+  <data name="其他" xml:space="preserve">
+    <value>其他</value>
+  </data>
+  <data name="内存" xml:space="preserve">
+    <value>内存</value>
+  </data>
+  <data name="内存与交换区" xml:space="preserve">
+    <value>内存与交换区</value>
+  </data>
+  <data name="内核与架构" xml:space="preserve">
+    <value>内核与架构</value>
+  </data>
+  <data name="减少" xml:space="preserve">
+    <value>减少</value>
+  </data>
+  <data name="减少备份保留数量" xml:space="preserve">
+    <value>减少备份保留数量</value>
+  </data>
+  <data name="分批发布" xml:space="preserve">
+    <value>分批发布</value>
+  </data>
+  <data name="分批重启" xml:space="preserve">
+    <value>分批重启</value>
+  </data>
+  <data name="分组" xml:space="preserve">
+    <value>分组</value>
+  </data>
+  <data name="分组偏好保存失败" xml:space="preserve">
+    <value>分组偏好保存失败</value>
+  </data>
+  <data name="分组偏好加载失败" xml:space="preserve">
+    <value>分组偏好加载失败</value>
+  </data>
+  <data name="分组路径无效" xml:space="preserve">
+    <value>分组路径无效</value>
+  </data>
+  <data name="切换到列表" xml:space="preserve">
+    <value>切换到列表</value>
+  </data>
+  <data name="切换收藏" xml:space="preserve">
+    <value>切换收藏</value>
+  </data>
+  <data name="列表为空" xml:space="preserve">
+    <value>列表为空</value>
+  </data>
+  <data name="删除" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="删除分组" xml:space="preserve">
+    <value>删除分组</value>
+  </data>
+  <data name="删除已选方案" xml:space="preserve">
+    <value>删除已选方案</value>
+  </data>
+  <data name="删除方案" xml:space="preserve">
+    <value>删除方案</value>
+  </data>
+  <data name="删除远程项目" xml:space="preserve">
+    <value>删除远程项目</value>
+  </data>
+  <data name="删除部署包" xml:space="preserve">
+    <value>删除部署包</value>
+  </data>
+  <data name="删除项目" xml:space="preserve">
+    <value>删除项目</value>
+  </data>
+  <data name="刷新" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="刷新服务器信息" xml:space="preserve">
+    <value>刷新服务器信息</value>
+  </data>
+  <data name="前缀长度" xml:space="preserve">
+    <value>前缀长度</value>
+  </data>
+  <data name="加载方案" xml:space="preserve">
+    <value>加载方案</value>
+  </data>
+  <data name="加载运维方案" xml:space="preserve">
+    <value>加载运维方案</value>
+  </data>
+  <data name="动态状态图标" xml:space="preserve">
+    <value>动态状态图标</value>
+  </data>
+  <data name="单台记录" xml:space="preserve">
+    <value>单台记录</value>
+  </data>
+  <data name="单独设置" xml:space="preserve">
+    <value>单独设置</value>
+  </data>
+  <data name="历史" xml:space="preserve">
+    <value>历史</value>
+  </data>
+  <data name="历史摘要" xml:space="preserve">
+    <value>历史摘要</value>
+  </data>
+  <data name="发布包目标框架不匹配" xml:space="preserve">
+    <value>发布包目标框架不匹配</value>
+  </data>
+  <data name="发布来源" xml:space="preserve">
+    <value>发布来源</value>
+  </data>
+  <data name="发布版本" xml:space="preserve">
+    <value>发布版本</value>
+  </data>
+  <data name="发布目录" xml:space="preserve">
+    <value>发布目录</value>
+  </data>
+  <data name="发布策略设置" xml:space="preserve">
+    <value>发布策略设置</value>
+  </data>
+  <data name="发布配置" xml:space="preserve">
+    <value>发布配置</value>
+  </data>
+  <data name="发现同名文件" xml:space="preserve">
+    <value>发现同名文件</value>
+  </data>
+  <data name="取消" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="取消任务" xml:space="preserve">
+    <value>取消任务</value>
+  </data>
+  <data name="取消传输" xml:space="preserve">
+    <value>取消传输</value>
+  </data>
+  <data name="取消连接测试" xml:space="preserve">
+    <value>取消连接测试</value>
+  </data>
+  <data name="只看当前服务器" xml:space="preserve">
+    <value>只看当前服务器</value>
+  </data>
+  <data name="可用更新" xml:space="preserve">
+    <value>可用更新</value>
+  </data>
+  <data name="右键查看磁盘详情" xml:space="preserve">
+    <value>右键查看磁盘详情</value>
+  </data>
+  <data name="名称" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="启动参数" xml:space="preserve">
+    <value>启动参数</value>
+  </data>
+  <data name="启动命令" xml:space="preserve">
+    <value>启动命令</value>
+  </data>
+  <data name="启动当前服务" xml:space="preserve">
+    <value>启动当前服务</value>
+  </data>
+  <data name="启动时隐藏主窗口" xml:space="preserve">
+    <value>启动时隐藏主窗口</value>
+  </data>
+  <data name="启动服务" xml:space="preserve">
+    <value>启动服务</value>
+  </data>
+  <data name="启动端口" xml:space="preserve">
+    <value>启动端口</value>
+  </data>
+  <data name="启动策略" xml:space="preserve">
+    <value>启动策略</value>
+  </data>
+  <data name="启动选项" xml:space="preserve">
+    <value>启动选项</value>
+  </data>
+  <data name="启用开机自启" xml:space="preserve">
+    <value>启用开机自启</value>
+  </data>
+  <data name="启用登录自启" xml:space="preserve">
+    <value>启用登录自启</value>
+  </data>
+  <data name="命令变量" xml:space="preserve">
+    <value>命令变量</value>
+  </data>
+  <data name="命令台" xml:space="preserve">
+    <value>命令台</value>
+  </data>
+  <data name="命令名称" xml:space="preserve">
+    <value>命令名称</value>
+  </data>
+  <data name="命令库管理" xml:space="preserve">
+    <value>命令库管理</value>
+  </data>
+  <data name="命令操作" xml:space="preserve">
+    <value>命令操作</value>
+  </data>
+  <data name="命令模板" xml:space="preserve">
+    <value>命令模板</value>
+  </data>
+  <data name="命令输出" xml:space="preserve">
+    <value>命令输出</value>
+  </data>
+  <data name="命名分组" xml:space="preserve">
+    <value>命名分组</value>
+  </data>
+  <data name="回滚上一版" xml:space="preserve">
+    <value>回滚上一版</value>
+  </data>
+  <data name="回滚中" xml:space="preserve">
+    <value>回滚中</value>
+  </data>
+  <data name="回滚程序" xml:space="preserve">
+    <value>回滚程序</value>
+  </data>
+  <data name="回滚程序和服务配置" xml:space="preserve">
+    <value>回滚程序和服务配置</value>
+  </data>
+  <data name="固定侧栏" xml:space="preserve">
+    <value>固定侧栏</value>
+  </data>
+  <data name="图标" xml:space="preserve">
+    <value>图标</value>
+  </data>
+  <data name="在光标处插入变量" xml:space="preserve">
+    <value>在光标处插入变量</value>
+  </data>
+  <data name="在命令台核对并安装" xml:space="preserve">
+    <value>在命令台核对并安装</value>
+  </data>
+  <data name="在浏览器中访问" xml:space="preserve">
+    <value>在浏览器中访问</value>
+  </data>
+  <data name="增加" xml:space="preserve">
+    <value>增加</value>
+  </data>
+  <data name="增加备份保留数量" xml:space="preserve">
+    <value>增加备份保留数量</value>
+  </data>
+  <data name="处理器与核心数" xml:space="preserve">
+    <value>处理器与核心数</value>
+  </data>
+  <data name="处理方式" xml:space="preserve">
+    <value>处理方式</value>
+  </data>
+  <data name="备份保留数量超出范围" xml:space="preserve">
+    <value>备份保留数量超出范围</value>
+  </data>
+  <data name="备份自动清理" xml:space="preserve">
+    <value>备份自动清理</value>
+  </data>
+  <data name="复制为新命令" xml:space="preserve">
+    <value>复制为新命令</value>
+  </data>
+  <data name="复制全部" xml:space="preserve">
+    <value>复制全部</value>
+  </data>
+  <data name="复制全部属性" xml:space="preserve">
+    <value>复制全部属性</value>
+  </data>
+  <data name="复制全部输出" xml:space="preserve">
+    <value>复制全部输出</value>
+  </data>
+  <data name="复制完整路径" xml:space="preserve">
+    <value>复制完整路径</value>
+  </data>
+  <data name="复制所示日志" xml:space="preserve">
+    <value>复制所示日志</value>
+  </data>
+  <data name="复制服务器" xml:space="preserve">
+    <value>复制服务器</value>
+  </data>
+  <data name="复制源路径" xml:space="preserve">
+    <value>复制源路径</value>
+  </data>
+  <data name="复制版本记录" xml:space="preserve">
+    <value>复制版本记录</value>
+  </data>
+  <data name="复制项目名称" xml:space="preserve">
+    <value>复制项目名称</value>
+  </data>
+  <data name="复制预检结果" xml:space="preserve">
+    <value>复制预检结果</value>
+  </data>
+  <data name="大小" xml:space="preserve">
+    <value>大小</value>
+  </data>
+  <data name="失败" xml:space="preserve">
+    <value>失败</value>
+  </data>
+  <data name="失败原因" xml:space="preserve">
+    <value>失败原因</value>
+  </data>
+  <data name="失败时停止后续批次" xml:space="preserve">
+    <value>失败时停止后续批次</value>
+  </data>
+  <data name="安装与验证" xml:space="preserve">
+    <value>安装与验证</value>
+  </data>
+  <data name="安装器要求管理员权限" xml:space="preserve">
+    <value>安装器要求管理员权限</value>
+  </data>
+  <data name="安装并验证服务" xml:space="preserve">
+    <value>安装并验证服务</value>
+  </data>
+  <data name="完整执行清单" xml:space="preserve">
+    <value>完整执行清单</value>
+  </data>
+  <data name="实时服务日志" xml:space="preserve">
+    <value>实时服务日志</value>
+  </data>
+  <data name="实时状态" xml:space="preserve">
+    <value>实时状态</value>
+  </data>
+  <data name="导入并审核" xml:space="preserve">
+    <value>导入并审核</value>
+  </data>
+  <data name="导入并自检或恢复完整配置" xml:space="preserve">
+    <value>导入并自检或恢复完整配置</value>
+  </data>
+  <data name="导入自检" xml:space="preserve">
+    <value>导入自检</value>
+  </data>
+  <data name="导入自检失败" xml:space="preserve">
+    <value>导入自检失败</value>
+  </data>
+  <data name="导出命令" xml:space="preserve">
+    <value>导出命令</value>
+  </data>
+  <data name="导出完整配置或服务器清单" xml:space="preserve">
+    <value>导出完整配置或服务器清单</value>
+  </data>
+  <data name="导出所示日志" xml:space="preserve">
+    <value>导出所示日志</value>
+  </data>
+  <data name="导出配置" xml:space="preserve">
+    <value>导出配置</value>
+  </data>
+  <data name="尚未检查" xml:space="preserve">
+    <value>尚未检查</value>
+  </data>
+  <data name="展开或折叠" xml:space="preserve">
+    <value>展开或折叠</value>
+  </data>
+  <data name="属性" xml:space="preserve">
+    <value>属性</value>
+  </data>
+  <data name="工作台偏好保存失败" xml:space="preserve">
+    <value>工作台偏好保存失败</value>
+  </data>
+  <data name="已保存方案" xml:space="preserve">
+    <value>已保存方案</value>
+  </data>
+  <data name="已保留原配置" xml:space="preserve">
+    <value>已保留原配置</value>
+  </data>
+  <data name="已删除方案" xml:space="preserve">
+    <value>已删除方案</value>
+  </data>
+  <data name="已取消" xml:space="preserve">
+    <value>已取消</value>
+  </data>
+  <data name="已取消创建文件夹" xml:space="preserve">
+    <value>已取消创建文件夹</value>
+  </data>
+  <data name="已取消删除" xml:space="preserve">
+    <value>已取消删除</value>
+  </data>
+  <data name="已完成" xml:space="preserve">
+    <value>已完成</value>
+  </data>
+  <data name="已导出服务器列表" xml:space="preserve">
+    <value>已导出服务器列表</value>
+  </data>
+  <data name="已暂停" xml:space="preserve">
+    <value>已暂停</value>
+  </data>
+  <data name="已暂停采样" xml:space="preserve">
+    <value>已暂停采样</value>
+  </data>
+  <data name="已更新部署包路径" xml:space="preserve">
+    <value>已更新部署包路径</value>
+  </data>
+  <data name="已有分组" xml:space="preserve">
+    <value>已有分组</value>
+  </data>
+  <data name="已用" xml:space="preserve">
+    <value>已用</value>
+  </data>
+  <data name="已跳过" xml:space="preserve">
+    <value>已跳过</value>
+  </data>
+  <data name="已连接" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="已部署" xml:space="preserve">
+    <value>已部署</value>
+  </data>
+  <data name="已配置" xml:space="preserve">
+    <value>已配置</value>
+  </data>
+  <data name="已重新读取磁盘清单" xml:space="preserve">
+    <value>已重新读取磁盘清单</value>
+  </data>
+  <data name="常用目录" xml:space="preserve">
+    <value>常用目录</value>
+  </data>
+  <data name="应用" xml:space="preserve">
+    <value>应用</value>
+  </data>
+  <data name="应用到服务器草稿" xml:space="preserve">
+    <value>应用到服务器草稿</value>
+  </data>
+  <data name="应用到本次其余冲突" xml:space="preserve">
+    <value>应用到本次其余冲突</value>
+  </data>
+  <data name="应用管理" xml:space="preserve">
+    <value>应用管理</value>
+  </data>
+  <data name="开始时间" xml:space="preserve">
+    <value>开始时间</value>
+  </data>
+  <data name="开始部署" xml:space="preserve">
+    <value>开始部署</value>
+  </data>
+  <data name="开机自启" xml:space="preserve">
+    <value>开机自启</value>
+  </data>
+  <data name="异常" xml:space="preserve">
+    <value>异常</value>
+  </data>
+  <data name="异常退出自动重启" xml:space="preserve">
+    <value>异常退出自动重启</value>
+  </data>
+  <data name="异常重启" xml:space="preserve">
+    <value>异常重启</value>
+  </data>
+  <data name="当前" xml:space="preserve">
+    <value>当前</value>
+  </data>
+  <data name="当前为只读模式" xml:space="preserve">
+    <value>当前为只读模式</value>
+  </data>
+  <data name="当前发布版本" xml:space="preserve">
+    <value>当前发布版本</value>
+  </data>
+  <data name="当前服务器专属配置" xml:space="preserve">
+    <value>当前服务器专属配置</value>
+  </data>
+  <data name="当前服务器预览" xml:space="preserve">
+    <value>当前服务器预览</value>
+  </data>
+  <data name="当前服务状态" xml:space="preserve">
+    <value>当前服务状态</value>
+  </data>
+  <data name="当前版本" xml:space="preserve">
+    <value>当前版本</value>
+  </data>
+  <data name="当前监听端口" xml:space="preserve">
+    <value>当前监听端口</value>
+  </data>
+  <data name="当前项目范围" xml:space="preserve">
+    <value>当前项目范围</value>
+  </data>
+  <data name="待核对" xml:space="preserve">
+    <value>待核对</value>
+  </data>
+  <data name="待连接" xml:space="preserve">
+    <value>待连接</value>
+  </data>
+  <data name="快捷" xml:space="preserve">
+    <value>快捷</value>
+  </data>
+  <data name="快捷命令" xml:space="preserve">
+    <value>快捷命令</value>
+  </data>
+  <data name="快捷命令编辑器" xml:space="preserve">
+    <value>快捷命令编辑器</value>
+  </data>
+  <data name="恢复上一版本" xml:space="preserve">
+    <value>恢复上一版本</value>
+  </data>
+  <data name="恢复内置命令" xml:space="preserve">
+    <value>恢复内置命令</value>
+  </data>
+  <data name="恢复完成" xml:space="preserve">
+    <value>恢复完成</value>
+  </data>
+  <data name="恢复完整配置" xml:space="preserve">
+    <value>恢复完整配置</value>
+  </data>
+  <data name="恢复继承" xml:space="preserve">
+    <value>恢复继承</value>
+  </data>
+  <data name="成功" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="截止时间" xml:space="preserve">
+    <value>截止时间</value>
+  </data>
+  <data name="所有者" xml:space="preserve">
+    <value>所有者</value>
+  </data>
+  <data name="手动设置入口与版本" xml:space="preserve">
+    <value>手动设置入口与版本</value>
+  </data>
+  <data name="手动配置" xml:space="preserve">
+    <value>手动配置</value>
+  </data>
+  <data name="打开所在文件夹" xml:space="preserve">
+    <value>打开所在文件夹</value>
+  </data>
+  <data name="打开文件夹" xml:space="preserve">
+    <value>打开文件夹</value>
+  </data>
+  <data name="托盘设置" xml:space="preserve">
+    <value>托盘设置</value>
+  </data>
+  <data name="托盘诊断" xml:space="preserve">
+    <value>托盘诊断</value>
+  </data>
+  <data name="执行前确认" xml:space="preserve">
+    <value>执行前确认</value>
+  </data>
+  <data name="执行日志与详情" xml:space="preserve">
+    <value>执行日志与详情</value>
+  </data>
+  <data name="执行结果" xml:space="preserve">
+    <value>执行结果</value>
+  </data>
+  <data name="扩展盘" xml:space="preserve">
+    <value>扩展盘</value>
+  </data>
+  <data name="批次并发" xml:space="preserve">
+    <value>批次并发</value>
+  </data>
+  <data name="批量操作" xml:space="preserve">
+    <value>批量操作</value>
+  </data>
+  <data name="批量运维" xml:space="preserve">
+    <value>批量运维</value>
+  </data>
+  <data name="拖放文件或文件夹" xml:space="preserve">
+    <value>拖放文件或文件夹</value>
+  </data>
+  <data name="按项目和分组查看" xml:space="preserve">
+    <value>按项目和分组查看</value>
+  </data>
+  <data name="按项目和组选择设备" xml:space="preserve">
+    <value>按项目和组选择设备</value>
+  </data>
+  <data name="接下来添加服务器" xml:space="preserve">
+    <value>接下来添加服务器</value>
+  </data>
+  <data name="推后部署" xml:space="preserve">
+    <value>推后部署</value>
+  </data>
+  <data name="提前部署" xml:space="preserve">
+    <value>提前部署</value>
+  </data>
+  <data name="搜索" xml:space="preserve">
+    <value>搜索</value>
+  </data>
+  <data name="搜索快捷命令" xml:space="preserve">
+    <value>搜索快捷命令</value>
+  </data>
+  <data name="搜索部署包" xml:space="preserve">
+    <value>搜索部署包</value>
+  </data>
+  <data name="撤销文本修改" xml:space="preserve">
+    <value>撤销文本修改</value>
+  </data>
+  <data name="操作失败" xml:space="preserve">
+    <value>操作失败</value>
+  </data>
+  <data name="支持多选与嵌套目录" xml:space="preserve">
+    <value>支持多选与嵌套目录</value>
+  </data>
+  <data name="收藏" xml:space="preserve">
+    <value>收藏</value>
+  </data>
+  <data name="收藏或取消收藏当前目录" xml:space="preserve">
+    <value>收藏或取消收藏当前目录</value>
+  </data>
+  <data name="收起详情" xml:space="preserve">
+    <value>收起详情</value>
+  </data>
+  <data name="收集日志" xml:space="preserve">
+    <value>收集日志</value>
+  </data>
+  <data name="数据盘" xml:space="preserve">
+    <value>数据盘</value>
+  </data>
+  <data name="整盘容量" xml:space="preserve">
+    <value>整盘容量</value>
+  </data>
+  <data name="文件" xml:space="preserve">
+    <value>文件</value>
+  </data>
+  <data name="文件传输" xml:space="preserve">
+    <value>文件传输</value>
+  </data>
+  <data name="文件传输完成" xml:space="preserve">
+    <value>文件传输完成</value>
+  </data>
+  <data name="文件传输通知" xml:space="preserve">
+    <value>文件传输通知</value>
+  </data>
+  <data name="文件夹" xml:space="preserve">
+    <value>文件夹</value>
+  </data>
+  <data name="文件系统容量" xml:space="preserve">
+    <value>文件系统容量</value>
+  </data>
+  <data name="新增命令" xml:space="preserve">
+    <value>新增命令</value>
+  </data>
+  <data name="新建分组" xml:space="preserve">
+    <value>新建分组</value>
+  </data>
+  <data name="新建子分组" xml:space="preserve">
+    <value>新建子分组</value>
+  </data>
+  <data name="新建子文件夹" xml:space="preserve">
+    <value>新建子文件夹</value>
+  </data>
+  <data name="新建并勾选部署包" xml:space="preserve">
+    <value>新建并勾选部署包</value>
+  </data>
+  <data name="新建文件夹" xml:space="preserve">
+    <value>新建文件夹</value>
+  </data>
+  <data name="方案名" xml:space="preserve">
+    <value>方案名</value>
+  </data>
+  <data name="无效分组清单" xml:space="preserve">
+    <value>无效分组清单</value>
+  </data>
+  <data name="无效的访问地址" xml:space="preserve">
+    <value>无效的访问地址</value>
+  </data>
+  <data name="无法打开默认浏览器" xml:space="preserve">
+    <value>无法打开默认浏览器</value>
+  </data>
+  <data name="无法确认线上版本" xml:space="preserve">
+    <value>无法确认线上版本</value>
+  </data>
+  <data name="无法确认认证提示" xml:space="preserve">
+    <value>无法确认认证提示</value>
+  </data>
+  <data name="无法识别远端架构或运行环境" xml:space="preserve">
+    <value>无法识别远端架构或运行环境</value>
+  </data>
+  <data name="无线" xml:space="preserve">
+    <value>无线</value>
+  </data>
+  <data name="日志时间" xml:space="preserve">
+    <value>日志时间</value>
+  </data>
+  <data name="时间同步状态" xml:space="preserve">
+    <value>时间同步状态</value>
+  </data>
+  <data name="显存" xml:space="preserve">
+    <value>显存</value>
+  </data>
+  <data name="显示主窗口" xml:space="preserve">
+    <value>显示主窗口</value>
+  </data>
+  <data name="显示全部日志" xml:space="preserve">
+    <value>显示全部日志</value>
+  </data>
+  <data name="显示或收起磁盘详情" xml:space="preserve">
+    <value>显示或收起磁盘详情</value>
+  </data>
+  <data name="暂停传输" xml:space="preserve">
+    <value>暂停传输</value>
+  </data>
+  <data name="暂停传输并保存进度" xml:space="preserve">
+    <value>暂停传输并保存进度</value>
+  </data>
+  <data name="暂停日志滚动" xml:space="preserve">
+    <value>暂停日志滚动</value>
+  </data>
+  <data name="暂停采样" xml:space="preserve">
+    <value>暂停采样</value>
+  </data>
+  <data name="暂无匹配命令" xml:space="preserve">
+    <value>暂无匹配命令</value>
+  </data>
+  <data name="暂无记录" xml:space="preserve">
+    <value>暂无记录</value>
+  </data>
+  <data name="更多操作" xml:space="preserve">
+    <value>更多操作</value>
+  </data>
+  <data name="最小化到托盘" xml:space="preserve">
+    <value>最小化到托盘</value>
+  </data>
+  <data name="最近一小时" xml:space="preserve">
+    <value>最近一小时</value>
+  </data>
+  <data name="最近三天" xml:space="preserve">
+    <value>最近三天</value>
+  </data>
+  <data name="最近使用" xml:space="preserve">
+    <value>最近使用</value>
+  </data>
+  <data name="最近服务日志" xml:space="preserve">
+    <value>最近服务日志</value>
+  </data>
+  <data name="最近系统日志" xml:space="preserve">
+    <value>最近系统日志</value>
+  </data>
+  <data name="最长七天" xml:space="preserve">
+    <value>最长七天</value>
+  </data>
+  <data name="有线" xml:space="preserve">
+    <value>有线</value>
+  </data>
+  <data name="服务与环境" xml:space="preserve">
+    <value>服务与环境</value>
+  </data>
+  <data name="服务名" xml:space="preserve">
+    <value>服务名</value>
+  </data>
+  <data name="服务器" xml:space="preserve">
+    <value>服务器</value>
+  </data>
+  <data name="服务器与部署包清单" xml:space="preserve">
+    <value>服务器与部署包清单</value>
+  </data>
+  <data name="服务器专属配置" xml:space="preserve">
+    <value>服务器专属配置</value>
+  </data>
+  <data name="服务器专属配置为空或未关联对应部署包" xml:space="preserve">
+    <value>服务器专属配置为空或未关联对应部署包</value>
+  </data>
+  <data name="服务器信息" xml:space="preserve">
+    <value>服务器信息</value>
+  </data>
+  <data name="服务器列表" xml:space="preserve">
+    <value>服务器列表</value>
+  </data>
+  <data name="服务器忙" xml:space="preserve">
+    <value>服务器忙</value>
+  </data>
+  <data name="服务器清单或本机配置备份" xml:space="preserve">
+    <value>服务器清单或本机配置备份</value>
+  </data>
+  <data name="服务状态" xml:space="preserve">
+    <value>服务状态</value>
+  </data>
+  <data name="服务管理与日志" xml:space="preserve">
+    <value>服务管理与日志</value>
+  </data>
+  <data name="服务诊断" xml:space="preserve">
+    <value>服务诊断</value>
+  </data>
+  <data name="未信任主机" xml:space="preserve">
+    <value>未信任主机</value>
+  </data>
+  <data name="未关联此部署包" xml:space="preserve">
+    <value>未关联此部署包</value>
+  </data>
+  <data name="未分组" xml:space="preserve">
+    <value>未分组</value>
+  </data>
+  <data name="未发现磁盘" xml:space="preserve">
+    <value>未发现磁盘</value>
+  </data>
+  <data name="未挂载" xml:space="preserve">
+    <value>未挂载</value>
+  </data>
+  <data name="未指定项目" xml:space="preserve">
+    <value>未指定项目</value>
+  </data>
+  <data name="未生效" xml:space="preserve">
+    <value>未生效</value>
+  </data>
+  <data name="未知" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="未知任务" xml:space="preserve">
+    <value>未知任务</value>
+  </data>
+  <data name="未统计子项" xml:space="preserve">
+    <value>未统计子项</value>
+  </data>
+  <data name="未读取到主机指纹" xml:space="preserve">
+    <value>未读取到主机指纹</value>
+  </data>
+  <data name="未连接" xml:space="preserve">
+    <value>未连接</value>
+  </data>
+  <data name="未通过" xml:space="preserve">
+    <value>未通过</value>
+  </data>
+  <data name="本地时间" xml:space="preserve">
+    <value>本地时间</value>
+  </data>
+  <data name="本地检查通过" xml:space="preserve">
+    <value>本地检查通过</value>
+  </data>
+  <data name="本地项目" xml:space="preserve">
+    <value>本地项目</value>
+  </data>
+  <data name="本机回环" xml:space="preserve">
+    <value>本机回环</value>
+  </data>
+  <data name="本机监听端口" xml:space="preserve">
+    <value>本机监听端口</value>
+  </data>
+  <data name="本机网络连接已断开" xml:space="preserve">
+    <value>本机网络连接已断开</value>
+  </data>
+  <data name="权限" xml:space="preserve">
+    <value>权限</value>
+  </data>
+  <data name="查看传输队列" xml:space="preserve">
+    <value>查看传输队列</value>
+  </data>
+  <data name="查看服务状态" xml:space="preserve">
+    <value>查看服务状态</value>
+  </data>
+  <data name="查看部署" xml:space="preserve">
+    <value>查看部署</value>
+  </data>
+  <data name="标签" xml:space="preserve">
+    <value>标签</value>
+  </data>
+  <data name="标签文本过长" xml:space="preserve">
+    <value>标签文本过长</value>
+  </data>
+  <data name="核对批量运维清单" xml:space="preserve">
+    <value>核对批量运维清单</value>
+  </data>
+  <data name="检查并应用" xml:space="preserve">
+    <value>检查并应用</value>
+  </data>
+  <data name="正在下载系统依赖" xml:space="preserve">
+    <value>正在下载系统依赖</value>
+  </data>
+  <data name="正在准备部署包" xml:space="preserve">
+    <value>正在准备部署包</value>
+  </data>
+  <data name="正在取消" xml:space="preserve">
+    <value>正在取消</value>
+  </data>
+  <data name="正在复检运行时和系统依赖" xml:space="preserve">
+    <value>正在复检运行时和系统依赖</value>
+  </data>
+  <data name="正在安装系统依赖" xml:space="preserve">
+    <value>正在安装系统依赖</value>
+  </data>
+  <data name="正在暂停" xml:space="preserve">
+    <value>正在暂停</value>
+  </data>
+  <data name="正在解包系统依赖" xml:space="preserve">
+    <value>正在解包系统依赖</value>
+  </data>
+  <data name="正在配置系统依赖" xml:space="preserve">
+    <value>正在配置系统依赖</value>
+  </data>
+  <data name="正在重新检测依赖" xml:space="preserve">
+    <value>正在重新检测依赖</value>
+  </data>
+  <data name="正常" xml:space="preserve">
+    <value>正常</value>
+  </data>
+  <data name="此目录为空" xml:space="preserve">
+    <value>此目录为空</value>
+  </data>
+  <data name="每个服务保留的备份数" xml:space="preserve">
+    <value>每个服务保留的备份数</value>
+  </data>
+  <data name="比对数据不完整" xml:space="preserve">
+    <value>比对数据不完整</value>
+  </data>
+  <data name="没有匹配的部署包" xml:space="preserve">
+    <value>没有匹配的部署包</value>
+  </data>
+  <data name="没有匹配项" xml:space="preserve">
+    <value>没有匹配项</value>
+  </data>
+  <data name="没有可导出的部署包" xml:space="preserve">
+    <value>没有可导出的部署包</value>
+  </data>
+  <data name="没有符合条件的服务器" xml:space="preserve">
+    <value>没有符合条件的服务器</value>
+  </data>
+  <data name="沿用应用设置" xml:space="preserve">
+    <value>沿用应用设置</value>
+  </data>
+  <data name="测试连接" xml:space="preserve">
+    <value>测试连接</value>
+  </data>
+  <data name="浏览器访问" xml:space="preserve">
+    <value>浏览器访问</value>
+  </data>
+  <data name="消息通知" xml:space="preserve">
+    <value>消息通知</value>
+  </data>
+  <data name="添加多个文件" xml:space="preserve">
+    <value>添加多个文件</value>
+  </data>
+  <data name="添加快捷命令" xml:space="preserve">
+    <value>添加快捷命令</value>
+  </data>
+  <data name="添加或选择一台服务器" xml:space="preserve">
+    <value>添加或选择一台服务器</value>
+  </data>
+  <data name="添加服务器" xml:space="preserve">
+    <value>添加服务器</value>
+  </data>
+  <data name="添加部署包" xml:space="preserve">
+    <value>添加部署包</value>
+  </data>
+  <data name="清单为空或超出限制" xml:space="preserve">
+    <value>清单为空或超出限制</value>
+  </data>
+  <data name="清单缺少部署包或服务器列表" xml:space="preserve">
+    <value>清单缺少部署包或服务器列表</value>
+  </data>
+  <data name="清空搜索" xml:space="preserve">
+    <value>清空搜索</value>
+  </data>
+  <data name="清空日志" xml:space="preserve">
+    <value>清空日志</value>
+  </data>
+  <data name="清空输出" xml:space="preserve">
+    <value>清空输出</value>
+  </data>
+  <data name="清空队列" xml:space="preserve">
+    <value>清空队列</value>
+  </data>
+  <data name="清除已保存指纹" xml:space="preserve">
+    <value>清除已保存指纹</value>
+  </data>
+  <data name="温度" xml:space="preserve">
+    <value>温度</value>
+  </data>
+  <data name="演示模式不保存" xml:space="preserve">
+    <value>演示模式不保存</value>
+  </data>
+  <data name="版本号不同" xml:space="preserve">
+    <value>版本号不同</value>
+  </data>
+  <data name="版本号和入口文件一致" xml:space="preserve">
+    <value>版本号和入口文件一致</value>
+  </data>
+  <data name="版本号未知" xml:space="preserve">
+    <value>版本号未知</value>
+  </data>
+  <data name="版本摘要异常" xml:space="preserve">
+    <value>版本摘要异常</value>
+  </data>
+  <data name="版本标识异常" xml:space="preserve">
+    <value>版本标识异常</value>
+  </data>
+  <data name="版本记录" xml:space="preserve">
+    <value>版本记录</value>
+  </data>
+  <data name="版本记录格式异常" xml:space="preserve">
+    <value>版本记录格式异常</value>
+  </data>
+  <data name="状态" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="环境变量" xml:space="preserve">
+    <value>环境变量</value>
+  </data>
+  <data name="环境预检" xml:space="preserve">
+    <value>环境预检</value>
+  </data>
+  <data name="生产线" xml:space="preserve">
+    <value>生产线</value>
+  </data>
+  <data name="生成部署包" xml:space="preserve">
+    <value>生成部署包</value>
+  </data>
+  <data name="用户级" xml:space="preserve">
+    <value>用户级</value>
+  </data>
+  <data name="监听地址" xml:space="preserve">
+    <value>监听地址</value>
+  </data>
+  <data name="目录" xml:space="preserve">
+    <value>目录</value>
+  </data>
+  <data name="目录树" xml:space="preserve">
+    <value>目录树</value>
+  </data>
+  <data name="目标" xml:space="preserve">
+    <value>目标</value>
+  </data>
+  <data name="目标文件" xml:space="preserve">
+    <value>目标文件</value>
+  </data>
+  <data name="目标文件已存在" xml:space="preserve">
+    <value>目标文件已存在</value>
+  </data>
+  <data name="目标设备" xml:space="preserve">
+    <value>目标设备</value>
+  </data>
+  <data name="目标部署包" xml:space="preserve">
+    <value>目标部署包</value>
+  </data>
+  <data name="确认" xml:space="preserve">
+    <value>确认</value>
+  </data>
+  <data name="确认临时挂载" xml:space="preserve">
+    <value>确认临时挂载</value>
+  </data>
+  <data name="确认删除非空文件夹" xml:space="preserve">
+    <value>确认删除非空文件夹</value>
+  </data>
+  <data name="确认导入来源" xml:space="preserve">
+    <value>确认导入来源</value>
+  </data>
+  <data name="确认导出部署配置" xml:space="preserve">
+    <value>确认导出部署配置</value>
+  </data>
+  <data name="确认并执行本次清单" xml:space="preserve">
+    <value>确认并执行本次清单</value>
+  </data>
+  <data name="确认执行" xml:space="preserve">
+    <value>确认执行</value>
+  </data>
+  <data name="确认执行快捷命令" xml:space="preserve">
+    <value>确认执行快捷命令</value>
+  </data>
+  <data name="确认批量部署" xml:space="preserve">
+    <value>确认批量部署</value>
+  </data>
+  <data name="磁盘" xml:space="preserve">
+    <value>磁盘</value>
+  </data>
+  <data name="磁盘与挂载" xml:space="preserve">
+    <value>磁盘与挂载</value>
+  </data>
+  <data name="磁盘与挂载点" xml:space="preserve">
+    <value>磁盘与挂载点</value>
+  </data>
+  <data name="磁盘健康状态" xml:space="preserve">
+    <value>磁盘健康状态</value>
+  </data>
+  <data name="磁盘和分区" xml:space="preserve">
+    <value>磁盘和分区</value>
+  </data>
+  <data name="磁盘详情" xml:space="preserve">
+    <value>磁盘详情</value>
+  </data>
+  <data name="磁盘读取超时" xml:space="preserve">
+    <value>磁盘读取超时</value>
+  </data>
+  <data name="禁用开机自启" xml:space="preserve">
+    <value>禁用开机自启</value>
+  </data>
+  <data name="禁用登录自启" xml:space="preserve">
+    <value>禁用登录自启</value>
+  </data>
+  <data name="离线" xml:space="preserve">
+    <value>离线</value>
+  </data>
+  <data name="离线演示" xml:space="preserve">
+    <value>离线演示</value>
+  </data>
+  <data name="离线预览" xml:space="preserve">
+    <value>离线预览</value>
+  </data>
+  <data name="移出队列" xml:space="preserve">
+    <value>移出队列</value>
+  </data>
+  <data name="移到队首" xml:space="preserve">
+    <value>移到队首</value>
+  </data>
+  <data name="移动分组" xml:space="preserve">
+    <value>移动分组</value>
+  </data>
+  <data name="移动到分组" xml:space="preserve">
+    <value>移动到分组</value>
+  </data>
+  <data name="移除" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="移除命令" xml:space="preserve">
+    <value>移除命令</value>
+  </data>
+  <data name="移除快捷命令" xml:space="preserve">
+    <value>移除快捷命令</value>
+  </data>
+  <data name="移除本地记录" xml:space="preserve">
+    <value>移除本地记录</value>
+  </data>
+  <data name="移除本地部署包" xml:space="preserve">
+    <value>移除本地部署包</value>
+  </data>
+  <data name="立即上传" xml:space="preserve">
+    <value>立即上传</value>
+  </data>
+  <data name="符号链接" xml:space="preserve">
+    <value>符号链接</value>
+  </data>
+  <data name="等待下一次采样" xml:space="preserve">
+    <value>等待下一次采样</value>
+  </data>
+  <data name="等待中" xml:space="preserve">
+    <value>等待中</value>
+  </data>
+  <data name="等待发布配置" xml:space="preserve">
+    <value>等待发布配置</value>
+  </data>
+  <data name="管理文件" xml:space="preserve">
+    <value>管理文件</value>
+  </data>
+  <data name="类型" xml:space="preserve">
+    <value>类型</value>
+  </data>
+  <data name="粘贴完整配置" xml:space="preserve">
+    <value>粘贴完整配置</value>
+  </data>
+  <data name="系统" xml:space="preserve">
+    <value>系统</value>
+  </data>
+  <data name="系统与硬件" xml:space="preserve">
+    <value>系统与硬件</value>
+  </data>
+  <data name="系统快照数据不完整" xml:space="preserve">
+    <value>系统快照数据不完整</value>
+  </data>
+  <data name="系统托盘" xml:space="preserve">
+    <value>系统托盘</value>
+  </data>
+  <data name="系统服务" xml:space="preserve">
+    <value>系统服务</value>
+  </data>
+  <data name="系统版本" xml:space="preserve">
+    <value>系统版本</value>
+  </data>
+  <data name="系统盘" xml:space="preserve">
+    <value>系统盘</value>
+  </data>
+  <data name="系统管理" xml:space="preserve">
+    <value>系统管理</value>
+  </data>
+  <data name="系统级" xml:space="preserve">
+    <value>系统级</value>
+  </data>
+  <data name="继续上次传输" xml:space="preserve">
+    <value>继续上次传输</value>
+  </data>
+  <data name="继续传输" xml:space="preserve">
+    <value>继续传输</value>
+  </data>
+  <data name="继续传输到原目录" xml:space="preserve">
+    <value>继续传输到原目录</value>
+  </data>
+  <data name="继续显示最新日志" xml:space="preserve">
+    <value>继续显示最新日志</value>
+  </data>
+  <data name="继续采样" xml:space="preserve">
+    <value>继续采样</value>
+  </data>
+  <data name="编辑或应用配置" xml:space="preserve">
+    <value>编辑或应用配置</value>
+  </data>
+  <data name="编辑服务器" xml:space="preserve">
+    <value>编辑服务器</value>
+  </data>
+  <data name="编辑部署包" xml:space="preserve">
+    <value>编辑部署包</value>
+  </data>
+  <data name="缺少有效的运行时清单" xml:space="preserve">
+    <value>缺少有效的运行时清单</value>
+  </data>
+  <data name="缺少有效的部署包关联" xml:space="preserve">
+    <value>缺少有效的部署包关联</value>
+  </data>
+  <data name="网卡" xml:space="preserve">
+    <value>网卡</value>
+  </data>
+  <data name="网卡流量" xml:space="preserve">
+    <value>网卡流量</value>
+  </data>
+  <data name="网桥" xml:space="preserve">
+    <value>网桥</value>
+  </data>
+  <data name="网络" xml:space="preserve">
+    <value>网络</value>
+  </data>
+  <data name="自动" xml:space="preserve">
+    <value>自动</value>
+  </data>
+  <data name="自定义" xml:space="preserve">
+    <value>自定义</value>
+  </data>
+  <data name="虚拟网卡" xml:space="preserve">
+    <value>虚拟网卡</value>
+  </data>
+  <data name="覆盖已有文件" xml:space="preserve">
+    <value>覆盖已有文件</value>
+  </data>
+  <data name="覆盖方案" xml:space="preserve">
+    <value>覆盖方案</value>
+  </data>
+  <data name="解压中" xml:space="preserve">
+    <value>解压中</value>
+  </data>
+  <data name="解压到新文件夹" xml:space="preserve">
+    <value>解压到新文件夹</value>
+  </data>
+  <data name="设为上传目录" xml:space="preserve">
+    <value>设为上传目录</value>
+  </data>
+  <data name="设置" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="设置网络" xml:space="preserve">
+    <value>设置网络</value>
+  </data>
+  <data name="说明" xml:space="preserve">
+    <value>说明</value>
+  </data>
+  <data name="请先在服务器中解除此包的关联" xml:space="preserve">
+    <value>请先在服务器中解除此包的关联</value>
+  </data>
+  <data name="请先测试连接并确认指纹" xml:space="preserve">
+    <value>请先测试连接并确认指纹</value>
+  </data>
+  <data name="请检查服务器地址和部署包的监听端口" xml:space="preserve">
+    <value>请检查服务器地址和部署包的监听端口</value>
+  </data>
+  <data name="请等待当前任务结束后修改包" xml:space="preserve">
+    <value>请等待当前任务结束后修改包</value>
+  </data>
+  <data name="请选择服务器" xml:space="preserve">
+    <value>请选择服务器</value>
+  </data>
+  <data name="读写" xml:space="preserve">
+    <value>读写</value>
+  </data>
+  <data name="负载与占用" xml:space="preserve">
+    <value>负载与占用</value>
+  </data>
+  <data name="资源快照" xml:space="preserve">
+    <value>资源快照</value>
+  </data>
+  <data name="资源监控" xml:space="preserve">
+    <value>资源监控</value>
+  </data>
+  <data name="资源采样失败" xml:space="preserve">
+    <value>资源采样失败</value>
+  </data>
+  <data name="路径" xml:space="preserve">
+    <value>路径</value>
+  </data>
+  <data name="跳过此文件" xml:space="preserve">
+    <value>跳过此文件</value>
+  </data>
+  <data name="转速" xml:space="preserve">
+    <value>转速</value>
+  </data>
+  <data name="软件版本" xml:space="preserve">
+    <value>软件版本</value>
+  </data>
+  <data name="输入命令" xml:space="preserve">
+    <value>输入命令</value>
+  </data>
+  <data name="输出摘要" xml:space="preserve">
+    <value>输出摘要</value>
+  </data>
+  <data name="运维任务" xml:space="preserve">
+    <value>运维任务</value>
+  </data>
+  <data name="运维历史" xml:space="preserve">
+    <value>运维历史</value>
+  </data>
+  <data name="运维方案" xml:space="preserve">
+    <value>运维方案</value>
+  </data>
+  <data name="运维结果" xml:space="preserve">
+    <value>运维结果</value>
+  </data>
+  <data name="运行中" xml:space="preserve">
+    <value>运行中</value>
+  </data>
+  <data name="运行日志" xml:space="preserve">
+    <value>运行日志</value>
+  </data>
+  <data name="运行时列表" xml:space="preserve">
+    <value>运行时列表</value>
+  </data>
+  <data name="运行时间" xml:space="preserve">
+    <value>运行时间</value>
+  </data>
+  <data name="运行框架" xml:space="preserve">
+    <value>运行框架</value>
+  </data>
+  <data name="运行环境" xml:space="preserve">
+    <value>运行环境</value>
+  </data>
+  <data name="运行配置" xml:space="preserve">
+    <value>运行配置</value>
+  </data>
+  <data name="运行配置过大" xml:space="preserve">
+    <value>运行配置过大</value>
+  </data>
+  <data name="返回本批次执行日志" xml:space="preserve">
+    <value>返回本批次执行日志</value>
+  </data>
+  <data name="远端环境" xml:space="preserve">
+    <value>远端环境</value>
+  </data>
+  <data name="连接" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="连接中" xml:space="preserve">
+    <value>连接中</value>
+  </data>
+  <data name="连接中断" xml:space="preserve">
+    <value>连接中断</value>
+  </data>
+  <data name="连接中断通知" xml:space="preserve">
+    <value>连接中断通知</value>
+  </data>
+  <data name="连接已取消" xml:space="preserve">
+    <value>连接已取消</value>
+  </data>
+  <data name="连接恢复" xml:space="preserve">
+    <value>连接恢复</value>
+  </data>
+  <data name="连接恢复通知" xml:space="preserve">
+    <value>连接恢复通知</value>
+  </data>
+  <data name="连接断开" xml:space="preserve">
+    <value>连接断开</value>
+  </data>
+  <data name="连接测试已取消" xml:space="preserve">
+    <value>连接测试已取消</value>
+  </data>
+  <data name="退出程序" xml:space="preserve">
+    <value>退出程序</value>
+  </data>
+  <data name="选为当前服务" xml:space="preserve">
+    <value>选为当前服务</value>
+  </data>
+  <data name="选择下载目录" xml:space="preserve">
+    <value>选择下载目录</value>
+  </data>
+  <data name="选择允许批量执行的命令" xml:space="preserve">
+    <value>选择允许批量执行的命令</value>
+  </data>
+  <data name="选择全部匹配的服务器" xml:space="preserve">
+    <value>选择全部匹配的服务器</value>
+  </data>
+  <data name="选择已有分组" xml:space="preserve">
+    <value>选择已有分组</value>
+  </data>
+  <data name="选择要上传的文件" xml:space="preserve">
+    <value>选择要上传的文件</value>
+  </data>
+  <data name="选择要上传的文件夹" xml:space="preserve">
+    <value>选择要上传的文件夹</value>
+  </data>
+  <data name="选择部署包" xml:space="preserve">
+    <value>选择部署包</value>
+  </data>
+  <data name="通电时间" xml:space="preserve">
+    <value>通电时间</value>
+  </data>
+  <data name="通过" xml:space="preserve">
+    <value>通过</value>
+  </data>
+  <data name="部分显卡暂无读数" xml:space="preserve">
+    <value>部分显卡暂无读数</value>
+  </data>
+  <data name="部分跳过" xml:space="preserve">
+    <value>部分跳过</value>
+  </data>
+  <data name="部署" xml:space="preserve">
+    <value>部署</value>
+  </data>
+  <data name="部署中" xml:space="preserve">
+    <value>部署中</value>
+  </data>
+  <data name="部署任务" xml:space="preserve">
+    <value>部署任务</value>
+  </data>
+  <data name="部署包" xml:space="preserve">
+    <value>部署包</value>
+  </data>
+  <data name="部署包与启动地址" xml:space="preserve">
+    <value>部署包与启动地址</value>
+  </data>
+  <data name="部署包名称已存在" xml:space="preserve">
+    <value>部署包名称已存在</value>
+  </data>
+  <data name="部署失败" xml:space="preserve">
+    <value>部署失败</value>
+  </data>
+  <data name="部署失败通知" xml:space="preserve">
+    <value>部署失败通知</value>
+  </data>
+  <data name="部署完成" xml:space="preserve">
+    <value>部署完成</value>
+  </data>
+  <data name="部署成功" xml:space="preserve">
+    <value>部署成功</value>
+  </data>
+  <data name="部署成功通知" xml:space="preserve">
+    <value>部署成功通知</value>
+  </data>
+  <data name="部署预检" xml:space="preserve">
+    <value>部署预检</value>
+  </data>
+  <data name="采集" xml:space="preserve">
+    <value>采集</value>
+  </data>
+  <data name="重启当前服务" xml:space="preserve">
+    <value>重启当前服务</value>
+  </data>
+  <data name="重启服务" xml:space="preserve">
+    <value>重启服务</value>
+  </data>
+  <data name="重命名" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="重命名分组" xml:space="preserve">
+    <value>重命名分组</value>
+  </data>
+  <data name="重命名项目" xml:space="preserve">
+    <value>重命名项目</value>
+  </data>
+  <data name="重新定位部署包" xml:space="preserve">
+    <value>重新定位部署包</value>
+  </data>
+  <data name="重新核对主机指纹" xml:space="preserve">
+    <value>重新核对主机指纹</value>
+  </data>
+  <data name="重新读取所有网卡" xml:space="preserve">
+    <value>重新读取所有网卡</value>
+  </data>
+  <data name="重新读取磁盘" xml:space="preserve">
+    <value>重新读取磁盘</value>
+  </data>
+  <data name="重新连接命令台" xml:space="preserve">
+    <value>重新连接命令台</value>
+  </data>
+  <data name="重新部署" xml:space="preserve">
+    <value>重新部署</value>
+  </data>
+  <data name="重试失败项" xml:space="preserve">
+    <value>重试失败项</value>
+  </data>
+  <data name="重试此项" xml:space="preserve">
+    <value>重试此项</value>
+  </data>
+  <data name="重载服务配置" xml:space="preserve">
+    <value>重载服务配置</value>
+  </data>
+  <data name="需要本机绝对路径" xml:space="preserve">
+    <value>需要本机绝对路径</value>
+  </data>
+  <data name="项目" xml:space="preserve">
+    <value>项目</value>
+  </data>
+  <data name="项目文件检查失败" xml:space="preserve">
+    <value>项目文件检查失败</value>
+  </data>
+  <data name="项目范围" xml:space="preserve">
+    <value>项目范围</value>
+  </data>
+  <data name="预检中" xml:space="preserve">
+    <value>预检中</value>
+  </data>
+  <data name="预检结果" xml:space="preserve">
+    <value>预检结果</value>
+  </data>
+  <data name="预检通过" xml:space="preserve">
+    <value>预检通过</value>
+  </data>
+  <data name="默认网关" xml:space="preserve">
+    <value>默认网关</value>
+  </data>
+</root>

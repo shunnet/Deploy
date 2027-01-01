@@ -27,8 +27,8 @@ internal sealed class ServerEditorViewModel : EditorViewModel
         this.enableConnectionTest = enableConnectionTest;
         this.original = copy ? null : original;
         var server = original ?? new Target();
-        Title = copy ? Translate("复制服务器", "Duplicate server") : original == null ? Translate("添加服务器", "Add server") : Translate("编辑服务器", "Edit server");
-        Connection = new ConnectionSettings(copy ? server with { Name = server.Name + Translate(" 副本", " copy"), Key = "", Secret = "", SudoPassword = "" } : server, locations);
+        Title = copy ? App.Translate("复制服务器") : original == null ? App.Translate("添加服务器") : App.Translate("编辑服务器");
+        Connection = new ConnectionSettings(copy ? server with { Name = App.Format("CopyNameFormat", server.Name), Key = "", Secret = "", SudoPassword = "" } : server, locations);
         Connection.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName is nameof(ConnectionSettings.Name) or nameof(ConnectionSettings.Project) or nameof(ConnectionSettings.SudoPassword)
@@ -125,7 +125,7 @@ internal sealed class ServerEditorViewModel : EditorViewModel
         {
             target.Pin = verified.Pin;
             target.SshVerified = true;
-            target.State = "已连接";
+            target.State = TargetState.Connected;
         }
         return target;
     }
@@ -139,7 +139,7 @@ internal sealed class ServerEditorViewModel : EditorViewModel
             return;
         IsTesting = true;
         Error = "";
-        ConnectionStatus = Translate("正在连接 SSH…", "Connecting to SSH…");
+        ConnectionStatus = App.Translate("ConnectingSSH");
         try
         {
             // 命令和关窗事件只能同步 Cancel。令牌回调只转发请求，实际断开连接不阻塞窗口。
@@ -152,8 +152,8 @@ internal sealed class ServerEditorViewModel : EditorViewModel
                 await using var probe = new Remote(target);
                 var hash = await probe.ProbeAsync(operation.Token);
                 token.ThrowIfCancellationRequested();
-                if (!await confirm(Translate("核对 SSH 主机指纹", "Verify SSH host key"), target.HostKeyPrompt(hash)))
-                    throw new InvalidOperationException(Translate("未信任主机", "Host not trusted"));
+                if (!await confirm(App.Translate("VerifySSHHostKey"), target.HostKeyPrompt(hash)))
+                    throw new InvalidOperationException(App.Translate("未信任主机"));
                 target.Pin = hash;
             }
             token.ThrowIfCancellationRequested();
@@ -161,11 +161,11 @@ internal sealed class ServerEditorViewModel : EditorViewModel
             await remote.OpenShellAsync(operation.Token);
             token.ThrowIfCancellationRequested();
             verified = target;
-            ConnectionStatus = Translate("SSH 认证成功。保存后记住指纹。", "SSH verified. Save to keep the host key.");
+            ConnectionStatus = App.Translate("SSHVerifiedSaveKeepHostKey");
         }
         catch (Exception) when (token.IsCancellationRequested)
         {
-            ConnectionStatus = Translate("连接测试已取消", "SSH test cancelled");
+            ConnectionStatus = App.Translate("连接测试已取消");
         }
         catch (Exception error)
         {
@@ -278,7 +278,7 @@ internal sealed class ServerEditorViewModel : EditorViewModel
     }
 
     /// <summary>已勾选的包数与总数。</summary>
-    public string SelectionText => Translate("已选 ", "Selected ") + Choices.Count(choice => choice.Selected) + " / " + Choices.Count;
+    public string SelectionText => App.Format("PackageSelectionFormat", Choices.Count(choice => choice.Selected), Choices.Count);
 
     /// <summary>窗口标题。</summary>
     public string Title { get; }

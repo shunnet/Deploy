@@ -13,7 +13,7 @@ internal static class NetworkPlan
     private static string LoadProgram()
     {
         using var source = typeof(NetworkPlan).Assembly.GetManifestResourceStream("Snet.Deploy.netplan.py")
-            ?? throw new InvalidDataException("Missing netplan.py");
+            ?? throw new InvalidDataException(App.Translate("MissingNetplanScript"));
         using var data = new MemoryStream();
         source.CopyTo(data);
         return Convert.ToBase64String(data.ToArray());
@@ -88,10 +88,10 @@ internal static class NetworkPlan
             using var receipt = JsonDocument.Parse(confirmed);
             restored = receipt.RootElement.TryGetProperty("error", out var code) && code.GetString() == "reverted";
             if (restored)
-                throw new IOException(Translate("网络复核未通过，已恢复原配置。备份 ", "Verification failed. Original settings restored. Backup ") + backup);
+                throw new IOException(App.Format("VerificationFailedOriginalSettingsRestoredBackupFormat", backup));
             string saved = GetBackup(confirmed);
             if (saved != backup)
-                throw new InvalidDataException(Translate("确认回执与备份不匹配。", "Backup and confirmation do not match."));
+                throw new InvalidDataException(App.Translate("BackupConfirmationDoNotMatch"));
             return saved;
         }
         catch (Exception failure) when (!restored)
@@ -106,10 +106,9 @@ internal static class NetworkPlan
             }
             catch (Exception)
             {
-                throw new IOException(Translate("未收到确认，已请求恢复。请在 120 秒保护期后重新连接核对配置。备份 ",
-                    "Confirmation unavailable. Recovery requested. Reconnect after the 120-second safety period and check the configuration. Backup ") + backup, failure);
+                throw new IOException(App.Format("ConfirmationUnavailableRecoveryRequestedReconnectAfterFormat", backup), failure);
             }
-            throw new IOException(Translate("新 SSH 连接未通过验证，已撤销变更。备份 ", "New SSH verification failed. Changes reverted. Backup ") + backup, failure);
+            throw new IOException(App.Format("NewSSHVerificationFailedChangesRevertedFormat", backup), failure);
         }
     }
 
@@ -126,7 +125,7 @@ internal static class NetworkPlan
         if (!root.TryGetProperty("backup", out var path) || path.ValueKind != JsonValueKind.String ||
             path.GetString() is not { } backup || !backup.StartsWith(prefix, StringComparison.Ordinal) ||
             backup.Length != prefix.Length + 32 || !backup[prefix.Length..].All(char.IsAsciiHexDigitLower))
-            throw new InvalidDataException(Translate("未取得备份路径，请重新核对服务器配置。", "Backup path unavailable. Verify server settings."));
+            throw new InvalidDataException(App.Translate("BackupPathUnavailableVerifyServerSettings"));
         return backup;
     }
 
@@ -135,18 +134,18 @@ internal static class NetworkPlan
     /// <returns>操作失败的原因和可行的恢复方式。</returns>
     private static string DescribeError(string? code) => code switch
     {
-        "stale" => Translate("配置已被修改，请刷新后重试。", "Configuration changed. Refresh and try again."),
-        "busy" => Translate("已有网络变更正在进行。", "Another network change is in progress."),
-        "duplicate" => Translate("地址已被占用，请更换 IP。", "Address already in use. Choose another IP."),
-        "ssh_protected" => Translate("不能修改当前 SSH 地址。", "The current SSH address is protected."),
-        "missing_arping" => Translate("请安装 iputils-arping 后再检测地址冲突。", "Install iputils-arping to check address conflicts."),
-        "arp_unavailable" => Translate("无法检测地址冲突，请检查网卡连接和 arping。", "Cannot check for conflicts. Check the link and arping."),
-        "timer_failed" => Translate("无法启用定时回滚，未应用变更。", "Could not arm automatic rollback. No changes applied."),
-        "invalid_request" or "invalid_address" => Translate("地址或请求无效，请刷新并核对输入。", "Invalid address or request. Refresh and check input."),
-        "generate_failed" or "invalid_config" => Translate("Netplan 配置校验失败。", "Netplan validation failed."),
-        "expired" => Translate("试运行已到期，请刷新核对配置。", "Trial expired. Refresh to check settings."),
-        "rollback_failed" => Translate("自动恢复未成功，请通过服务器控制台核对备份。", "Recovery failed. Check the backup at the server console."),
-        "apply_failed" or "verify_failed" or "write_failed" => Translate("网络变更未通过应用或验证，请重新读取配置。", "Network changes could not be applied or verified. Refresh the configuration."),
-        _ => Translate("无法变更此接口，请检查 Netplan、系统权限和配置来源。", "Cannot change the interface. Check Netplan, privileges and configuration ownership.")
+        "stale" => App.Translate("ConfigurationChangedRefreshTryAgain"),
+        "busy" => App.Translate("AnotherNetworkChangeProgress"),
+        "duplicate" => App.Translate("AddressAlreadyUseChooseAnotherIP"),
+        "ssh_protected" => App.Translate("CurrentSSHAddressProtected"),
+        "missing_arping" => App.Translate("InstallIputilsArpingCheckAddressConflicts"),
+        "arp_unavailable" => App.Translate("CannotCheckConflictsCheckLinkArping"),
+        "timer_failed" => App.Translate("CouldNotArmAutomaticRollbackNo"),
+        "invalid_request" or "invalid_address" => App.Translate("InvalidAddressOrRequestRefreshCheck"),
+        "generate_failed" or "invalid_config" => App.Translate("NetplanValidationFailed"),
+        "expired" => App.Translate("TrialExpiredRefreshCheckSettings"),
+        "rollback_failed" => App.Translate("RecoveryFailedCheckBackupServerConsole"),
+        "apply_failed" or "verify_failed" or "write_failed" => App.Translate("NetworkChangesCouldNotAppliedOr"),
+        _ => App.Translate("CannotChangeInterfaceCheckNetplanPrivileges")
     };
 }

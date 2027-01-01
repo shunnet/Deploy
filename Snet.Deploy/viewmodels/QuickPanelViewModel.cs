@@ -78,11 +78,21 @@ internal sealed class QuickPanelViewModel : BindNotify
     }
 
     /// <summary>当前操作提示，不回显密码或脚本内容。</summary>
-    public string Notice
+    public string Notice => notice?.Invoke() ?? "";
+
+    Func<string>? notice;
+
+    /// <summary>仅延迟计算提示文案，不重新执行关联的命令或文件操作。</summary>
+    /// <param name="text">提示的取词函数，空值表示清除提示。</param>
+    void SetNotice(Func<string>? text)
     {
-        get => GetProperty(() => Notice) ?? "";
-        private set => SetProperty(() => Notice, value);
+        notice = text;
+        OnPropertyChanged(nameof(Notice));
     }
+
+    /// <summary>保留原始诊断文本，不持有异常对象。</summary>
+    /// <param name="message">本次操作的诊断信息。</param>
+    void ShowError(string message) => SetNotice(() => message);
 
     /// <summary>命令搜索词，同步检索名称、分组、说明和脚本。</summary>
     public string Query
@@ -122,7 +132,7 @@ internal sealed class QuickPanelViewModel : BindNotify
         catch
         {
             readOnly = true;
-            Notice = Translate("无法读取 commands.json，命令库只读。", "Could not read commands.json. Library is read-only.");
+            SetNotice(static () => App.Translate("CouldNotReadCommandsJsonLibrary"));
         }
     }
 
@@ -130,6 +140,7 @@ internal sealed class QuickPanelViewModel : BindNotify
     internal void Relocalize()
     {
         store = store.Relocalize();
+        OnPropertyChanged(nameof(Notice));
         Refresh();
     }
 
@@ -211,7 +222,7 @@ internal sealed class QuickPanelViewModel : BindNotify
         catch
         {
             if (number == revision)
-                Notice = Translate("保存失败，请检查 config 目录权限。", "Save failed. Check config directory permissions.");
+                SetNotice(static () => App.Translate("SaveFailedCheckConfigDirectoryPermissions"));
         }
         return false;
     }
@@ -221,7 +232,7 @@ internal sealed class QuickPanelViewModel : BindNotify
     {
         if (remoteRead == null) return;
         UiCancellation.Request(remoteRead);
-        Notice = "";
+        SetNotice(null);
     }
 
     /// <summary>仅在用户结束拖动后持久化尺寸。</summary>
@@ -242,7 +253,7 @@ internal sealed class QuickPanelViewModel : BindNotify
             return;
         if (source.IsBuiltIn && source.Group != destination.Group)
         {
-            Notice = Translate("请先复制内置命令，再移动副本。", "Duplicate a built-in command before moving it to a different group.");
+            SetNotice(static () => App.Translate("DuplicateBuiltCommandBeforeMovingDifferent"));
             return;
         }
         var list = store.Commands.ToList();
@@ -269,7 +280,7 @@ internal sealed class QuickPanelViewModel : BindNotify
             return;
         }
         if (readOnly && action != "export") return;
-        Notice = "";
+        SetNotice(null);
         var selected = Selected;
         try
         {
@@ -284,10 +295,10 @@ internal sealed class QuickPanelViewModel : BindNotify
                 case "copy":
                 case "move":
                     if (action != "new" && selected == null) break;
-                    var source = action == "new" ? new QuickCommand { Group = selected?.Group ?? Translate("自定义", "Custom") } : selected!;
+                    var source = action == "new" ? new QuickCommand { Group = selected?.Group ?? App.Translate("自定义") } : selected!;
                     bool duplicate = action == "copy" || source.IsBuiltIn;
                     if (duplicate)
-                        source = source with { Id = Guid.NewGuid(), Name = source.Name + Translate(" 副本", " copy"), RequiresConfirmation = true, AllowBatch = false };
+                        source = source with { Id = Guid.NewGuid(), Name = App.Format("CopyNameFormat", source.Name), RequiresConfirmation = true, AllowBatch = false };
                     var editor = new QuickEditorViewModel(source, store.Commands, owner.Current, owner.ActivePackage);
                     if (ShowDialog?.Invoke(editor) != true || editor.Result is not { } item) break;
                     bool replace = !duplicate && action != "new";
@@ -303,18 +314,18 @@ internal sealed class QuickPanelViewModel : BindNotify
                     Commit(store with { Commands = store.Commands.Select(c => c.Id == selected.Id ? c with { Favorite = !c.Favorite } : c).ToArray() });
                     break;
                 case "delete" when selected != null:
-                    if (await dialogs.ConfirmAsync(Translate("移除快捷命令", "Remove command"), selected.ToString()))
+                    if (await dialogs.ConfirmAsync(App.Translate("移除快捷命令"), selected.ToString()))
                         Commit(store with { Commands = store.Commands.Where(c => c.Id != selected.Id).ToArray(), Recent = store.Recent.Except([selected.Id]).ToArray() });
                     break;
                 case "restore":
-                    if (await dialogs.ConfirmAsync(Translate("恢复内置命令", "Restore built-ins"), Translate("保留自定义命令，恢复所有内置项和默认顺序。", "Keep custom commands and restore built-ins in their original order.")))
+                    if (await dialogs.ConfirmAsync(App.Translate("恢复内置命令"), App.Translate("KeepCustomCommandsRestoreBuiltIns")))
                         Commit(store.Restore());
                     break;
                 case "export":
                     if (ChooseJson?.Invoke(true) is { } destination)
                     {
                         await store.ExportAsync(destination, token);
-                        Notice = Translate("命令库已导出。", "Command library exported.");
+                        SetNotice(static () => App.Translate("CommandLibraryExported"));
                     }
                     break;
                 case "import":
@@ -327,15 +338,16 @@ internal sealed class QuickPanelViewModel : BindNotify
                         {
                             int previous = store.Commands.Count;
                             Commit(store.Merge(incoming));
-                            Notice = Translate($"已导入 {store.Commands.Count - previous} 条，跳过重复项。", $"Imported {store.Commands.Count - previous}. Duplicates skipped.");
+                            int added = store.Commands.Count - previous;
+                            SetNotice(() => App.Format("ImportedDuplicatesSkippedFormat", added));
                         }
                     }
                     break;
             }
         }
-        catch (InvalidDataException ex) { Notice = ex.Message; }
+        catch (InvalidDataException ex) { ShowError(ex.Message); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch { Notice = Translate("操作失败，请检查文件格式及目录权限。", "Operation failed. Check file format and folder permissions."); }
+        catch { SetNotice(static () => App.Translate("OperationFailedCheckFileFormatFolder")); }
     }
 
     /// <summary>折叠分组、单击填入或双击执行。版本读取结束时重新检查同一主机、包与终端。</summary>
@@ -358,7 +370,7 @@ internal sealed class QuickPanelViewModel : BindNotify
         if (!store.Commands.Contains(command)) return false;
         if (owner.Terminal is not { CanEnterCommand: true } terminal)
         {
-            Notice = Translate("连接 SSH 并等待命令行就绪。", "Connect SSH and wait for the prompt.");
+            SetNotice(static () => App.Translate("ConnectSSHWaitPrompt"));
             return false;
         }
         resolving = true;
@@ -370,7 +382,7 @@ internal sealed class QuickPanelViewModel : BindNotify
             string version = "";
             if (command.RequiresVersion)
             {
-                Notice = Translate("正在读取当前版本…", "Reading current release…");
+                SetNotice(static () => App.Translate("ReadingCurrentRelease"));
                 if (preview) version = target.ReleaseVersion;
                 else
                 {
@@ -391,25 +403,29 @@ internal sealed class QuickPanelViewModel : BindNotify
                 }
             }
             if (token.IsCancellationRequested || owner.Terminal != terminal || terminal.Generation != generation ||
-                !ReferenceEquals(terminal.Server, target) || !store.Commands.Contains(command))
+                !ReferenceEquals(terminal.Server, target) || store.ResolvePending(command) is not { } current)
+            {
+                if (command.RequiresVersion) SetNotice(null);
                 return false;
+            }
+            command = current;
             string line = QuickTemplate.TerminalLine(command, target, package, version);
             if (!terminal.StageQuickCommand(command, line))
             {
-                Notice = Translate("请先处理当前输入或安装提示。", "Finish the current input or installer prompt first.");
+                SetNotice(static () => App.Translate("FinishCurrentInputOrInstallerPrompt"));
                 return false;
             }
             bool execute = run && command.IsTrustedReadOnly;
-            Notice = execute ? "" : Translate("已填入，请核对后按 Enter。", "Review the command and press Enter.");
+            SetNotice(execute ? null : static () => App.Translate("ReviewCommandPressEnter"));
             if (execute) await terminal.SendCommand.ExecuteAsync(null);
             if (!token.IsCancellationRequested && store.Recent.FirstOrDefault() != command.Id)
                 // 当前列表保持稳定。双击过程中重排序可能使第二次按下落到另一条命令。
                 Commit(store with { Recent = new[] { command.Id }.Concat(store.Recent).Distinct().Take(12).ToArray() }, false);
             return true;
         }
-        catch (InvalidDataException ex) { Notice = ex.Message; }
+        catch (InvalidDataException ex) { ShowError(ex.Message); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch { Notice = Translate("命令准备失败，请检查当前连接和部署目录。", "Could not prepare command. Check the connection and deployment directory."); }
+        catch { SetNotice(static () => App.Translate("CouldNotPrepareCommandCheckConnection")); }
         finally { resolving = false; }
         return false;
     }

@@ -59,7 +59,7 @@ internal sealed class TrayController : IDisposable
             callback = icon.HookWindow ?? PresentationSource.CurrentSources.OfType<HwndSource>()
                 .FirstOrDefault(source => !existing.Contains(source) && source.GetType().Name == "TrayHandler");
             if (!Available())
-                throw new InvalidOperationException(Translate("通知区域不可用，保留主窗口。", "Notification area unavailable. Keeping the window visible."));
+                throw new InvalidOperationException(App.Translate("NotificationAreaUnavailableKeepingWindowVisible"));
             callback!.AddHook(HandleBalloon);
             Refresh(null, EventArgs.Empty);
             timer.Start();

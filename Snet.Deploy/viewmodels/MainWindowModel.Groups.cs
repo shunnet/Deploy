@@ -14,6 +14,7 @@ internal sealed partial class MainWindowModel
     bool replacingProjects;
     ServerGroupNode? editingGroup;
     bool creatingGroup;
+    int? renameServerCount;
     IRelayCommand? toggleGroupsCommand;
     IRelayCommand? cancelGroupCommand;
     IAsyncRelayCommand? applyGroupCommand;
@@ -25,7 +26,7 @@ internal sealed partial class MainWindowModel
     public bool ListMode => !TreeMode;
 
     /// <summary>工具栏切换按钮的本地化描述。</summary>
-    public string ServerViewTip => TreeMode ? Translate("切换到列表", "Show list") : Translate("按项目和分组查看", "Show projects and groups");
+    public string ServerViewTip => TreeMode ? App.Translate("切换到列表") : App.Translate("按项目和分组查看");
 
     /// <summary>在原始服务器栏内切换显示方式。</summary>
     public IRelayCommand ToggleGroupsCommand => toggleGroupsCommand ??= new RelayCommand(ToggleGroups);
@@ -61,7 +62,7 @@ internal sealed partial class MainWindowModel
         }
         catch (Exception error) when (!closing)
         {
-            Log(Translate("分组偏好加载失败", "Could not load grouping preferences") + " · " + error.Message, "Warn");
+            Log(App.Translate("分组偏好加载失败") + " · " + error.Message, "Warn");
         }
     }
 
@@ -93,7 +94,7 @@ internal sealed partial class MainWindowModel
             {
                 saved = false;
                 if (!closing)
-                    Log(Translate("分组偏好保存失败", "Could not save grouping preferences") + " · " + error.Message, "Warn");
+                    Log(App.Translate("分组偏好保存失败") + " · " + error.Message, "Warn");
             }
         }
         return saved;
@@ -211,12 +212,17 @@ internal sealed partial class MainWindowModel
     /// <summary>就地编辑时提示完整范围或校验失败原因。</summary>
     public string GroupFeedback
     {
-        get => GetProperty(() => GroupFeedback) ?? "";
-        private set => SetProperty(() => GroupFeedback, value);
+        get => renameServerCount.HasValue ? App.Format("ServersInclHiddenEnterSaveEscFormat", renameServerCount.Value) : field ?? "";
+        private set
+        {
+            renameServerCount = null;
+            field = value;
+            OnPropertyChanged(nameof(GroupFeedback));
+        }
     }
 
     /// <summary>新增或移动时显示完整项目路径提示。</summary>
-    public string GroupPrompt => creatingGroup ? Translate("新建分组", "New group") : Translate("移动分组", "Move group");
+    public string GroupPrompt => creatingGroup ? App.Translate("新建分组") : App.Translate("移动分组");
 
     /// <summary>项目内新的目标路径。</summary>
     public string GroupInput
@@ -263,7 +269,7 @@ internal sealed partial class MainWindowModel
     {
         string name = node.RenameInput.Trim();
         if (name.Length == 0 || name.Contains('/') || name.Contains('\\') || node.RenameInput.Any(char.IsControl))
-            throw new InvalidDataException(Translate("请输入名称，不能包含路径分隔符或控制字符。", "Enter a name without path separators or control characters."));
+            throw new InvalidDataException(App.Translate("EnterNameWithoutPathSeparatorsOr"));
         return node.Parent is { CanEdit: true } parent ? parent.Location.Path + "/" + name : name;
     }
 
@@ -276,9 +282,8 @@ internal sealed partial class MainWindowModel
         EndGroupEdit();
         editingGroup = node;
         creatingGroup = false;
-        int count = items.Count(server => InMaintenanceGroup(server, node.Location));
-        GroupFeedback = Translate($"涉及 {count} 台服务器（含隐藏项） · Enter 保存，Esc 取消",
-            $"{count} servers incl. hidden · Enter to save, Esc to cancel");
+        renameServerCount = items.Count(server => InMaintenanceGroup(server, node.Location));
+        OnPropertyChanged(nameof(GroupFeedback));
         node.RenameInput = node.Title;
         node.IsRenaming = true;
         OnPropertyChanged(nameof(EditingName));
@@ -331,15 +336,14 @@ internal sealed partial class MainWindowModel
         if (node.Parent == null)
         {
             string next = change.Changes.Values.First().Project;
-            message = Translate($"删除项目「{node.Title}」？全部 {count} 台服务器及子分组将移到「{next}」，保留部署包关联。",
-                $"Delete project “{node.Title}”? All {count} servers and their groups will move to “{next}” with package assignments intact.");
+            message = App.Format("DeleteProjectAllServersTheirGroupsFormat", node.Title, count, next);
         }
         else
         {
             message = node.Location.Project + " / " + node.Location.Path +
-                Translate($"\n删除分组及子组，保留全部 {count} 台服务器并移到上级。", $"\nDelete this group and its children. Keep all {count} servers in the parent.");
+                App.Format("DeleteGroupItsChildrenKeepAllFormat", count);
         }
-        string title = node.Parent == null ? Translate("删除项目", "Delete project") : Translate("删除分组", "Delete group");
+        string title = node.Parent == null ? App.Translate("删除项目") : App.Translate("删除分组");
         if (await dialogs.ConfirmAsync(title, message) && IsActiveGroupNode(node))
             await PersistGroupsAsync(change);
     });
@@ -381,7 +385,7 @@ internal sealed partial class MainWindowModel
     async Task PersistGroupsAsync(ServerTreeChange change, bool revealEmptyGroup = false)
     {
         if (closing || batch != null || change.Changes.Keys.Any(IsBusy))
-            throw new InvalidOperationException(Translate("服务器忙，请等待任务完成。", "Servers are busy. Wait for these tasks to finish."));
+            throw new InvalidOperationException(App.Translate("ServersBusyWaitTheseTasksFinish"));
         string previousQuery = Query;
         var snapshot = items.Select(server => change.Changes.TryGetValue(server, out var path) ?
             server with { Project = path.Project, GroupPath = path.Path } : server).ToList();

@@ -42,8 +42,8 @@ internal sealed class QuickEditorViewModel : BindNotify
     public bool Review => Incoming.Length > 0;
 
     /// <summary>窗口标题。</summary>
-    public string Title => Review ? Translate($"审核导入 · {Incoming.Length} 条", $"Review import · {Incoming.Length}")
-        : Translate("快捷命令编辑器", "Quick command editor");
+    public string Title => Review ? App.Format("ReviewImportFormat", Incoming.Length)
+        : App.Translate("快捷命令编辑器");
 
     /// <summary>可复用的文件夹名称。</summary>
     public string[] Groups { get; } = [];
@@ -139,13 +139,13 @@ internal sealed class QuickEditorViewModel : BindNotify
     {
         get
         {
-            if (Command.Length == 0) return Translate("输入模板后显示预览。", "Enter a command to preview it.");
-            if (target == null) return Translate("选择服务器后可预览。", "Select a server to preview.");
+            if (Command.Length == 0) return App.Translate("EnterCommandPreview");
+            if (target == null) return App.Translate("SelectServerPreview");
             try
             {
                 var item = Draft();
                 var value = QuickTemplate.TerminalLine(item, target, packageName, "VERSION");
-                return item.RequiresVersion ? value + "\n" + Translate("VERSION 将在填入时读取。", "VERSION will be read when filling the command.") : value;
+                return item.RequiresVersion ? value + "\n" + App.Translate("VERSIONWillReadWhenFillingCommand") : value;
             }
             catch (InvalidDataException error) { return error.Message; }
         }
@@ -155,8 +155,8 @@ internal sealed class QuickEditorViewModel : BindNotify
     public string Note
     {
         get => GetProperty(() => Note) ?? (Review
-            ? Translate("仅添加模板，跳过重复项。导入后关闭批量并启用执行确认。", "Templates only. Skip duplicates. Confirmation on, batch off.")
-            : Translate("单行命令，变量放在引号外。请勿保存密码或令牌。", "One line. Keep variables outside quotes. Never save passwords or tokens."));
+            ? App.Translate("TemplatesOnlySkipDuplicatesConfirmationBatch")
+            : App.Translate("OneLineKeepVariablesOutsideQuotes"));
         private set => SetProperty(() => Note, value);
     }
 
@@ -181,13 +181,13 @@ internal sealed class QuickEditorViewModel : BindNotify
         {
             var item = Draft();
             if (item.Group.Length == 0 || item.Name.Length == 0)
-                throw new InvalidDataException(Translate("请输入分组和名称。", "Enter a group and name."));
+                throw new InvalidDataException(App.Translate("EnterGroupAndName"));
             if (library.Any(other => other.Id != item.Id && other.Group == item.Group && other.Name == item.Name))
-                throw new InvalidDataException(Translate("同一分组已存在这个名称。", "The group already has this command name."));
+                throw new InvalidDataException(App.Translate("GroupAlreadyHasCommandName"));
             if (target != null && new[] { target.Secret, target.SudoPassword }.Any(secret => secret.Length > 0 &&
                 new[] { item.Name, item.Group, item.Description, item.Command }.Any(value => value.Trim() == secret ||
                     secret.Length >= 4 && value.Contains(secret, StringComparison.Ordinal))))
-                throw new InvalidDataException(Translate("请勿在快捷命令中保存凭据。", "Do not store credentials in commands."));
+                throw new InvalidDataException(App.Translate("DoNotStoreCredentialsCommands"));
             new QuickCommandStore { Commands = [item] }.Validate();
             Result = item;
             return true;

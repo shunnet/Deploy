@@ -10,7 +10,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     readonly bool preview;
     readonly IDesktopDialogs desktop;
     readonly FileDialogs dialogs = new();
-    readonly Func<Target, string, Func<CancellationToken, Task<string>>, CancellationToken, Task<bool>> operate;
+    readonly Func<Target, TargetState, Func<CancellationToken, Task<string>>, CancellationToken, Task<bool>> operate;
     readonly Action<Target, string> log;
     readonly Action<Target> disconnected;
     readonly Action<FileBrowserViewModel, RemoteInstaller>? prepareInstall;
@@ -47,7 +47,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
     /// <param name="transferOwner">同一账号已有文件工作区时，提示在哪一行恢复原任务。</param>
     /// <param name="prepareInstall">将用户选中的安装文件交给同一服务器的命令台核对。</param>
     public FileBrowserViewModel(Target target, bool preview, IDesktopDialogs desktop,
-        Func<Target, string, Func<CancellationToken, Task<string>>, CancellationToken, Task<bool>> operate,
+        Func<Target, TargetState, Func<CancellationToken, Task<string>>, CancellationToken, Task<bool>> operate,
         Action<Target, string> log, Action<Target> disconnected, string? transferOwner = null,
         Action<FileBrowserViewModel, RemoteInstaller>? prepareInstall = null)
     {
@@ -184,20 +184,35 @@ internal sealed partial class FileBrowserViewModel : BindNotify
             var mount = TargetDisk;
             var reported = path == CurrentPath ? listing?.FreeBytes : null;
             var bytes = listingNewer ? reported ?? mount?.Volume?.Available : mount?.Volume?.Available ?? reported;
-            return bytes.HasValue ? Translate("可用 ", "Free ") + SizeText(bytes.Value) : "";
+            return bytes.HasValue ? App.Format("AvailableSpaceFormat", SizeText(bytes.Value)) : "";
         }
     }
 
     /// <summary>加载和空目录状态。</summary>
-    public string EmptyText => read != null || filter != null ? Translate("正在读取目录…", "Loading directory…") :
-        Entries.Length != 0 ? "" : Query.Length > 0 ? Translate("没有匹配项", "No matches") :
-        listing == null ? "" : Translate("此目录为空", "This folder is empty");
+    public string EmptyText => read != null || filter != null ? App.Translate("LoadingDirectory") :
+        Entries.Length != 0 ? "" : Query.Length > 0 ? App.Translate("没有匹配项") :
+        listing == null ? "" : App.Translate("此目录为空");
 
     /// <summary>地址或传输操作失败时展示具体原因。</summary>
     public string Message
     {
-        get => GetProperty(() => Message) ?? "";
-        private set => SetProperty(() => Message, value);
+        get => localMessage?.Invoke() ?? field ?? "";
+        private set
+        {
+            localMessage = null;
+            field = value;
+            OnPropertyChanged(nameof(Message));
+        }
+    }
+
+    Func<string>? localMessage;
+
+    /// <summary>更新文件面板的内置提示，切换语言时不重新读取目录或传输文件。</summary>
+    /// <param name="text">仅根据当前语言生成提示的函数。</param>
+    void SetLocalMessage(Func<string> text)
+    {
+        localMessage = text;
+        OnPropertyChanged(nameof(Message));
     }
 
     /// <summary>进入文件页时重新获取当前目录，不复用其他服务器的列表。</summary>
@@ -253,8 +268,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         if (transferOwner == null)
             await LoadPausedAsync();
         else
-            log(target, Translate($"同一 SSH 账户的历史断点已由「{transferOwner}」接管，请到该服务器行继续原任务。",
-                $"Previous transfers for this SSH account belong to [{transferOwner}]. Resume them in that server row."));
+            log(target, App.Format("PreviousTransfersSSHAccountBelongResumeFormat", transferOwner));
     }
 
     /// <summary>停止未完成的目录请求，避免旧请求覆盖新选择。</summary>
@@ -460,7 +474,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
                         ex is TimeoutException or Renci.SshNet.Common.SshOperationTimeoutException)
                     {
                         // 只重试本次目录查询。超时的通道即使 IsConnected 尚未变更也必须丢弃。
-                        Message = Translate("目录读取超时，正在重新连接…", "Directory read timed out. Reconnecting…");
+                        SetLocalMessage(static () => App.Translate("DirectoryReadTimedOutReconnecting"));
                     }
                     catch
                     {
@@ -588,7 +602,7 @@ internal sealed partial class FileBrowserViewModel : BindNotify
         {
             var path = "/";
             var depth = 0;
-            rows.Add(new(path, Translate("/  根目录", "/  Root"), PackIconKind.Harddisk, new(), CurrentPath == path));
+            rows.Add(new(path, App.Translate("Root"), PackIconKind.Harddisk, new(), CurrentPath == path));
             foreach (var name in CurrentPath.Split('/', StringSplitOptions.RemoveEmptyEntries))
             {
                 path = RemotePath.Child(path, name);

@@ -102,25 +102,25 @@ internal sealed class RuntimeInstallOutput
             line = line["dotnet-install:".Length..].TrimStart();
         return line switch
         {
-            "SNET_INSTALL:apt-update" => Translate("正在更新 APT 软件包索引", "Updating the APT package index"),
-            "SNET_INSTALL:apt-install" => Translate("正在安装系统依赖", "Installing system dependencies"),
-            "SNET_INSTALL:script" => Translate("正在下载 .NET 官方安装脚本", "Downloading the .NET install script"),
-            "SNET_INSTALL:sdk" => Translate("正在获取 .NET SDK 版本信息", "Resolving the .NET SDK version"),
-            "SNET_INSTALL:done" => Translate("安装命令已执行，等待退出状态", "Waiting for the installer exit status"),
+            "SNET_INSTALL:apt-update" => App.Translate("UpdatingAPTPackageIndex"),
+            "SNET_INSTALL:apt-install" => App.Translate("正在安装系统依赖"),
+            "SNET_INSTALL:script" => App.Translate("DownloadingNETInstallScript"),
+            "SNET_INSTALL:sdk" => App.Translate("ResolvingNETSDKVersion"),
+            "SNET_INSTALL:done" => App.Translate("WaitingInstallerExitStatus"),
             _ when line.StartsWith("Attempting to download", StringComparison.Ordinal) =>
-                Translate("正在下载 .NET SDK", "Downloading the .NET SDK"),
+                App.Translate("DownloadingNETSDK"),
             _ when line.StartsWith("Download attempt", StringComparison.Ordinal) =>
-                Translate(".NET SDK 下载未成功，安装器正在重试", "The installer is retrying the .NET SDK download"),
+                App.Translate("InstallerRetryingNETSDKDownload"),
             _ when line.StartsWith("Extracting archive", StringComparison.Ordinal) =>
-                Translate("正在解压 .NET SDK", "Extracting the .NET SDK"),
+                App.Translate("ExtractingNETSDK"),
             _ when line.StartsWith("Downloaded file size is ", StringComparison.Ordinal) &&
                 long.TryParse(line["Downloaded file size is ".Length..].Split(' ')[0], out var bytes) && bytes > 0 =>
-                Translate($"已下载 {bytes / 1048576d:F1} MiB，正在核对文件大小", $"Downloaded {bytes / 1048576d:F1} MiB. Checking file size"),
+                App.Format("DownloadedMiBCheckingFileSizeFormat", bytes / 1048576d),
             _ when line.StartsWith("Installed version is ", StringComparison.Ordinal) =>
-                Translate("正在检查 SDK 安装结果", "Checking the installed SDK"),
-            _ when line.StartsWith("Get:", StringComparison.Ordinal) => Translate("正在下载系统依赖", "Downloading system dependencies"),
-            _ when line.StartsWith("Unpacking ", StringComparison.Ordinal) => Translate("正在解包系统依赖", "Unpacking system dependencies"),
-            _ when line.StartsWith("Setting up ", StringComparison.Ordinal) => Translate("正在配置系统依赖", "Configuring system dependencies"),
+                App.Translate("CheckingInstalledSDK"),
+            _ when line.StartsWith("Get:", StringComparison.Ordinal) => App.Translate("正在下载系统依赖"),
+            _ when line.StartsWith("Unpacking ", StringComparison.Ordinal) => App.Translate("正在解包系统依赖"),
+            _ when line.StartsWith("Setting up ", StringComparison.Ordinal) => App.Translate("正在配置系统依赖"),
             _ => ""
         };
     }

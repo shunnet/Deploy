@@ -11,7 +11,7 @@ internal sealed partial class MainWindowModel
         {
             var t = new Target
             {
-                Name = Translate($"监控节点 {n:00}", $"Monitor {n:00}"),
+                Name = App.Format("MonitorFormat", n),
                 Host = $"192.168.10.{10 + n}",
                 Project = n <= 4 ? "Monitoring" : "Gateway",
                 Entry = "Monitor.dll",
@@ -23,7 +23,7 @@ internal sealed partial class MainWindowModel
                 Interrupted = n == 2,
                 LastDeployment = n switch { 1 => DeploymentOutcome.Running, 2 => DeploymentOutcome.Failed, _ => DeploymentOutcome.None },
                 SshVerified = n != 8,
-                State = n switch { 1 => "部署中", 2 => "部署失败", 8 => "离线", _ => "已连接" }
+                State = n switch { 1 => TargetState.Deploying, 2 => TargetState.DeploymentFailed, 8 => TargetState.Offline, _ => TargetState.Connected }
             };
             for (int i = 0; i < 90; i++)
                 t.History.Add(new Sample(35 + 10 * Math.Sin(i * .34) + 4 * Math.Cos(i * 1.23), 56 + 6 * Math.Sin(i * .2), 64, "216 / 512 GiB",
@@ -32,13 +32,13 @@ internal sealed partial class MainWindowModel
                 "AMD EPYC 7543P", 32, 64, TimeSpan.FromHours(77), t.History[^1]);
             items.Add(t);
         }
-        Log(Translate("监控节点 01 · 主机指纹已核对", "Monitor 01 · Host fingerprint verified"), "SSH", items[0]);
+        Log(App.Translate("Monitor01HostFingerprintVerified"), "SSH", items[0]);
         var context = new DeploymentLog(items[0].Name, "Monitor");
-        Log(context.Format(Translate("正在准备部署包", "Preparing package")), "Build", items[0]);
-        Log(new DeploymentLog(items[1].Name, "Gateway").Format(Translate("健康检查超时", "Health check timed out")), "Error", items[1]);
+        Log(context.Format(App.Translate("正在准备部署包")), "Build", items[0]);
+        Log(new DeploymentLog(items[1].Name, "Gateway").Format(App.Translate("健康检查超时")), "Error", items[1]);
         Log(context.Format(DeploymentLog.Uploading(24L << 20, 40L << 20, 6)), "SFTP", items[0]);
         Log(context.Format(DeploymentLog.Uploaded(40L << 20, 10)), "SFTP", items[0]);
-        Log(context.Format(Translate("安装并验证服务", "Installing and verifying service")), "Deploy", items[0]);
+        Log(context.Format(App.Translate("安装并验证服务")), "Deploy", items[0]);
 
     }
 

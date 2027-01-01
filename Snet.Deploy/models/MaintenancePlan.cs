@@ -14,6 +14,6 @@ internal sealed record MaintenancePlan(string Name, MaintenanceOptions Options, 
             || tasks.Any(task => !Enum.IsDefined(task)) || tasks.Distinct().Count() != tasks.Length
             || Options.Concurrency is < 1 or > 12 || Options.TimeoutSeconds is < 5 or > 600
             || Options.IntervalSeconds is < 0 or > 600 || Range is < 0 or > 3)
-            throw new InvalidDataException(Translate("运维方案无效，请核对任务和执行参数。", "Invalid maintenance plan. Check tasks and limits."));
+            throw new InvalidDataException(App.Translate("InvalidMaintenancePlanCheckTasksLimits"));
     }
 }

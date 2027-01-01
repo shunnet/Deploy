@@ -17,21 +17,21 @@ internal static class DeploymentDetailChecks
     /// <param name="check">测试宿主提供的断言及报告委托。</param>
     static void CheckPreflight(Action<bool, string> check)
     {
-        const string success = "架构、运行时、服务名和目录检查通过 / Architecture, runtime, unit and directory checked";
+        const string success = PreflightResult.Verified;
         const string error = "Permission denied / 拒绝访问\r\n\r\n/opt/snet/team A/current/Gateway.dll";
         var project = new PreflightResult("Monitor", "monitor.service", false, true, ".NET 11.0", success);
         var archive = new PreflightResult("Gateway", "gateway.service", true, true, ".NET 11.0", Error: error);
         check(project.Passed && !project.Failed && !project.IsPreview &&
-            project.RemoteText == Language.Translate("架构、运行时、服务名和目录检查通过", "Architecture, runtime, unit and directory checked"),
+            project.RemoteText == App.Translate("ArchitectureRuntimeUnitDirectoryChecked"),
             "Successful preflight shows the standard remote result in the current language only");
         check(!archive.Passed && archive.Failed && !archive.IsPreview && archive.Report.EndsWith(error, StringComparison.Ordinal) &&
             !archive.Report.Contains("monitor.service"), "Remote failure preserves multiline diagnostics and paths within one package");
         var local = archive with { SourceChecked = false, Runtime = "", Error = "Missing /tmp/Gateway.zip" };
-        check(local.Failed && !local.Passed && !local.IsPreview && local.SourceText == Language.Translate("ZIP 压缩包", "ZIP archive"),
+        check(local.Failed && !local.Passed && !local.IsPreview && local.SourceText == App.Translate("ZIPArchive"),
             "Local failure never claims the source was verified");
         var preview = project with { SourceChecked = false, RemoteResult = null };
         check(preview.IsPreview && !preview.Passed && !preview.Failed && preview.RemoteText.Length == 0 &&
-            preview.Status == Language.Translate("离线预览", "Offline preview"), "Offline previews do not claim actual checks");
+            preview.Status == App.Translate("离线预览"), "Offline previews do not claim actual checks");
         const string custom = "OK /opt/snet/Monitor\n/var/lib/monitor";
         check((project with { RemoteResult = custom }).RemoteText == custom, "Custom remote output keeps paths and line breaks");
 
@@ -42,11 +42,26 @@ internal static class DeploymentDetailChecks
             bound.CheckResults.SequenceEqual(server.CheckResults) && profile.Settings.CheckResults.Count == 0,
             "Rebinding a package keeps the server's ordered results without adding them to package settings");
         var json = JsonSerializer.SerializeToElement(bound);
-        check(!json.TryGetProperty(nameof(Target.Report), out _) && !json.TryGetProperty(nameof(Target.CheckResults), out _),
+        check(!json.TryGetProperty(nameof(Target.Report), out _) && !json.TryGetProperty(nameof(Target.CheckResults), out _) &&
+            !json.TryGetProperty(nameof(Target.Preflight), out _) && !json.TryGetProperty(nameof(Target.State), out _),
             "Transient diagnostics and results stay out of serialized server settings");
-        bound.Report = "已取消";
-        check(bound.CheckResults.Count == 0 && bound.Report == "已取消" && server.CheckResults.Count == 2,
+        bound.Preflight = new(PreflightState.Cancelled);
+        check(bound.CheckResults.Count == 0 && bound.Report == App.Translate("已取消") && server.CheckResults.Count == 2,
             "Changing the report clears only that target's stale preflight details");
+        bound.Preflight = new(PreflightState.Checking);
+        check(profile.Bind(bound).Preflight.State == PreflightState.Checking && bound.Report == App.Translate("预检中"),
+            "Package switching does not convert a pending operation into a translated diagnostic");
+        const string raw = "已取消\n\nLocal source check passed\n\n预检中";
+        bound.Report = raw;
+        check(bound.Preflight.State == PreflightState.Reported && profile.Bind(bound).Report == raw,
+            "Diagnostic text matching built-in status labels remains verbatim");
+        bound.Preflight = default;
+        check(bound.Report == App.Translate("尚未检查") && bound.Preflight.Detail == null && bound.CheckResults.Count == 0,
+            "Reconnection resets diagnostics and localized progress together");
+        check(Enum.GetValues<TargetState>().All(state => !string.IsNullOrWhiteSpace(state.Text())) &&
+            TargetState.EnableService.Text(true) == App.Translate("启用登录自启") &&
+            TargetState.DisableService.Text(false) == App.Translate("禁用开机自启"),
+            "All server operations have display labels and honor the service scope");
     }
 
     /// <summary>验证版本目录和版本号独立缺失，并检查脚本固定四行协议。</summary>
@@ -56,10 +71,10 @@ internal static class DeploymentDetailChecks
     {
         var slots = ReleaseRecord.Parse("releases/new\r\n1.2.3\r\nreleases/legacy\r\n-");
         check(slots.Length == 2 && slots[0].IsCurrent && slots[0].Number == "1.2.3" && slots[0].Path == "releases/new" &&
-            !slots[1].IsCurrent && slots[1].HasRelease && slots[1].Number == Language.Translate("版本号未知", "Unknown version") &&
+            !slots[1].IsCurrent && slots[1].HasRelease && slots[1].Number == App.Translate("版本号未知") &&
             slots[1].Description.Contains("releases/legacy"), "An older release without version metadata keeps its directory");
         var first = ReleaseRecord.Parse("releases/initial\n1.0.0\n-\n-");
-        check(!first[1].HasRelease && first[1].Number == Language.Translate("暂无记录", "No release") &&
+        check(!first[1].HasRelease && first[1].Number == App.Translate("暂无记录") &&
             first[1].Path.Length == 0 && !first[1].Description.Contains('\n'), "A first deployment has no previous directory");
         reject(() => ReleaseRecord.Parse("releases/new\n1.2.3\n-"), "Reject truncated release output");
         reject(() => ReleaseRecord.Parse("releases/new\n1.2.3\n-\n-\nextra"), "Reject unexpected release output");

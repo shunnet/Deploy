@@ -10,8 +10,8 @@ internal sealed record ProjectScope(string Key, string Label)
     /// <returns>全部项目选项以及每个真实项目各一个选项。</returns>
     internal static ProjectScope[] Create(IEnumerable<Target> targets) =>
         targets.Select(t => t.Project).Distinct(StringComparer.Ordinal)
-            .Select(name => new ProjectScope(name, name is "全部项目" or "All projects" ? Translate("项目 · ", "Project · ") + name : name))
-            .Prepend(new ProjectScope("", Translate("全部项目", "All projects"))).ToArray();
+            .Select(name => new ProjectScope(name, name is "全部项目" or "All projects" ? App.Format("ProjectNameFormat", name) : name))
+            .Prepend(new ProjectScope("", App.Translate("全部项目"))).ToArray();
 
     /// <summary>支持按文本显示的选择控件。</summary>
     /// <returns>项目显示名称。</returns>

@@ -5,6 +5,7 @@ internal sealed class NetworkEditorViewModel : BindNotify
 {
     private readonly Func<NetworkEditorViewModel, string, string, Task> submit;
     private string? editing;
+    private Func<string>? localError;
 
     /// <summary>创建网卡列表，刷新优先恢复上次所选接口，其次定位当前 SSH 网卡。</summary>
     /// <param name="snapshot">当前真实或离线模拟快照。</param>
@@ -66,13 +67,32 @@ internal sealed class NetworkEditorViewModel : BindNotify
     public bool Editing => editing != null;
 
     /// <summary>内联编辑用途。</summary>
-    public string EditLabel => editing == "" ? Translate("新增固定 IPv4", "Add static IPv4") : Translate("修改固定 IPv4", "Edit static IPv4");
+    public string EditLabel => editing == "" ? App.Translate("AddStaticAddressAction") : App.Translate("EditStaticIPv4");
 
-    /// <summary>本地校验或服务器返回的错误。</summary>
+    /// <summary>当前快照的校验结果或离线预览提示。</summary>
     public string Error
     {
         get => GetProperty(() => Error) ?? "";
-        set => SetProperty(() => Error, value);
+        private set => SetProperty(() => Error, value);
+    }
+
+    /// <summary>保留失败时的本地校验上下文，切换语言时不对后续尚未提交的输入重新校验。</summary>
+    /// <param name="resolve">仅读取当前快照和原始参数的本地提示生成函数，传空清除错误。</param>
+    internal void SetLocalError(Func<string>? resolve)
+    {
+        string message = resolve?.Invoke() ?? "";
+        localError = message.Length == 0 ? null : resolve;
+        Error = message;
+    }
+
+    /// <summary>刷新当前编辑器及网卡的本地文案，保留选中项、地址输入和编辑状态。</summary>
+    internal void Relocalize()
+    {
+        OnPropertyChanged(nameof(EditLabel));
+        if (localError != null)
+            Error = localError();
+        foreach (var device in Devices)
+            device.Relocalize();
     }
 
     /// <summary>添加一个新地址。</summary>
@@ -100,7 +120,7 @@ internal sealed class NetworkEditorViewModel : BindNotify
         var parts = address.Split('/');
         Ip = parts[0];
         Prefix = parts.Length == 2 ? parts[1] : "24";
-        Error = "";
+        SetLocalError(null);
         OnPropertyChanged(nameof(EditLabel));
         OnPropertyChanged(nameof(Editing));
     }
@@ -109,7 +129,8 @@ internal sealed class NetworkEditorViewModel : BindNotify
     private void Cancel()
     {
         editing = null;
-        Error = Ip = Prefix = "";
+        SetLocalError(null);
+        Ip = Prefix = "";
         OnPropertyChanged(nameof(Editing));
     }
 
@@ -119,7 +140,8 @@ internal sealed class NetworkEditorViewModel : BindNotify
     /// <returns>校验和提交任务。</returns>
     private Task SubmitAsync(string original, string replacement)
     {
-        Error = NetworkAddressRules.Validate(Snapshot, Selected.Info, original, replacement);
+        var adapter = Selected.Info;
+        SetLocalError(() => NetworkAddressRules.Validate(Snapshot, adapter, original, replacement));
         return Error == "" ? submit(this, original, replacement) : Task.CompletedTask;
     }
 }

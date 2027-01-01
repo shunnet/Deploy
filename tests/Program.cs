@@ -40,6 +40,7 @@ internal static class Program
         var root = Directory.CreateTempSubdirectory("snet-check-");
         try
         {
+            LocalizationChecks.Run(Require);
             NetworkInventoryChecks.Run();
             await ReleasePackageChecks.RunAsync(root.FullName, Require, Reject);
             PackageSourceChecks.Run(root.FullName, Require, Reject);
@@ -99,7 +100,7 @@ internal static class Program
             var second = PackageProfile.From(server with { Service = "worker", Folder = "/opt/snet/worker", ListenUrl = "http://0.0.0.0:7010" }, "Worker");
             var bound = server with { PackageIds = [first.Id, second.Id] };
             await ServerEditorChecks.RunAsync(bound, [first, second], Require);
-            var current = second.Bind(bound) with { LastDeployment = DeploymentOutcome.Failed, State = "预检通过", LastDeploymentError = "install" };
+            var current = second.Bind(bound) with { LastDeployment = DeploymentOutcome.Failed, State = TargetState.Ready, LastDeploymentError = "install" };
             var unrelated = PackageProfile.From(server, "Other");
             var unchanged = MainWindowModel.RebindPackages([current], [first, second, unrelated], [first, second, unrelated with { Name = "Renamed" }]).Single();
             Require(ReferenceEquals(unchanged, current) && unchanged.ActivePackageId == second.Id, "unrelated edit keeps exact server and active package");
@@ -107,7 +108,7 @@ internal static class Program
             Require(changed.SessionId == current.SessionId && changed.ActivePackageId == second.Id &&
                 changed.Service == second.Settings.Service && changed.PackageIds.SequenceEqual(bound.PackageIds) &&
                 changed.LastDeploymentError == "install", "linked edit preserves active service, deployment order and result");
-            var other = server with { SessionId = Guid.NewGuid(), Project = "All projects", State = "操作失败" };
+            var other = server with { SessionId = Guid.NewGuid(), Project = "All projects", State = TargetState.Failed };
             var scopes = ProjectScope.Create([other, current with { Project = "全部项目" }]);
             Require(scopes.Length == 3 && scopes.Select(scope => scope.Label).Distinct().Count() == 3 &&
                 scopes.Count(scope => scope.Key == "") == 1, "project named like all-projects cannot expand scope");

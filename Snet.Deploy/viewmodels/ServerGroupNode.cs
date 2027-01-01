@@ -29,6 +29,9 @@ internal sealed class ServerGroupNode : BindNotify
         DeleteCommand = new AsyncRelayCommand(() => owner.RemoveGroupAsync(this));
     }
 
+    /// <summary>原地刷新标题与在线计数，不重建节点或丢弃未完成的重命名。</summary>
+    internal void Relocalize() => OnPropertyChanged(string.Empty);
+
     /// <summary>分组标题和服务器行共用虚拟化列表。</summary>
     public bool IsGroup => true;
 
@@ -54,13 +57,13 @@ internal sealed class ServerGroupNode : BindNotify
     public string Title => Location.Path switch
     {
         "" => Location.Project,
-        "/" => Translate("未分组", "Ungrouped"),
+        "/" => App.Translate("未分组"),
         _ => Location.Path[(Location.Path.LastIndexOf('/') + 1)..]
     };
 
     /// <summary>鼠标悬停显示完整路径和拖动提示。</summary>
     public string Tip => Location.Project + (Parent == null ? "" : " / " + (CanEdit ? Location.Path : Title)) +
-        Translate("\n拖入同项目服务器以移动分组。", "\nDrop a server from this project to move it here.");
+        App.Translate("DropServerFromProjectMoveHere");
 
     /// <summary>节点图标。</summary>
     public PackIconKind Icon => Parent == null ? PackIconKind.FolderMultipleOutline :
@@ -103,8 +106,8 @@ internal sealed class ServerGroupNode : BindNotify
     }
 
     /// <summary>区分已有项目、命名分组及未分组设备的命名操作。</summary>
-    public string RenameTitle => Parent == null ? Translate("重命名项目", "Rename project") :
-        CanEdit ? Translate("重命名分组", "Rename group") : Translate("命名分组", "Name group");
+    public string RenameTitle => Parent == null ? App.Translate("重命名项目") :
+        CanEdit ? App.Translate("重命名分组") : App.Translate("命名分组");
 
     /// <summary>打开当前节点的菜单。</summary>
     public IRelayCommand MenuCommand { get; }
@@ -119,7 +122,7 @@ internal sealed class ServerGroupNode : BindNotify
     public IRelayCommand CancelCommand => owner.CancelGroupCommand;
 
     /// <summary>在线占当前筛选结果的台数。</summary>
-    public string CountText => Translate($"在线 {online} / {total}", $"{online} / {total} online");
+    public string CountText => App.Format("OnlineFormat", online, total);
 
     /// <summary>展开或折叠当前层级。</summary>
     public IRelayCommand ToggleCommand { get; }
@@ -141,21 +144,21 @@ internal sealed class ServerGroupNode : BindNotify
             return;
         var actions = new List<MenuAction>(6);
         if (CanCreate)
-            actions.Add(Action(nameof(PackIconKind.FolderPlusOutline), Parent == null ? Translate("新建分组", "New group") :
-                Translate("新建子分组", "New subgroup"), () => CreateCommand.Execute(null)));
+            actions.Add(Action(nameof(PackIconKind.FolderPlusOutline), Parent == null ? App.Translate("新建分组") :
+                App.Translate("新建子分组"), () => CreateCommand.Execute(null)));
         if (Location.Path == "/")
             actions.Add(Action(nameof(PackIconKind.PencilOutline), RenameTitle, () => RenameCommand.Execute(null)));
-        actions.Add(AsyncAction(nameof(PackIconKind.ServerPlus), Translate("添加服务器", "Add server"), () => owner.AddGroupServerAsync(this)));
+        actions.Add(AsyncAction(nameof(PackIconKind.ServerPlus), App.Translate("添加服务器"), () => owner.AddGroupServerAsync(this)));
         if (Location.Path != "/")
             actions.Add(Action(nameof(PackIconKind.PencilOutline), RenameTitle, () => RenameCommand.Execute(null)));
         if (Parent == null)
-            actions.Add(AsyncAction(nameof(PackIconKind.ContentCopy), Translate("复制项目名称", "Copy project name"), () => owner.CopyProjectAsync(this)));
+            actions.Add(AsyncAction(nameof(PackIconKind.ContentCopy), App.Translate("复制项目名称"), () => owner.CopyProjectAsync(this)));
         if (CanEdit)
-            actions.Add(Action(nameof(PackIconKind.FolderMoveOutline), Translate("移动分组", "Move group"), () => EditCommand.Execute(null)));
-        actions.Add(AsyncAction(nameof(PackIconKind.LightningBoltOutline), Translate("批量运维", "Batch maintenance"), () => owner.OpenGroupMaintenanceAsync(this)));
+            actions.Add(Action(nameof(PackIconKind.FolderMoveOutline), App.Translate("移动分组"), () => EditCommand.Execute(null)));
+        actions.Add(AsyncAction(nameof(PackIconKind.LightningBoltOutline), App.Translate("批量运维"), () => owner.OpenGroupMaintenanceAsync(this)));
         if (Location.Path != "/")
-            actions.Add(AsyncAction(nameof(PackIconKind.DeleteOutline), Parent == null ? Translate("删除项目", "Delete project") :
-                Translate("删除分组", "Delete group"), () => DeleteCommand.ExecuteAsync(null)));
+            actions.Add(AsyncAction(nameof(PackIconKind.DeleteOutline), Parent == null ? App.Translate("删除项目") :
+                App.Translate("删除分组"), () => DeleteCommand.ExecuteAsync(null)));
         Actions = actions;
         OnPropertyChanged(nameof(Actions));
         MenuOpen = true;

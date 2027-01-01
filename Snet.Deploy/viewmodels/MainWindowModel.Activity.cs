@@ -15,10 +15,10 @@ internal sealed partial class MainWindowModel
     public bool Follow => follow;
 
     /// <summary>暂停或恢复日志画面。</summary>
-    public string LogFollowHint => follow ? Translate("暂停日志滚动", "Pause log updates") : Translate("继续显示最新日志", "Resume log updates");
+    public string LogFollowHint => follow ? App.Translate("暂停日志滚动") : App.Translate("继续显示最新日志");
 
     /// <summary>当前的筛选范围及切换提示。</summary>
-    public string LogFilterHint => filterLog ? Translate("显示全部日志", "Show all logs") : Translate("只看当前服务器", "Show selected server only");
+    public string LogFilterHint => filterLog ? App.Translate("显示全部日志") : App.Translate("只看当前服务器");
 
     /// <summary>显示筛选状态的图标。</summary>
     public string LogFilterIcon => filterLog ? "Filter" : "FilterOutline";
@@ -55,7 +55,7 @@ internal sealed partial class MainWindowModel
         if (file == null)
             return;
         if (Path.GetExtension(file).ToLowerInvariant() is not (".txt" or ".log"))
-            throw new IOException(Translate("请选择 .txt 或 .log 文件", "Choose a .txt or .log file"));
+            throw new IOException(App.Translate("ChooseTxtOrLogFile"));
         var token = lifetime.Token;
         await Task.Run(() => File.WriteAllTextAsync(file, snapshot, token), token);
     }));

@@ -9,12 +9,12 @@ internal static class ServerGroups
     public static string Normalize(string value)
     {
         if (value is not { Length: <= 512 } || value.Any(char.IsControl))
-            throw new InvalidDataException(Translate("分组路径无效", "Invalid group path"));
+            throw new InvalidDataException(App.Translate("分组路径无效"));
         if (string.IsNullOrWhiteSpace(value))
             return "";
         var parts = value.Split('/', StringSplitOptions.TrimEntries);
         if (parts.Length > 8 || parts.Any(name => name is "" or "." or ".." || name.Length > 60 || name.Contains('\\')))
-            throw new InvalidDataException(Translate("分组用 / 分隔，最多 8 层，每层 1–60 字符。", "Use / between up to 8 groups, 1–60 characters each."));
+            throw new InvalidDataException(App.Translate("UseBetweenUp8Groups1"));
         return string.Join('/', parts);
     }
 
@@ -24,7 +24,7 @@ internal static class ServerGroups
     public static string[] ParseTags(string text)
     {
         if (text.Length > 2048)
-            throw new InvalidDataException(Translate("标签文本过长", "Tag list is too long"));
+            throw new InvalidDataException(App.Translate("标签文本过长"));
         var tags = text.Split([',', '，'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         ValidateTags(tags);
@@ -39,7 +39,7 @@ internal static class ServerGroups
             tags.Any(tag => tag is not { Length: > 0 and <= 40 } || tag.Trim() != tag || tag.Any(char.IsControl)
                 || tag.Contains(',') || tag.Contains('，')) ||
             tags.Distinct(StringComparer.OrdinalIgnoreCase).Count() != tags.Length)
-            throw new InvalidDataException(Translate("每台服务器最多 24 个不同标签，每个限 40 字符。", "Use up to 24 distinct tags, 40 characters each."));
+            throw new InvalidDataException(App.Translate("UseUp24DistinctTags40"));
     }
 
     /// <summary>主机绑定或读取外部清单时检查分组元数据。</summary>
@@ -47,7 +47,7 @@ internal static class ServerGroups
     public static void Validate(Target server)
     {
         if (Normalize(server.GroupPath) != server.GroupPath)
-            throw new InvalidDataException(Translate("分组名称两侧不能有空格。", "Group names must be trimmed."));
+            throw new InvalidDataException(App.Translate("GroupNamesMustTrimmed"));
         ValidateTags(server.Tags);
     }
 
@@ -59,7 +59,7 @@ internal static class ServerGroups
         var entries = groups?.Distinct().Take(2001).ToArray();
         if (entries is not { Length: <= 2000 } || entries.Any(group => group == null || string.IsNullOrWhiteSpace(group.Project)
             || string.IsNullOrEmpty(group.Path) || Normalize(group.Path) != group.Path))
-            throw new InvalidDataException(Translate("分组清单无效或超过 2000 组。", "Invalid group list or more than 2,000 groups."));
+            throw new InvalidDataException(App.Translate("InvalidGroupListOrMoreThan"));
         return entries;
     }
 

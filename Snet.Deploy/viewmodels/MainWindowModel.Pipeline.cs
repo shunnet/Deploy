@@ -31,11 +31,11 @@ internal sealed partial class MainWindowModel
     /// <returns>当前界面语言的阶段名称，尚未进入任何阶段时为空。</returns>
     static string? DeploymentStage(int stage) => stage switch
     {
-        1 => Translate("环境预检", "Preflight"),
-        2 => Translate("生成部署包", "Build ZIP"),
-        3 => Translate("上传", "Upload"),
-        4 => Translate("安装与验证", "Install and verify"),
-        5 => Translate("已部署", "Deployed"),
+        1 => App.Translate("环境预检"),
+        2 => App.Translate("生成部署包"),
+        3 => App.Translate("上传"),
+        4 => App.Translate("安装与验证"),
+        5 => App.Translate("已部署"),
         _ => null
     };
 

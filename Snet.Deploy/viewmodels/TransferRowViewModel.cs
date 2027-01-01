@@ -76,13 +76,13 @@ internal sealed class TransferRowViewModel(string path, bool folder, long? size 
     public bool Paused => State == "paused";
 
     /// <summary>在继续操作前显示原先选择的目标，避免用户误以为会传至当前目录。</summary>
-    public string ResumeHint => Paused ? Translate("继续传输到原目录", "Resume to original destination") + "\n" + RetryDestination : "";
+    public string ResumeHint => Paused ? App.Translate("继续传输到原目录") + "\n" + RetryDestination : "";
 
     /// <summary>右键立即上传不适用于下载记录、当前条目或已保存的断点。</summary>
     public bool CanSend => LocalDestination == null && !CanPause && !Paused;
 
     /// <summary>文件大小或目录类型。</summary>
-    public string Size => (progress?.Total ?? size) is { } length ? FileBrowserViewModel.SizeText(length) : Translate("文件夹", "Folder");
+    public string Size => (progress?.Total ?? size) is { } length ? FileBrowserViewModel.SizeText(length) : App.Translate("文件夹");
 
     /// <summary>当前传输进度百分比。</summary>
     public double Percent => progress is { Total: > 0 } value ? Math.Clamp(value.Completed * 100d / value.Total, 0, 100) : 0;
@@ -96,20 +96,20 @@ internal sealed class TransferRowViewModel(string path, bool folder, long? size 
     /// <summary>本地化状态或实时进度。</summary>
     public string Status => State switch
     {
-        "skipped" => Translate("已跳过", "Skipped"),
-        "partial" => Translate("部分跳过", "Partial"),
-        "done" => Translate("已完成", "Done"),
-        "failed" => Translate("失败", "Failed"),
-        "cancelled" => Translate("已取消", "Cancelled"),
-        "running" when progress == null => Translate("预检中", "Checking"),
-        "paused" when progress == null => Translate("已暂停", "Paused"),
+        "skipped" => App.Translate("已跳过"),
+        "partial" => App.Translate("部分跳过"),
+        "done" => App.Translate("已完成"),
+        "failed" => App.Translate("失败"),
+        "cancelled" => App.Translate("已取消"),
+        "running" when progress == null => App.Translate("预检中"),
+        "paused" when progress == null => App.Translate("已暂停"),
         "running" or "paused" => $"{Percent:0}%",
-        _ => Translate("等待中", "Queued")
+        _ => App.Translate("等待中")
     };
 
     /// <summary>悬停时显示源路径、当前文件、最终摘要或具体错误。</summary>
     public string Detail => RetryDestination == null ? Source :
-        (Paused ? Translate("已暂停，继续时使用原目标目录。", "Paused. Resume uses the original destination.") + "\n" : "") +
+        (Paused ? App.Translate("PausedResumeUsesOriginalDestination") + "\n" : "") +
         $"{Source} → {RetryDestination}" + (detail == null ? "" : "\n" + detail);
 
     /// <summary>更新传输状态，保留已统计的目录大小。</summary>

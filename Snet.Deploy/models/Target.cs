@@ -175,7 +175,7 @@ public sealed record Target
     [JsonIgnore] public string LastDeploymentError { get; set; } = "";
 
     /// <summary>列表展示的最近操作状态。</summary>
-    [JsonIgnore] public string State { get; set; } = "待连接";
+    [JsonIgnore] public TargetState State { get; set; } = TargetState.Pending;
 
     /// <summary>本次发布到达的阶段，零表示尚未开始。</summary>
     [JsonIgnore] public int Stage { get; set; }
@@ -183,22 +183,24 @@ public sealed record Target
     /// <summary>记录最近一次发布中断的阶段，其他操作不清除。</summary>
     [JsonIgnore] public bool Interrupted { get; set; }
 
-    /// <summary>
-    /// 最近一次预检的详细结果或操作错误。
-    /// </summary>
+    /// <summary>预检阶段和原始数据仅属于当前会话，切换部署包时原样保留。</summary>
+    [JsonIgnore] internal PreflightReport Preflight { get; set; }
+
+    /// <summary>最近一次预检报告。写入的原始诊断替代以前的逐包详情，不做翻译。</summary>
     [JsonIgnore]
     public string Report
     {
-        get => CheckResults.Count == 0 ? field : string.Join("\n\n", CheckResults.Select(item => item.Report));
-        set
-        {
-            field = value;
-            CheckResults = [];
-        }
-    } = "尚未检查";
+        get => Preflight.Text;
+        set => Preflight = new(PreflightState.Reported, Detail: value);
+    }
 
     /// <summary>当前主机最近一次完整预检的逐包结果，重新连接、取消或修改配置时随报告失效。</summary>
-    [JsonIgnore] internal IReadOnlyList<PreflightResult> CheckResults { get; set; } = [];
+    [JsonIgnore]
+    internal IReadOnlyList<PreflightResult> CheckResults
+    {
+        get => Preflight.Results ?? [];
+        set => Preflight = new(PreflightState.Reported, Results: value);
+    }
 
     /// <summary>
     /// 有序资源样本，切换真实服务器时重新采集。
@@ -238,8 +240,7 @@ public sealed record Target
     {
         string host = Host.Contains(':') ? $"[{Host}]" : Host;
         return $"{User}@{host}:{Port}\nSHA256:{fingerprint}\n\n" +
-            Translate("请与管理员核对指纹。确认后将使用当前凭据登录上述服务器。",
-                "Verify the fingerprint with the administrator. Confirm to sign in to this server with the current credentials.");
+            App.Translate("VerifyFingerprintAdministratorConfirmSignServer");
     }
 
     /// <summary>
@@ -255,14 +256,14 @@ public sealed record Target
     {
         ValidateConnection();
         if (!SshVerified || !Approved || string.IsNullOrWhiteSpace(Pin))
-            throw new InvalidOperationException(Translate("请先测试 SSH 连接并确认主机指纹。", "Test SSH and verify the host key first."));
+            throw new InvalidOperationException(App.Translate("TestSSHVerifyHostKeyFirst"));
     }
 
     /// <summary>只验证 SSH 端点和账户，允许在填写发布信息前测试连接。</summary>
     public void ValidateConnection()
     {
         if (!Match(Host, @"[a-zA-Z0-9.:_-]+") || Port is < 1 or > 65535 || !Match(User, "[a-z_][a-z0-9_-]*") || User == "root")
-            throw new InvalidDataException(Translate("请填写有效主机、端口和非 root 部署用户", "Enter a valid host, port and non-root deployment user"));
+            throw new InvalidDataException(App.Translate("EnterValidHostPortNonRoot"));
     }
 
     /// <summary>
@@ -273,15 +274,15 @@ public sealed record Target
         ValidateConnection();
         ServerGroups.Validate(this);
         if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Project) || string.IsNullOrWhiteSpace(Source))
-            throw new InvalidDataException(Translate("请填写服务器、项目、路径、主机、有效端口和非 root 部署用户", "Enter name, project, source, host, valid port and non-root deploy user"));
+            throw new InvalidDataException(App.Translate("EnterNameProjectSourceHostValid"));
         if (!Match(Service, "[A-Za-z0-9][A-Za-z0-9_-]{0,120}") || !Match(Entry, @"[A-Za-z0-9_][A-Za-z0-9_.-]*\.dll"))
-            throw new InvalidDataException(Translate("服务名只含字母、数字、横线和下划线，入口示例为 Monitor.dll", "Use letters, numbers, underscores or hyphens for the service, and an entry such as Monitor.dll"));
+            throw new InvalidDataException(App.Translate("UseLettersNumbersUnderscoresOrHyphens"));
         if (!Match(Folder, "(/(opt|srv|home|var/www))(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+") || Arch is not ("x64" or "arm64") || Net is < 6 or > 30)
-            throw new InvalidDataException(Translate("请指定 /opt、/srv、/home、/var/www 下的独立子目录和有效运行环境", "Choose a dedicated subdirectory in /opt, /srv, /home or /var/www and a valid runtime"));
+            throw new InvalidDataException(App.Translate("ChooseDedicatedSubdirectoryOptSrvHome"));
         ValidateStartup();
         if (HealthUrl != "" && (!Match(HealthUrl, @"https?://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?(/[A-Za-z0-9_./-]*)?") ||
             !Uri.TryCreate(HealthUrl, UriKind.Absolute, out var health) || health.Port is < 1 or > 65535))
-            throw new InvalidDataException(Translate("健康检查仅支持 localhost 或 127.0.0.1 的 HTTP(S) 地址，端口范围 1–65535", "Use HTTP(S) on localhost or 127.0.0.1 with port 1–65535"));
+            throw new InvalidDataException(App.Translate("UseHTTPSLocalhostOr127"));
     }
 
     /// <summary>验证单行部署参数，拒绝换行尾缀。</summary>
@@ -302,17 +303,17 @@ public sealed record Target
     {
         if (UnitDescription == null || UnitDescription != "" && !Match(UnitDescription, @"[\p{L}\p{N} ._:/()-]+") ||
             RestartSeconds is < 0 or > 86400 || !Match(Entry, @"[A-Za-z0-9_][A-Za-z0-9_.-]*\.dll"))
-            throw new InvalidDataException(Translate("请检查服务说明、入口 DLL 和重启间隔（0–86400 秒）", "Check description, DLL and restart delay (0–86400 s)"));
+            throw new InvalidDataException(App.Translate("CheckDescriptionDLLRestartDelay0"));
         if (DotnetPath != "" && !Match(DotnetPath, @"(/[A-Za-z0-9_.-]+)*/dotnet") ||
             ReleaseVersion != "" && !ValidVersion(ReleaseVersion) ||
             Arguments != "" && !Match(Arguments, @"[A-Za-z0-9_:./=,+@ -]+"))
-            throw new InvalidDataException(Translate("请检查 dotnet 路径、版本和参数，不支持 shell 表达式", "Check runtime, version and arguments. No shell syntax."));
+            throw new InvalidDataException(App.Translate("CheckRuntimeVersionArgumentsNoShell"));
         if (ListenUrl is not { Length: < 512 } || ListenUrl != "" && ListenUrl.Split(';').Any(address => ParseListener(address) == null))
-            throw new InvalidDataException(Translate("请填写有效监听地址和端口，如 http://0.0.0.0:7000，多个地址用分号分隔", "Use a URL and port, e.g. http://0.0.0.0:7000. Separate URLs with semicolons."));
+            throw new InvalidDataException(App.Translate("UseURLPortEGHttp"));
         if (EnvironmentLines is not { Length: <= 4096 } || EnvironmentLines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Any(line =>
             !Match(line, @"[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_:/.,+=@ -]*") ||
             Regex.IsMatch(line.Split('=')[0], "(?i)password|secret|token|privatekey|apikey|^ASPNETCORE_URLS$")))
-            throw new InvalidDataException(Translate("环境变量每行 NAME=value，仅限非敏感值。监听地址使用 ASPNETCORE_URLS。", "Use one non-secret NAME=value per line. Use ASPNETCORE_URLS for the listen URL."));
+            throw new InvalidDataException(App.Translate("UseOneNonSecretNAMEValue"));
     }
 
     /// <summary>
@@ -328,11 +329,11 @@ public sealed record Target
         token.ThrowIfCancellationRequested();
         Validate();
         if (!SourceInfo.IsLocalPath(Source) || !File.Exists(Source))
-            throw new FileNotFoundException(Translate("项目或 ZIP 不存在，请重新选择本机路径", "Project or ZIP missing. Select a local file."));
+            throw new FileNotFoundException(App.Translate("ProjectOrZIPMissingSelectLocal"));
         if (IsZip)
             return Package.Check(Source, Entry, Net, token);
         if (!Source.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(Translate("请选择 .csproj 或 .zip", "Choose a .csproj or .zip"));
+            throw new InvalidDataException(App.Translate("ChooseCsprojOrZip"));
         return false;
     }
 }

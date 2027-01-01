@@ -56,11 +56,11 @@ public sealed record PackageOverride
         if (environment != null)
         {
             if (environment.Length > 4096)
-                throw new InvalidDataException(Translate("专属环境变量不能超过 4096 个字符", "Environment overrides cannot exceed 4096 characters"));
+                throw new InvalidDataException(App.Translate("EnvironmentOverridesCannotExceed4096Characters"));
             var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (var line in environment.Split('\n', StringSplitOptions.RemoveEmptyEntries))
                 if (!names.Add(line.Split('=', 2)[0]))
-                    throw new InvalidDataException(Translate("专属环境变量名称不能重复", "Duplicate variable name in server overrides"));
+                    throw new InvalidDataException(App.Translate("专属环境变量名称不能重复"));
         }
         return settings with
         {
@@ -83,12 +83,12 @@ public sealed record PackageOverride
         if (ListenHost == null && ListenPort == null)
             return urls;
         if (urls == null || urls.Length == 0 && (ListenHost == null || ListenPort == null))
-            throw new InvalidDataException(Translate("部署包没有监听地址，请同时设置启动 IP 和端口", "Set both host and port when the package has no listener"));
+            throw new InvalidDataException(App.Translate("SetBothHostPortWhenPackage"));
         var parts = urls.Split(';', 2);
         var first = Target.ParseListener(parts[0]);
         var endpoint = $"{first?.Scheme ?? "http"}://{ListenHost ?? first?.Host}:{ListenPort ?? first?.Port}";
         if (urls.Length != 0 && first == null || Target.ParseListener(endpoint) is not { } listener)
-            throw new InvalidDataException(Translate("请检查启动 IP 和端口（1–65535）", "Check the listen host and port (1–65535)"));
+            throw new InvalidDataException(App.Translate("CheckListenHostPort165535"));
         if (parts.Length == 1)
             return endpoint;
         // DeploymentIndex 校验服务之间的占用。首地址变化时还要与本服务未修改的地址比较。
@@ -97,7 +97,7 @@ public sealed record PackageOverride
             var other = Target.ParseListener(value);
             if (other == null || listener.Port == other.Port && (listener.Host == "0.0.0.0" || other.Host == "0.0.0.0" ||
                 listener.Host == other.Host || listener.IsLoopback && other.IsLoopback))
-                throw new InvalidDataException(Translate("请检查部署包的其他监听地址，不能与首地址冲突", "Check the remaining listeners for conflicts with the first URL"));
+                throw new InvalidDataException(App.Translate("CheckRemainingListenersConflictsFirstURL"));
         }
         return endpoint + ";" + parts[1];
     }

@@ -22,13 +22,13 @@ internal sealed class RemoteNameViewModel : BindNotify
     public string Parent { get; }
 
     /// <summary>本次操作对应的窗口标题与确认按钮提示。</summary>
-    public string Title => extract ? Translate("解压到新文件夹", "Extract to new folder") :
-        string.IsNullOrEmpty(original) ? Translate("新建文件夹", "New folder") : Translate("重命名", "Rename");
+    public string Title => extract ? App.Translate("解压到新文件夹") :
+        string.IsNullOrEmpty(original) ? App.Translate("新建文件夹") : App.Translate("重命名");
 
     /// <summary>显示操作对象和新目录约束，避免将解压误认为重命名。</summary>
     public string Hint => extract
-        ? Translate($"保留 {original}，不覆盖同名文件或文件夹。", $"Keep {original}. Existing files and folders will not be replaced.")
-        : Translate("只填写名称，不能包含路径。", "Enter a name without a path.");
+        ? App.Format("KeepExistingFilesFoldersWillNotFormat", original)
+        : App.Translate("EnterNameWithoutPath");
 
     /// <summary>保留名称中合法的空格，校验时与传输逻辑使用相同的远端路径规则。</summary>
     public string Name

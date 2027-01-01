@@ -26,7 +26,7 @@ internal static class WorkspaceRestore
             {
                 token.ThrowIfCancellationRequested();
                 if (content.IsEmpty || content.Length > WorkspaceBackup.Limit(name))
-                    throw new InvalidDataException(Translate("配置名称或长度无效。", "Invalid setting name or length."));
+                    throw new InvalidDataException(App.Translate("InvalidSettingNameOrLength"));
                 string target = Path.Combine(root, name);
                 string parent = Path.GetDirectoryName(target)!;
                 Directory.CreateDirectory(parent);
@@ -35,7 +35,7 @@ internal static class WorkspaceRestore
                 if (WorkspaceBackup.CheckPath(target))
                 {
                     if (Directory.Exists(target))
-                        throw new IOException(Translate("目标配置路径已被目录占用。", "A directory occupies a configuration file path."));
+                        throw new IOException(App.Translate("DirectoryOccupiesConfigurationFilePath"));
                     original = Path.Combine(root, backups, name);
                     Directory.CreateDirectory(Path.GetDirectoryName(original)!);
                     TransferStore.RejectLinks(Path.GetDirectoryName(original)!);
@@ -78,8 +78,7 @@ internal static class WorkspaceRestore
                 catch (UnauthorizedAccessException ex) { failures.Add(ex); }
             }
             if (failures.Count > 0)
-                throw new IOException(Translate("配置回退不完整，请检查原件目录：", "Rollback incomplete. Check original files in ") +
-                    Path.Combine(root, backups), new AggregateException([error, .. failures]));
+                throw new IOException(App.Format("IncompleteRollbackFormat", Path.Combine(root, backups)), new AggregateException([error, .. failures]));
             throw;
         }
         finally

@@ -37,9 +37,7 @@ internal sealed partial class TrayMenu
     /// <summary>仅在鼠标悬停托盘图标时显示的统计文本。</summary>
     /// <param name="status">本地状态计数。</param>
     /// <returns>单行状态摘要。</returns>
-    internal static string Summary(TrayStatus status) => Translate(
-        $"在线 {status.Online}/{status.Total}   ·   部署 {status.Deploying}   ·   传输 {status.Transferring}   ·   异常 {status.Failed}",
-        $"{status.Online}/{status.Total} online   ·   {status.Deploying} deploying   ·   {status.Transferring} transfers   ·   {status.Failed} alerts");
+    internal static string Summary(TrayStatus status) => App.Format("OnlineDeployingTransfersAlertsFormat", status.Online, status.Total, status.Deploying, status.Transferring, status.Failed);
 
     /// <summary>在打开菜单时重建顶层，避免隐藏时持有过期服务器对象。</summary>
     internal void Build()
@@ -52,14 +50,14 @@ internal sealed partial class TrayMenu
         var top = Item(Symbol.Desktop20, model.Version, window.RestoreFromTray);
         top.Header = new TextBlockEx { Text = model.Version, FontWeight = FontWeights.SemiBold, FontSize = 14 };
         Root.Items.Add(top);
-        Root.Items.Add(Item(Symbol.Window20, Translate("显示主窗口", "Show main window"), window.RestoreFromTray));
+        Root.Items.Add(Item(Symbol.Window20, App.Translate("显示主窗口"), window.RestoreFromTray));
         Root.Items.Add(Divider());
-        Root.Items.Add(Branch(Symbol.Server20, Translate("服务器", "Servers"), Servers, model.TrayServers.Count > 0));
-        Root.Items.Add(Branch(Symbol.Box20, Translate("部署包", "Packages"), Packages, model.PackageRows.Count > 0));
-        Root.Items.Add(Branch(Symbol.CloudArrowUp20, Translate("部署任务", "Deployments"), list => Tasks(list, true)));
-        Root.Items.Add(Branch(Symbol.ArrowSwap20, Translate("文件传输", "File transfers"), list => Tasks(list, false)));
-        Root.Items.Add(Action(Symbol.Flash20, Translate("批量运维", "Batch maintenance"), () => model.MaintenanceCommand.ExecuteAsync(null)));
-        Root.Items.Add(Item(Symbol.TextBulletListLtr20, Translate("运行日志", "Activity log"), () =>
+        Root.Items.Add(Branch(Symbol.Server20, App.Translate("服务器"), Servers, model.TrayServers.Count > 0));
+        Root.Items.Add(Branch(Symbol.Box20, App.Translate("部署包"), Packages, model.PackageRows.Count > 0));
+        Root.Items.Add(Branch(Symbol.CloudArrowUp20, App.Translate("部署任务"), list => Tasks(list, true)));
+        Root.Items.Add(Branch(Symbol.ArrowSwap20, App.Translate("FileTransfers"), list => Tasks(list, false)));
+        Root.Items.Add(Action(Symbol.Flash20, App.Translate("批量运维"), () => model.MaintenanceCommand.ExecuteAsync(null)));
+        Root.Items.Add(Item(Symbol.TextBulletListLtr20, App.Translate("运行日志"), () =>
         {
             window.RestoreFromTray();
             if (window.Content is Workbench workbench)
@@ -69,10 +67,10 @@ internal sealed partial class TrayMenu
             }
         }));
         Root.Items.Add(Divider());
-        Root.Items.Add(Setting(Translate("消息通知", "Notifications"), model.TraySettings.Notifications, p => p with { Notifications = !p.Notifications }));
-        Root.Items.Add(Branch(Symbol.Settings20, Translate("托盘设置", "Tray settings"), Settings));
+        Root.Items.Add(Setting(App.Translate("消息通知"), model.TraySettings.Notifications, p => p with { Notifications = !p.Notifications }));
+        Root.Items.Add(Branch(Symbol.Settings20, App.Translate("托盘设置"), Settings));
         Root.Items.Add(Divider());
-        Root.Items.Add(Item(Symbol.Power20, Translate("退出程序", "Exit"), window.ExitFromTray));
+        Root.Items.Add(Item(Symbol.Power20, App.Translate("退出程序"), window.ExitFromTray));
     }
 
     /// <summary>更新展开中的进度，不重建悬停项或抢占键盘焦点。</summary>
@@ -149,7 +147,7 @@ internal sealed partial class TrayMenu
             catch (Exception error) { model.TrayWarning(error.Message); }
             if (branch.Items.Count == previous)
             {
-                var empty = Item(Symbol.Info20, Translate("暂无记录", "No items"));
+                var empty = Item(Symbol.Info20, App.Translate("NoItems"));
                 empty.IsEnabled = false;
                 branch.Items.Add(empty);
             }
@@ -200,18 +198,18 @@ internal sealed partial class TrayMenu
     void Settings(ItemCollection list)
     {
         var s = model.TraySettings;
-        list.Add(Setting(Translate("关闭到托盘", "Close to tray"), s.CloseToTray, p => p with { CloseToTray = !p.CloseToTray }));
-        list.Add(Setting(Translate("最小化到托盘", "Minimize to tray"), s.MinimizeToTray, p => p with { MinimizeToTray = !p.MinimizeToTray }));
-        list.Add(Setting(Translate("动态状态图标", "Dynamic status badge"), s.DynamicIcon, p => p with { DynamicIcon = !p.DynamicIcon }));
+        list.Add(Setting(App.Translate("关闭到托盘"), s.CloseToTray, p => p with { CloseToTray = !p.CloseToTray }));
+        list.Add(Setting(App.Translate("最小化到托盘"), s.MinimizeToTray, p => p with { MinimizeToTray = !p.MinimizeToTray }));
+        list.Add(Setting(App.Translate("动态状态图标"), s.DynamicIcon, p => p with { DynamicIcon = !p.DynamicIcon }));
         list.Add(Divider());
-        list.Add(Setting(Translate("登录 Windows 时启动", "Start at Windows sign-in"), s.StartWithWindows, p => p with { StartWithWindows = !p.StartWithWindows }));
-        list.Add(Setting(Translate("启动时隐藏主窗口", "Start hidden"), s.StartHidden, p => p with { StartHidden = !p.StartHidden }));
-        list.Add(Setting(Translate("单实例运行（下次启动生效）", "Single instance (next launch)"), s.SingleInstance, p => p with { SingleInstance = !p.SingleInstance }));
+        list.Add(Setting(App.Translate("StartWindowsSign"), s.StartWithWindows, p => p with { StartWithWindows = !p.StartWithWindows }));
+        list.Add(Setting(App.Translate("启动时隐藏主窗口"), s.StartHidden, p => p with { StartHidden = !p.StartHidden }));
+        list.Add(Setting(App.Translate("SingleInstanceNextLaunch"), s.SingleInstance, p => p with { SingleInstance = !p.SingleInstance }));
         list.Add(Divider());
-        list.Add(Setting(Translate("部署成功通知", "Deployment succeeded"), s.NotifyDeploymentSuccess, p => p with { NotifyDeploymentSuccess = !p.NotifyDeploymentSuccess }));
-        list.Add(Setting(Translate("部署失败通知", "Deployment failed"), s.NotifyDeploymentFailure, p => p with { NotifyDeploymentFailure = !p.NotifyDeploymentFailure }));
-        list.Add(Setting(Translate("文件传输通知", "File transfers"), s.NotifyTransfer, p => p with { NotifyTransfer = !p.NotifyTransfer }));
-        list.Add(Setting(Translate("连接中断通知", "Disconnected"), s.NotifyDisconnect, p => p with { NotifyDisconnect = !p.NotifyDisconnect }));
-        list.Add(Setting(Translate("连接恢复通知", "Reconnected"), s.NotifyReconnect, p => p with { NotifyReconnect = !p.NotifyReconnect }));
+        list.Add(Setting(App.Translate("部署成功通知"), s.NotifyDeploymentSuccess, p => p with { NotifyDeploymentSuccess = !p.NotifyDeploymentSuccess }));
+        list.Add(Setting(App.Translate("部署失败通知"), s.NotifyDeploymentFailure, p => p with { NotifyDeploymentFailure = !p.NotifyDeploymentFailure }));
+        list.Add(Setting(App.Translate("文件传输通知"), s.NotifyTransfer, p => p with { NotifyTransfer = !p.NotifyTransfer }));
+        list.Add(Setting(App.Translate("连接中断通知"), s.NotifyDisconnect, p => p with { NotifyDisconnect = !p.NotifyDisconnect }));
+        list.Add(Setting(App.Translate("连接恢复通知"), s.NotifyReconnect, p => p with { NotifyReconnect = !p.NotifyReconnect }));
     }
 }

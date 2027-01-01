@@ -13,7 +13,7 @@ internal sealed record ServerTreeChange(Dictionary<Target, ServerGroupPath> Chan
     internal static string DetachedProject(IReadOnlyList<Target> items, IReadOnlyCollection<ServerGroupPath> directory)
     {
         var names = items.Select(item => item.Project).Concat(directory.Select(group => group.Project)).ToHashSet(StringComparer.Ordinal);
-        string title = Translate("未指定项目", "Unassigned");
+        string title = App.Translate("Unassigned");
         string candidate = title;
         for (int suffix = 2; names.Contains(candidate); suffix++)
             candidate = $"{title} ({suffix})";
@@ -33,7 +33,7 @@ internal sealed record ServerTreeChange(Dictionary<Target, ServerGroupPath> Chan
     {
         var paths = ProjectPaths(items, directory, source.Project);
         if (string.IsNullOrWhiteSpace(source.Project) || !paths.Contains(source.Path))
-            throw new InvalidDataException(Translate("项目或分组已不存在，请重新选择。", "The project or group no longer exists. Select it again."));
+            throw new InvalidDataException(App.Translate("ProjectOrGroupNoLongerExists"));
 
         if (!create && source.Path == "")
             return RenameProject(items, directory, collapsed, source.Project, destination ?? DetachedProject(items, directory));
@@ -106,13 +106,12 @@ internal sealed record ServerTreeChange(Dictionary<Target, ServerGroupPath> Chan
     {
         string name = destination.Trim();
         if (name is "" or "." or ".." || name.Contains('/') || name.Contains('\\') || destination.Any(char.IsControl))
-            throw new InvalidDataException(Translate("请输入有效项目名，不能包含路径分隔符或控制字符。",
-                "Enter a valid project name without path separators or control characters."));
+            throw new InvalidDataException(App.Translate("EnterValidProjectNameWithoutPath"));
         var changes = new Dictionary<Target, ServerGroupPath>(ReferenceEqualityComparer.Instance);
         if (name == project)
             return new(changes, [.. directory], [.. collapsed]);
         if (items.Any(item => item.Project == name) || directory.Any(group => group.Project == name))
-            throw new InvalidDataException(Translate("此项目已存在，请使用其他名称。", "This project already exists. Choose another name."));
+            throw new InvalidDataException(App.Translate("ProjectAlreadyExistsChooseAnotherName"));
         foreach (var item in items.Where(item => item.Project == project))
             changes.Add(item, new(name, item.GroupPath));
         var groups = directory.Select(group => group.Project == project ? group with { Project = name } : group);
@@ -129,19 +128,19 @@ internal sealed record ServerTreeChange(Dictionary<Target, ServerGroupPath> Chan
     static void ValidateGroup(HashSet<string> paths, string source, string? path, bool create)
     {
         if (source == "/" && (create || path == null || path.Contains('/')))
-            throw new InvalidDataException(Translate("请为未分组设备输入一个一级分组名称。", "Enter one top-level group name for ungrouped servers."));
+            throw new InvalidDataException(App.Translate("EnterOneTopLevelGroupName"));
         if (path == "" || create && path == null)
-            throw new InvalidDataException(Translate("分组名称不能为空。", "Enter a group name."));
+            throw new InvalidDataException(App.Translate("EnterGroupName"));
         if (path == null)
             return;
         if (ServerGroups.Contains(path, "未分组") || ServerGroups.Contains(path, "Ungrouped"))
-            throw new InvalidDataException(Translate("未分组是系统保留名称，请使用其他名称。", "Ungrouped is reserved. Choose another name."));
+            throw new InvalidDataException(App.Translate("UngroupedReservedChooseAnotherName"));
         if (create && source != "" && !ServerGroups.Contains(path, source))
-            throw new InvalidDataException(Translate("请在选中的分组下创建子组。", "Create the subgroup under the selected group."));
+            throw new InvalidDataException(App.Translate("CreateSubgroupUnderSelectedGroup"));
         if (!create && ServerGroups.Contains(path, source))
-            throw new InvalidDataException(Translate("不能移到自身下级。", "A group cannot move into its own subtree."));
+            throw new InvalidDataException(App.Translate("GroupCannotMoveIntoItsOwn"));
         if (paths.Contains(path))
-            throw new InvalidDataException(Translate("同一项目内已存在此分组。", "This group already exists in the project."));
+            throw new InvalidDataException(App.Translate("GroupAlreadyExistsProject"));
     }
 
     /// <summary>迁移仍存在的折叠节点，移除已删除子树的状态。新增或移动后展开通往目标的上级节点。</summary>

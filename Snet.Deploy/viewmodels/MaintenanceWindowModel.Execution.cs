@@ -123,7 +123,7 @@ internal sealed partial class MaintenanceWindowModel
             return;
         active!.Cancel();
         OnPropertyChanged(nameof(CanStop));
-        Notice = Translate("正在取消，请等待已派发任务返回。", "Canceling. Waiting for active tasks.");
+        Notice = App.Translate("CancelingWaitingActiveTasks");
     }
 
     /// <summary>重试必须重新解析设备关联和资格，只送出失败项，保持其他项的成功结果不被重放。</summary>
@@ -151,18 +151,18 @@ internal sealed partial class MaintenanceWindowModel
         bool started = false;
         try
         {
-            Notice = Translate("正在准备任务…", "Preparing tasks…");
+            Notice = App.Translate("PreparingTasks");
             var options = retry ? lastOptions! : Capture();
             var steps = retry ? RetrySteps(options) : engine.Plan(Targets.Checked, options);
             if (steps.Count == 0)
-                throw new InvalidOperationException(Translate("没有匹配的任务。", "No matching tasks."));
+                throw new InvalidOperationException(App.Translate("NoMatchingTasks"));
             steps = await engine.PrepareAsync(steps, options, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             bool confirm = retry || Targets.HiddenCount > 0 ||
                 steps.Any(step => step.SkipReason.Length == 0 && (step.RequiresConfirmation || step.Task == MaintenanceTask.QuickCommand));
             if (confirm && ConfirmExecution?.Invoke(steps, options) != true)
             {
-                Notice = Translate("已取消审核，未执行。", "Review canceled. Nothing was run.");
+                Notice = App.Translate("ReviewCanceledNothingRun");
                 return;
             }
             cancellation.Token.ThrowIfCancellationRequested();
@@ -172,13 +172,13 @@ internal sealed partial class MaintenanceWindowModel
             logLines.Clear();
             logLength = 0;
             AppendLog(ActivityLog.Format("Info", DateTimeOffset.Now,
-                Translate($"开始执行，共 {steps.Count} 项。", $"Batch started with {steps.Count} steps.")));
+                App.Format("BatchStartedStepsFormat", steps.Count)));
             Results.Clear();
             Selected = null;
             total = steps.Count;
             passed = failed = skipped = canceled = 0;
             ProgressText = $"0 / {total}";
-            Notice = Translate("任务执行中…", "Running…");
+            Notice = App.Translate("Running");
             started = true;
             var progress = new MaintenanceProgress();
             var run = engine.RunAsync(steps, options, progress, cancellation.Token, confirmed: confirm);
@@ -194,12 +194,12 @@ internal sealed partial class MaintenanceWindowModel
             finally { Drain(progress); }
             if (!engine.Preview && options.Tasks.Contains(MaintenanceTask.Versions))
                 CompareReleases();
-            Notice = cancellation.IsCancellationRequested ? Translate("已停止，请核对远程状态。", "Stopped. Check remote state.") :
-                Translate("本批次已结束。", "Batch finished.");
+            Notice = cancellation.IsCancellationRequested ? App.Translate("StoppedCheckRemoteState") :
+                App.Translate("BatchFinished");
         }
         catch (OperationCanceledException)
         {
-            Notice = Translate("已取消，请核对已派发的任务。", "Canceled. Review dispatched tasks.");
+            Notice = App.Translate("CanceledReviewDispatchedTasks");
             if (started)
                 LogInterruption("Warn", Notice);
         }
@@ -207,7 +207,7 @@ internal sealed partial class MaintenanceWindowModel
         {
             Notice = error.Message;
             if (started)
-                LogInterruption("Error", Translate("批次中断，请核对已派发的任务。", "Batch interrupted. Review dispatched tasks."));
+                LogInterruption("Error", App.Translate("BatchInterruptedReviewDispatchedTasks"));
         }
         finally
         {
@@ -218,7 +218,7 @@ internal sealed partial class MaintenanceWindowModel
                 try { await RecordAsync(lastOptions!); }
                 catch (Exception error)
                 {
-                    Notice += Translate(" 本地记录未完整保存 · ", " Local records not fully saved · ") + error.Message;
+                    Notice += App.Format("LocalRecordsNotFullySavedFormat", error.Message);
                 }
             }
             Busy = false;
@@ -283,11 +283,11 @@ internal sealed partial class MaintenanceWindowModel
         {
             if (ChooseReport?.Invoke() is not { } path)
                 return;
-            Notice = Translate("正在导出报告…", "Exporting report…");
+            Notice = App.Translate("ExportingReport");
             await MaintenanceReport.ExportAsync(path, completed.ToArray(), cancellation.Token);
-            Notice = Translate("报告已导出 · ", "Report exported · ") + path;
+            Notice = App.Format("ReportExportedFormat", path);
         }
-        catch (OperationCanceledException) { Notice = Translate("已取消导出。", "Export canceled."); }
+        catch (OperationCanceledException) { Notice = App.Translate("ExportCanceled"); }
         catch (Exception error) { Notice = error.Message; }
         finally
         {

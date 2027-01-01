@@ -39,15 +39,15 @@ public static class PackageCatalog
     internal static PackageProfile[] ResolveIndexed(Target server, IReadOnlyDictionary<Guid, PackageProfile> profiles)
     {
         if (server.PackageIds is not { Length: > 0 })
-            throw new InvalidDataException(Translate("请至少选择一个部署包，且不能重复", "Select at least one distinct package"));
+            throw new InvalidDataException(App.Translate("SelectLeastOneDistinctPackage"));
         var linked = server.PackageIds.ToHashSet();
         if (linked.Count != server.PackageIds.Length)
-            throw new InvalidDataException(Translate("请至少选择一个部署包，且不能重复", "Select at least one distinct package"));
+            throw new InvalidDataException(App.Translate("SelectLeastOneDistinctPackage"));
         if (server.PackageOverrides == null || server.PackageOverrides.Any(pair =>
             !linked.Contains(pair.Key) || pair.Value is not { IsEmpty: false }))
-            throw new InvalidDataException(Translate("服务器专属配置为空或未关联对应部署包", "Empty override or package not assigned to this server"));
+            throw new InvalidDataException(App.Translate("服务器专属配置为空或未关联对应部署包"));
         return server.PackageIds.Select(id => profiles.TryGetValue(id, out var profile) ? profile
-            : throw new InvalidDataException(Translate("关联的部署包不存在", "Linked package missing"))).ToArray();
+            : throw new InvalidDataException(App.Translate("关联的部署包不存在"))).ToArray();
     }
 
     /// <summary>构造各主机生效配置并验证服务、目录与显式监听端点。</summary>

@@ -69,7 +69,7 @@ internal sealed class PackageChoice : BindNotify
     /// <summary>完整展示原因及原始路径，让用户明确正在修改哪个共享部署包。</summary>
     public string SourceProblemTip => HasSourceProblem
         ? SourceProblem + Environment.NewLine + Package.Settings.Source + Environment.NewLine +
-          Translate("点击重新定位项目或 ZIP，保留配置和服务器关联。", "Click to locate the project or ZIP. Settings and server links are kept.")
+          App.Translate("ClickLocateProjectOrZIPSettings")
         : "";
 
     /// <summary>当前服务器上该包的浏览器地址，未关联或未配置时为空。</summary>
@@ -77,8 +77,8 @@ internal sealed class PackageChoice : BindNotify
 
     /// <summary>鼠标悬停时显示实际访问地址或无法访问的原因。</summary>
     public string VisitHint => VisitAddress != null
-        ? Translate("在浏览器中访问", "Open in browser") + " · " + VisitAddress.AbsoluteUri
-        : Translate("请检查服务器地址和部署包的监听端口", "Check the server address and package listening port");
+        ? App.Translate("在浏览器中访问") + " · " + VisitAddress.AbsoluteUri
+        : App.Translate("请检查服务器地址和部署包的监听端口");
 
     /// <summary>切换服务器、更新配置或切换语言时同步访问地址及提示。</summary>
     /// <param name="host">当前服务器的地址，未选择服务器时为空。</param>

@@ -9,13 +9,13 @@ internal sealed record QuickIconOption(string Kind, string Label)
     /// <returns>当前语言的全部可用图标。</returns>
     internal static QuickIconOption[] Create() =>
     [
-        new("Console", Translate("命令台", "Console")), new("Server", Translate("服务器", "Server")),
-        new("Memory", "CPU"), new("Chip", "GPU"), new("Harddisk", Translate("磁盘", "Disk")),
-        new("LanConnect", Translate("网络", "Network")), new("CubeOutline", ".NET"),
-        new("PackageVariantClosed", Translate("部署包", "Package")), new("FolderOpenOutline", Translate("目录", "Folder")),
-        new("CogOutline", Translate("设置", "Settings")), new("HeartPulse", Translate("健康", "Health")),
-        new("History", Translate("历史", "History")), new("Refresh", Translate("刷新", "Refresh")),
-        new("PowerPlug", Translate("连接", "Connect")), new("Flash", Translate("快捷", "Quick")),
-        new("StarOutline", Translate("收藏", "Star"))
+        new("Console", App.Translate("Console")), new("Server", App.Translate("Server")),
+        new("Memory", "CPU"), new("Chip", "GPU"), new("Harddisk", App.Translate("Disk")),
+        new("LanConnect", App.Translate("网络")), new("CubeOutline", ".NET"),
+        new("PackageVariantClosed", App.Translate("Package")), new("FolderOpenOutline", App.Translate("目录")),
+        new("CogOutline", App.Translate("设置")), new("HeartPulse", App.Translate("健康")),
+        new("History", App.Translate("历史")), new("Refresh", App.Translate("刷新")),
+        new("PowerPlug", App.Translate("连接")), new("Flash", App.Translate("快捷")),
+        new("StarOutline", App.Translate("Star"))
     ];
 }

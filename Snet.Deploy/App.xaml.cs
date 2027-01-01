@@ -4,7 +4,6 @@ global using Snet.Windows.Core.mvvm;
 global using CommunityToolkit.Mvvm.Input;
 global using Snet.Windows.Core;
 global using Ui = Wpf.Ui.Controls;
-global using static Snet.Deploy.Language;
 
 using Snet.Windows.Core.handler;
 using Microsoft.Extensions.DependencyInjection;

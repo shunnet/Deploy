@@ -10,12 +10,12 @@ internal sealed class FileConflictViewModel : BindNotify
         Path = path;
         Options =
         [
-            new(ConflictChoice.Skip, Translate("跳过此文件", "Skip this file"),
-                Translate("保留已有文件，继续传输其他文件。", "Keep the existing file and continue the transfer.")),
-            new(ConflictChoice.KeepBoth, Translate("保留两个文件", "Keep both files"),
-                Translate("自动为传入的文件添加序号。", "Add a number to the incoming file name.")),
-            new(ConflictChoice.Overwrite, Translate("覆盖已有文件", "Overwrite the existing file"),
-                Translate("用传入的文件替换目标文件。", "Replace the existing file with the incoming file."))
+            new(ConflictChoice.Skip, App.Translate("跳过此文件"),
+                App.Translate("KeepExistingFileContinueTransfer")),
+            new(ConflictChoice.KeepBoth, App.Translate("保留两个文件"),
+                App.Translate("AddNumberIncomingFileName")),
+            new(ConflictChoice.Overwrite, App.Translate("覆盖已有文件"),
+                App.Translate("ReplaceExistingFileIncomingFile"))
         ];
         Selected = Options[0];
     }

@@ -11,19 +11,19 @@ internal sealed class RemotePropertiesViewModel : BindNotify
     public RemotePropertiesViewModel(RemoteEntry entry)
     {
         Name = entry.Name;
-        string type = entry.IsLink ? Translate("符号链接", "Symbolic link")
-            : entry.IsDirectory ? Translate("文件夹", "Folder") : Translate("文件", "File");
+        string type = entry.IsLink ? App.Translate("符号链接")
+            : entry.IsDirectory ? App.Translate("文件夹") : App.Translate("文件");
         string size = entry.IsDirectory && !entry.IsLink
-            ? Translate("未统计子项", "Contents not counted")
-            : Translate($"{entry.Size:N0} 字节", $"{entry.Size:N0} bytes");
+            ? App.Translate("未统计子项")
+            : App.Format("BytesFormat", entry.Size);
         Rows =
         [
-            new(PackIconKind.FolderOpenOutline, Translate("路径", "Path"), entry.Path),
-            new(PackIconKind.FileOutline, Translate("类型", "Type"), type),
-            new(PackIconKind.Harddisk, Translate("大小", "Size"), size),
-            new(PackIconKind.ShieldLockOutline, Translate("权限", "Permissions"), entry.Permissions),
-            new(PackIconKind.AccountOutline, Translate("所有者", "Owner"), entry.Owner),
-            new(PackIconKind.ClockOutline, Translate("修改时间", "Modified"), entry.Modified.ToString("yyyy-MM-dd HH:mm:ss"))
+            new(PackIconKind.FolderOpenOutline, App.Translate("路径"), entry.Path),
+            new(PackIconKind.FileOutline, App.Translate("类型"), type),
+            new(PackIconKind.Harddisk, App.Translate("大小"), size),
+            new(PackIconKind.ShieldLockOutline, App.Translate("权限"), entry.Permissions),
+            new(PackIconKind.AccountOutline, App.Translate("所有者"), entry.Owner),
+            new(PackIconKind.ClockOutline, App.Translate("修改时间"), entry.Modified.ToString("yyyy-MM-dd HH:mm:ss"))
         ];
         CopyCommand = new AsyncRelayCommand(CopyAsync);
     }
@@ -43,7 +43,7 @@ internal sealed class RemotePropertiesViewModel : BindNotify
     /// <summary>复制反馈或当前时间显示方式。</summary>
     public string Status
     {
-        get => GetProperty(() => Status) ?? Translate("修改时间使用本机时区。", "Times are shown in your local time zone.");
+        get => GetProperty(() => Status) ?? App.Translate("TimesShownLocalTimeZone");
         private set => SetProperty(() => Status, value);
     }
 
@@ -54,11 +54,11 @@ internal sealed class RemotePropertiesViewModel : BindNotify
         try
         {
             await InjectionWpf.GetService<IDesktopDialogs>().CopyAsync(Summary);
-            Status = Translate("已复制全部属性。", "All properties copied.");
+            Status = App.Translate("AllPropertiesCopied");
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {
-            Status = Translate("剪贴板不可用，请重试。", "Clipboard unavailable. Try again.");
+            Status = App.Translate("ClipboardUnavailableTryAgain");
         }
     }
 }

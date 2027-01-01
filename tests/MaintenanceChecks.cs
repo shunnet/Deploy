@@ -20,10 +20,10 @@ internal static class MaintenanceChecks
         var hosts = Enumerable.Range(1, 6).Select(n => new Target
         {
             Name = $"Node {n}", Project = "Site", Host = "192.0.2." + n, Approved = true, SshVerified = true, Pin = "dummy",
-            PackageIds = [profile.Id], State = "已连接", Secret = "fixture-secret", SudoPassword = "fixture-admin", Key = "fixture-key"
+            PackageIds = [profile.Id], State = TargetState.Connected, Secret = "fixture-secret", SudoPassword = "fixture-admin", Key = "fixture-key"
         }).ToArray();
         hosts[1].PackageOverrides = hosts[1].PackageOverrides.Add(profile.Id, new() { Service = "custom", ListenPort = 9100 });
-        hosts[2].State = "离线";
+        hosts[2].State = TargetState.Offline;
         hosts[3].PackageIds = [];
         var quick = new QuickCommand { Name = "Ports", AllowBatch = true, Command = "echo {{ServiceUnit}} {{ListenPort}} {{Version}}" };
         var tasks = new MaintenanceOptions { Tasks = [MaintenanceTask.Restart], PackageId = profile.Id, IntervalSeconds = 0 };
@@ -92,7 +92,7 @@ internal static class MaintenanceChecks
     static async Task CheckSchedulingAsync(Target[] hosts, PackageProfile profile, MaintenanceOptions options,
         DeploymentReservations reservations, Action<bool, string> check)
     {
-        hosts[2].State = "已连接";
+        hosts[2].State = TargetState.Connected;
         hosts[3].PackageIds = [profile.Id];
         int active = 0, peak = 0, calls = 0;
         var progress = new MaintenanceProgress();

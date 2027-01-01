@@ -82,8 +82,7 @@ internal sealed class TransferJournal
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
                 or CryptographicException or JsonException)
             {
-                warning(Translate("一条续传记录无法读取，已保留原记录。请检查文件或使用原 Windows 账户。",
-                    "One transfer record could not be read and was kept. Check the file or use the original Windows account."));
+                warning(App.Translate("OneTransferRecordCouldNotRead"));
             }
         }
         return tasks.GroupBy(item => item.BatchId).SelectMany(batch => batch.OrderBy(item => item.Order)).ToArray();
@@ -120,7 +119,7 @@ internal sealed class TransferJournal
     static void CheckLength(long length)
     {
         if (length is <= 0 or > MaxRecordBytes)
-            throw new InvalidDataException(Translate("续传记录为空或过大。", "Empty or oversized transfer record."));
+            throw new InvalidDataException(App.Translate("EmptyOrOversizedTransferRecord"));
     }
 
     /// <summary>校验队列及进度字段，传输时再核对实际路径和两端文件状态。</summary>
@@ -133,6 +132,6 @@ internal sealed class TransferJournal
             item.Directories == null || item.Directories.Any(string.IsNullOrWhiteSpace) ||
             item.Files == null || item.Files.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value == null) ||
             item.Progress is { } progress && (progress.Completed < 0 || progress.Completed > progress.Total))
-            throw new InvalidDataException(Translate("续传记录无效。", "Invalid transfer record."));
+            throw new InvalidDataException(App.Translate("InvalidTransferRecord"));
     }
 }

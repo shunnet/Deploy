@@ -109,17 +109,17 @@ internal static class ServerTreePersistenceChecks
     static void CheckServerMenu(MainWindowModel model)
     {
         var row = model.SelectedRow ?? throw new InvalidOperationException("Missing selected server");
-        string original = row.Server.State;
+        var original = row.Server.State;
         try
         {
-            row.Server.State = "已连接";
+            row.Server.State = TargetState.Connected;
             row.MenuCommand.Execute(null);
             foreach (var item in model.Rows)
                 item.Update();
             Require(row.MenuOpen && row.Actions.Any(action => action.Glyph == "play"),
                 "Refreshing all rows keeps an online server menu open");
 
-            row.Server.State = "离线";
+            row.Server.State = TargetState.Offline;
             row.Update();
             Require(!row.MenuOpen, "Disconnect closes a menu with stale remote actions");
             row.MenuCommand.Execute(null);
@@ -131,7 +131,7 @@ internal static class ServerTreePersistenceChecks
                 row.Actions.SequenceEqual(local, ReferenceEqualityComparer.Instance),
                 "Repeated refresh keeps the offline menu and its local actions intact");
 
-            row.Server.State = "已连接";
+            row.Server.State = TargetState.Connected;
             row.Update();
             Require(row.MenuOpen && row.Actions.SequenceEqual(local, ReferenceEqualityComparer.Instance),
                 "Reconnect keeps local commands in place until the next open");

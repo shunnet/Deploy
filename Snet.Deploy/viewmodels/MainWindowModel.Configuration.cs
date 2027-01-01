@@ -17,7 +17,7 @@ internal sealed partial class MainWindowModel
     async Task SaveAsync(List<Target> next, List<PackageProfile> catalog, bool validate = false, ServerGroupPath[]? directory = null)
     {
         if (saving)
-            throw new InvalidOperationException(Translate("正在保存配置，请稍后重试。", "Configuration is being saved. Please retry."));
+            throw new InvalidOperationException(App.Translate("ConfigurationBeingSavedPleaseRetry"));
         saving = true;
         try
         {
@@ -49,7 +49,7 @@ internal sealed partial class MainWindowModel
         var editor = new ServerEditorViewModel(original, copy, packages, async target =>
         {
             if (!Writable())
-                throw new InvalidOperationException(Translate("演示模式不保存", "Preview is read-only"));
+                throw new InvalidOperationException(App.Translate("演示模式不保存"));
             var next = items.ToList();
             bool inheritedConnection = false;
             if (copy || original == null)
@@ -58,7 +58,7 @@ internal sealed partial class MainWindowModel
             {
                 int index = next.FindIndex(x => ReferenceEquals(x, original));
                 if (index < 0 || IsBusy(original))
-                    throw new InvalidOperationException(Translate("服务器已变更或正在执行任务，请稍后重试。", "Server changed or busy. Please retry."));
+                    throw new InvalidOperationException(App.Translate("ServerChangedOrBusyPleaseRetry"));
                 if (original.SameHost(target) && original.User == target.User)
                 {
                     inheritedConnection = original.SshVerified && original.Key == target.Key &&
@@ -68,7 +68,7 @@ internal sealed partial class MainWindowModel
                 next[index] = target;
             }
             await SaveAsync(next, packages, validate: true);
-            if (inheritedConnection && original is { State: "离线" })
+            if (inheritedConnection && original is { State: TargetState.Offline })
                 ClearConnection(target);
             if (!copy && original != null && original.Key == target.Key && original.Secret == target.Secret &&
                 original.SudoPassword == target.SudoPassword && original.Pin == target.Pin)
@@ -108,9 +108,9 @@ internal sealed partial class MainWindowModel
             target.History = original.History;
             target.Arch = original.Arch;
             if (target.SshVerified)
-                target.State = "已连接";
-            else if (original.State == "离线")
-                target.State = "离线";
+                target.State = TargetState.Connected;
+            else if (original.State == TargetState.Offline)
+                target.State = TargetState.Offline;
         }
         if (target.PackageIds.Contains(original.ActivePackageId))
             return packages.First(package => package.Id == original.ActivePackageId).Bind(target);
@@ -137,7 +137,7 @@ internal sealed partial class MainWindowModel
         ExportMenuOpen = false;
         if (loading || saving || importCommand?.IsRunning == true)
         {
-            Log(Translate("配置正在读写，完成后再导出。", "Wait for configuration changes to finish before exporting."), "Warn");
+            Log(App.Translate("WaitConfigurationChangesFinishBeforeExporting"), "Warn");
             return;
         }
         if (format == "manifest")
@@ -152,24 +152,23 @@ internal sealed partial class MainWindowModel
     {
         if (packages.Count == 0)
         {
-            Log(Translate("没有可导出的部署包", "No packages to export"));
+            Log(App.Translate("没有可导出的部署包"));
             return;
         }
         var file = dialogs.ChooseConfiguration(true);
         if (file == null)
             return;
         if (!Path.GetExtension(file).Equals(".json", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(Translate("清单文件请使用 .json 扩展名。", "Use .json for a manifest."));
+            throw new InvalidDataException(App.Translate("UseJsonManifest"));
         var data = new PortableWorkspace([.. packages], items.Select(item => item with { PackageIds = [.. item.PackageIds], Tags = [.. item.Tags] }).ToList())
         {
             Groups = groupDirectory
         };
-        if (Config.HasStartupValues(data) && !await dialogs.ConfirmAsync(Translate("确认导出部署配置", "Confirm configuration export"),
-            Translate("环境变量和启动参数将以明文写入 JSON。请确认其中没有密钥、口令或令牌。SSH 和 sudo 凭据不会导出。是否继续？",
-                "Environment variables and startup arguments are exported as plain text. Check that they contain no keys, passwords or tokens. SSH and sudo credentials are excluded. Continue?")))
+        if (Config.HasStartupValues(data) && !await dialogs.ConfirmAsync(App.Translate("确认导出部署配置"),
+            App.Translate("EnvironmentVariablesStartupArgumentsExportedAs")))
             return;
         await Config.WriteExportAsync(file, data, lifetime.Token);
-        Log(Translate("已导出服务器列表", "Servers exported"));
+        Log(App.Translate("已导出服务器列表"));
     }
 
     /// <summary>等界面操作的最后一份快照落盘，避免刚切换视图就备份到旧值。</summary>
@@ -178,10 +177,9 @@ internal sealed partial class MainWindowModel
     {
         if (!await FlushPreferencesAsync() || !await savingServerView ||
             quickCommands != null && !await quickCommands.FlushAsync())
-            throw new IOException(Translate("有设置未能保存，请检查 config 目录权限后重试。",
-                "Some settings could not be saved. Check access to the config directory and retry."));
+            throw new IOException(App.Translate("SomeSettingsCouldNotSavedCheck"));
         if (saving || browsers.Any(pair => pair.Value.SavingFiles))
-            throw new InvalidOperationException(Translate("配置仍在写入，请稍后重试。", "Settings are still being saved. Please retry."));
+            throw new InvalidOperationException(App.Translate("SettingsStillBeingSavedPleaseRetry"));
     }
 
     /// <summary>按明确的文件白名单导出当前账户加密的完整配置，无需预先添加部署包。</summary>
@@ -192,10 +190,10 @@ internal sealed partial class MainWindowModel
         if (file == null)
             return;
         if (!Path.GetExtension(file).Equals(".snetbackup", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(Translate("完整备份请使用 .snetbackup 扩展名。", "Use .snetbackup for a full backup."));
+            throw new InvalidDataException(App.Translate("UseSnetbackupFullBackup"));
         await FlushConfigurationAsync();
         await WorkspaceBackup.ExportAsync(Config.Root, file, lifetime.Token);
-        Log(Translate("已导出完整配置，仅本机当前 Windows 账户可恢复。", "Full backup exported. Restore with this Windows account on this PC.") + " · " + file);
+        Log(App.Translate("FullBackupExportedRestoreWindowsAccount") + " · " + file);
     }
 
     /// <summary>先读取并校验密文，确认后只恢复审核过的快照。恢复不发起任何远程操作。</summary>
@@ -205,20 +203,16 @@ internal sealed partial class MainWindowModel
     {
         var plan = await WorkspaceBackup.ReadAsync(file, lifetime.Token);
         string settings = string.Join(" · ", plan.FileNames.Where(name => !name.Contains('/')));
-        string details = Translate(
-            $"将恢复 {plan.Count} 个配置文件，含 {plan.ServerCount} 台服务器、{plan.PackageCount} 个部署包、{plan.DirectoryCount} 份目录偏好。",
-            $"Restore {plan.Count} settings files with {plan.ServerCount} servers, {plan.PackageCount} packages and {plan.DirectoryCount} folder profiles.");
-        if (!await dialogs.ConfirmAsync(Translate("恢复完整配置", "Restore full backup"),
-            $"{file}\n\n{details}\n{settings}\n\n" + Translate(
-                "仅恢复可信备份。备份可包含登录凭据、主机信任、快捷命令和自动清理策略。将先备份并替换同名配置，未包含的文件保持不变。成功后程序将关闭，是否继续？",
-                "Use a trusted backup only. It can contain credentials, trusted hosts, commands and cleanup rules. Matching files will be backed up and replaced. Other files stay unchanged. The app will close on success. Continue?")))
+        string details = App.Format("RestoreSettingsFilesServersPackagesFolderFormat", plan.Count, plan.ServerCount, plan.PackageCount, plan.DirectoryCount);
+        if (!await dialogs.ConfirmAsync(App.Translate("恢复完整配置"),
+            $"{file}\n\n{details}\n{settings}\n\n" + App.Translate("UseTrustedBackupOnlyCanContain")))
             return;
         await dialogs.RestoreAndCloseAsync(async () =>
         {
             await FlushConfigurationAsync();
             if (active.Count > 0 || batch != null || reservations.Count > 0 || exportCommand?.IsRunning == true ||
                 saveLogCommand?.IsRunning == true || browsers.Any(pair => pair.Value.Running))
-                throw new InvalidOperationException(Translate("请等待当前任务完成后再恢复配置。", "Wait for active tasks to finish before restoring settings."));
+                throw new InvalidOperationException(App.Translate("WaitActiveTasksFinishBeforeRestoring"));
             return await WorkspaceBackup.RestoreAsync(Config.Root, plan, lifetime.Token);
         });
     }
@@ -237,8 +231,8 @@ internal sealed partial class MainWindowModel
             await RestoreBackupAsync(file);
             return;
         }
-        if (!Writable() || !await dialogs.ConfirmAsync(Translate("确认导入来源", "Confirm import source"), file +
-            Translate("\n将读取本地文件并连接列表中的 SSH 主机。请确认列表可信。", "\nChecks contact listed SSH hosts. Continue only for a trusted list.")))
+        if (!Writable() || !await dialogs.ConfirmAsync(App.Translate("确认导入来源"), file +
+            App.Translate("ChecksContactListedSSHHostsContinue")))
             return;
         var token = lifetime.Token;
         var data = await Task.Run(async () =>
@@ -272,7 +266,6 @@ internal sealed partial class MainWindowModel
             page = first / 20;
         }
         Refresh();
-        Log(Translate($"已导入 {added.Packages.Count} 个部署包、{added.Servers.Count} 台服务器。",
-            $"Imported {added.Packages.Count} packages and {added.Servers.Count} servers."));
+        Log(App.Format("ImportedPackagesServersFormat", added.Packages.Count, added.Servers.Count));
     });
 }

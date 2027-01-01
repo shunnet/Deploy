@@ -32,7 +32,7 @@ internal static class WorkspaceBackup
         file = TransferStore.LocalPath(file);
         if (file.Equals(root, StringComparison.OrdinalIgnoreCase) ||
             file.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(Translate("请将备份保存到程序配置目录之外。", "Save the backup outside the configuration folder."));
+            throw new InvalidDataException(App.Translate("SaveBackupOutsideConfigurationFolder"));
         TransferStore.RejectLinks(Path.GetDirectoryName(file)!);
         CheckPath(file);
         TransferStore.RejectLinks(root);
@@ -67,7 +67,7 @@ internal static class WorkspaceBackup
                     data.Position = data.Length;
                 }
                 if (data.Length == 0)
-                    throw new InvalidOperationException(Translate("没有可备份的配置。", "No configuration to back up."));
+                    throw new InvalidOperationException(App.Translate("NoConfigurationBackUp"));
                 token.ThrowIfCancellationRequested();
                 encrypted = ProtectedData.Protect(data.GetBuffer().AsSpan(0, (int)data.Length), DataProtectionScope.CurrentUser, purpose);
             }
@@ -136,7 +136,7 @@ internal static class WorkspaceBackup
         try { plain = ProtectedData.Unprotect(archive[header.Length..], DataProtectionScope.CurrentUser, purpose); }
         catch (CryptographicException error)
         {
-            throw new InvalidDataException(Translate("备份损坏或不属于当前 Windows 账户。", "Backup is damaged or belongs to another Windows account."), error);
+            throw new InvalidDataException(App.Translate("BackupDamagedOrBelongsAnotherWindows"), error);
         }
         try
         {
@@ -260,6 +260,5 @@ internal static class WorkspaceBackup
 
     /// <summary>避免将配置值回显到日志。</summary>
     /// <returns>适合界面直接显示的异常。</returns>
-    static InvalidDataException Invalid() => new(Translate("备份格式、配置路径或大小无效。最多 4096 个文件、总计 32 MiB。",
-        "Invalid backup format, path or size. Limit 4096 files and 32 MiB in total."));
+    static InvalidDataException Invalid() => new(App.Translate("InvalidBackupFormatPathOrSize"));
 }

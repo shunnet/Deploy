@@ -21,7 +21,7 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
     internal static string LocalPath(string path)
     {
         if (!SourceInfo.IsLocalPath(path) || path.AsSpan(2).Contains(':'))
-            throw new InvalidDataException(Translate("请选择本机绝对路径。", "Select an absolute local path."));
+            throw new InvalidDataException(App.Translate("SelectAbsoluteLocalPath"));
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
     }
 
@@ -35,14 +35,14 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
         {
             var path = RemotePath.Child(folder, name);
             if (!RemotePath.CanModify(path))
-                throw new InvalidDataException(Translate("不允许写入此路径。", "Cannot write to this path.") + " " + path);
+                throw new InvalidDataException(App.Translate("CannotWritePath") + " " + path);
             return path;
         }
         if (string.IsNullOrWhiteSpace(name) || name.EndsWith('.') || name.EndsWith(' ') ||
             name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             Regex.IsMatch(name.Split('.')[0].TrimEnd(), @"^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³])$",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
-            throw new InvalidDataException(Translate("无效的本机文件名。", "Invalid local file name.") + " " + name);
+            throw new InvalidDataException(App.Translate("InvalidLocalFileName") + " " + name);
         return Path.Combine(folder, name);
     }
 
@@ -53,7 +53,7 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
         for (string? current = path; current != null; current = Path.GetDirectoryName(current))
         {
             if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException(Translate("不能传输链接或重解析点。", "Links and reparse points cannot be transferred.") + " " + current);
+                throw new InvalidDataException(App.Translate("LinksReparsePointsCannotTransferred") + " " + current);
         }
     }
 
@@ -140,7 +140,7 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
                 return new(file.Length, file.LastWriteTimeUtc, (short)mode);
             }
         }
-        throw new InvalidDataException(Translate("此路径不是普通文件。", "Expected a regular file.") + " " + path);
+        throw new InvalidDataException(App.Translate("ExpectedRegularFile") + " " + path);
     }
 
     /// <summary>打开只读文件或独占创建临时文件，绝不截断既有文件。</summary>
@@ -187,14 +187,14 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
     internal async Task<Stream> ContinueAsync(string path, TransferStamp stamp, CancellationToken token)
     {
         if (await StatAsync(path, token) != stamp)
-            throw new IOException(Translate("续传分片已变化。", "The partial file has changed."));
+            throw new IOException(App.Translate("PartialFileHasChanged"));
         Stream output = client == null
             ? new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous)
             : await client.OpenAsync(path, FileMode.Open, FileAccess.Write, token);
         try
         {
             if (output.Length != stamp.Length || output.Seek(stamp.Length, SeekOrigin.Begin) != stamp.Length)
-                throw new IOException(Translate("无法定位到续传位置。", "Cannot seek to the saved offset."));
+                throw new IOException(App.Translate("CannotSeekSavedOffset"));
             return output;
         }
         catch
@@ -246,7 +246,7 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
             await options.WaitWhilePaused(token);
             var count = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, length)), token);
             if (count == 0)
-                throw new EndOfStreamException(Translate("续传校验时文件长度已变化。", "File length changed during resume verification."));
+                throw new EndOfStreamException(App.Translate("FileLengthChangedDuringResumeVerification"));
             hash.AppendData(buffer, 0, count);
             length -= count;
         }
@@ -262,7 +262,7 @@ internal sealed class TransferStore(SftpClient? client = null, Remote? session =
     public async Task CommitAsync(string temp, string path, TransferStamp? previous, CancellationToken token)
     {
         if (await StatAsync(path, token) != previous)
-            throw new IOException(Translate("目标已变化，请重试。", "Destination changed. Retry the transfer.") + " " + path);
+            throw new IOException(App.Translate("DestinationChangedRetryTransfer") + " " + path);
         token.ThrowIfCancellationRequested();
         if (client == null)
             File.Move(temp, path, previous != null);

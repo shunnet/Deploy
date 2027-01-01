@@ -7,6 +7,7 @@ internal sealed partial class MainWindowModel
 {
     UiCancellation? networkSource;
     IAsyncRelayCommand? refreshNetworkCommand;
+    Func<string>? networkStatusText;
 
     /// <summary>当前主机已经通过 SSH 验证且打开了设置。</summary>
     public bool NetworkVisible => Tab == 3 && HasConnection(Current);
@@ -18,11 +19,22 @@ internal sealed partial class MainWindowModel
         private set => SetProperty(() => Network, value);
     }
 
-    /// <summary>首次加载、提交中或读取失败时的说明。</summary>
-    public string NetworkStatus
+    /// <summary>按当前语言显示首次加载、提交中或读取失败时的说明。</summary>
+    public string NetworkStatus => networkStatusText?.Invoke() ?? "";
+
+    /// <summary>只保留本地提示的取词函数，避免异步操作期间切换语言后继续显示旧文案。</summary>
+    /// <param name="text">不访问服务器的取词函数，为空时隐藏提示。</param>
+    void SetNetworkStatus(Func<string>? text)
     {
-        get => GetProperty(() => NetworkStatus) ?? "";
-        private set => SetProperty(() => NetworkStatus, value);
+        networkStatusText = text;
+        OnPropertyChanged(nameof(NetworkStatus));
+    }
+
+    /// <summary>在当前快照上刷新语言，不重新查询网卡，不取消读取或提交中的操作。</summary>
+    void RelocalizeNetwork()
+    {
+        OnPropertyChanged(nameof(NetworkStatus));
+        Network?.Relocalize();
     }
 
     /// <summary>手动重新读取时优先保留当前网卡。</summary>
@@ -36,7 +48,7 @@ internal sealed partial class MainWindowModel
         networkSource = null;
         UiCancellation.Request(source);
         Network = null;
-        NetworkStatus = "";
+        SetNetworkStatus(null);
     }
 
     /// <summary>一次性读取所有接口和本机复核记录，不使用监控定时器。</summary>
@@ -48,14 +60,14 @@ internal sealed partial class MainWindowModel
         if (closing || !NetworkVisible || !ReferenceEquals(Current, target))
             return;
         CancelNetworkRead();
-        if (active.ContainsKey(target) && target.State == "设置网络")
+        if (active.ContainsKey(target) && target.State == TargetState.ConfiguringNetwork)
         {
-            NetworkStatus = Translate("正在验证网络变更…", "Verifying network changes…");
+            SetNetworkStatus(static () => App.Translate("VerifyingNetworkChanges"));
             return;
         }
         await using var source = new UiCancellation(lifetime.Token);
         networkSource = source;
-        NetworkStatus = Translate("正在读取网卡与 IP 地址…", "Reading adapters and IP addresses…");
+        SetNetworkStatus(static () => App.Translate("ReadingAdaptersIPAddresses"));
         await using var remote = new Remote(target);
         try
         {
@@ -67,14 +79,14 @@ internal sealed partial class MainWindowModel
             if (networkSource != source || !NetworkVisible || !ReferenceEquals(Current, target))
                 return;
             Network = new NetworkEditorViewModel(snapshot, preferred, receipts, SubmitNetworkAsync);
-            NetworkStatus = "";
+            SetNetworkStatus(null);
             if (snapshot.Adapters.Any(adapter => adapter.Reason == "timeout"))
                 Log(target.Name + " · " + NetworkInventory.DescribeReason("timeout"), "Warn", target);
         }
         catch (Exception) when (source.IsCancellationRequested) { }
         catch (Exception error) when (error is TimeoutException or Renci.SshNet.Common.SshOperationTimeoutException)
         {
-            NetworkStatus = Translate("读取网卡与 IP 地址超时，请刷新重试。", "Reading adapters and IP addresses timed out. Refresh to retry.");
+            SetNetworkStatus(static () => App.Translate("ReadingAdaptersIPAddressesTimedOut"));
             Log(target.Name + " · " + NetworkStatus, "Warn", target);
         }
         catch (Exception error)
@@ -82,7 +94,7 @@ internal sealed partial class MainWindowModel
             if (!preview && !remote.IsConnected && !IsolatedReadFailure(target))
                 MarkDisconnected(target);
             else
-                NetworkStatus = Translate("无法读取网卡，请检查 ip 和 python3 后刷新。", "Check ip and python3, then refresh the adapters.");
+                SetNetworkStatus(static () => App.Translate("CheckIpPython3ThenRefreshAdapters"));
             Log(target.Name + " · " + error.Message, "Error", target: target);
         }
         finally
@@ -125,23 +137,22 @@ internal sealed partial class MainWindowModel
             return;
         if (!Writable())
         {
-            editor.Error = Translate("离线演示不会修改服务器。", "Offline preview leaves the server unchanged.");
+            editor.SetLocalError(static () => App.Translate("OfflinePreviewLeavesServerUnchanged"));
             return;
         }
         var adapter = editor.Selected.Info;
         var snapshot = editor.Snapshot;
         string change = (oldAddress.Length == 0 ? "＋" : oldAddress + "  →  ") +
-            (newAddress.Length == 0 ? Translate("移除", "Remove") : newAddress);
-        if (!await dialogs.ConfirmAsync(Translate("确认修改固定 IP", "Confirm static IP change"),
+            (newAddress.Length == 0 ? App.Translate("移除") : newAddress);
+        if (!await dialogs.ConfirmAsync(App.Translate("ConfirmStaticIPChange"),
             $"{target.Name}  ·  {target.Host}  /  {adapter.Name}\n{change}\nSSH  {snapshot.SshAddress}\n\n" +
-            Translate("应用 Netplan 可能短暂中断网络。将先备份并试运行，重新连接 SSH 验证通过后保存。120 秒内未确认将自动尝试恢复。",
-                "Netplan may interrupt connectivity. A backup and trial precede verification over a new SSH connection. Recovery is scheduled after 120 seconds without confirmation.")))
+            App.Translate("NetplanMayInterruptConnectivityBackupTrial")))
             return;
         if (closing || !NetworkVisible || Network != editor || !ReferenceEquals(Current, target) || editor.Selected.Info != adapter)
             return;
         Network = null;
-        NetworkStatus = Translate("正在验证网络变更…", "Verifying network changes…");
-        await RunOperationAsync(target, "设置网络", async token =>
+        SetNetworkStatus(static () => App.Translate("VerifyingNetworkChanges"));
+        await RunOperationAsync(target, TargetState.ConfiguringNetwork, async token =>
         {
             string backup = await NetworkPlan.ApplyAsync(target, snapshot, adapter, oldAddress, newAddress, token);
             string[] expected = adapter.ConfiguredAddresses.Where(ip => !ip.Contains(':') && ip != oldAddress)
@@ -154,10 +165,10 @@ internal sealed partial class MainWindowModel
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                Log(Translate("本机无法保存重启复核记录。", "Could not save the local reboot verification record."), "Warn", target: target);
+                Log(App.Translate("CouldNotSaveLocalRebootVerification"), "Warn", target: target);
             }
-            return $"{adapter.Name}  {change}  ·  " + Translate("网络已验证，备份 ", "Network verified. Backup ") + backup;
-        }, "已连接");
+            return $"{adapter.Name}  {change}  ·  " + App.Translate("NetworkVerifiedBackup") + backup;
+        }, TargetState.Connected);
         if (!closing && ReferenceEquals(Current, target) && NetworkVisible && networkSource == null)
             await LoadNetworkAsync(target, adapter.Name);
     });

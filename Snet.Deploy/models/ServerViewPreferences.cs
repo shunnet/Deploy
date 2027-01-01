@@ -18,11 +18,11 @@ internal sealed record ServerViewPreferences(bool Tree, ServerGroupPath[] Collap
             return new(false, []);
         await using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 4096, true);
         if (input.Length > 8 * 1024 * 1024)
-            throw new InvalidDataException(Translate("列表视图偏好文件过大。", "Server view settings file is too large."));
+            throw new InvalidDataException(App.Translate("ServerViewSettingsFileTooLarge"));
         var view = await JsonSerializer.DeserializeAsync<ServerViewPreferences>(input, cancellationToken: token).ConfigureAwait(false);
         if (view?.Collapsed is not { Length: <= 30000 } ||
             view.Collapsed.Any(entry => entry?.Path == null || string.IsNullOrWhiteSpace(entry.Project)))
-            throw new InvalidDataException(Translate("无效的列表视图偏好。", "Invalid server view settings."));
+            throw new InvalidDataException(App.Translate("InvalidServerViewSettings"));
         return view;
     }
 

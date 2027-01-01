@@ -40,7 +40,7 @@ internal static class DiskInventory
         using var reader = new StringReader(sample);
         if (!double.TryParse(reader.ReadLine(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var uptime) ||
             uptime < 0 || !double.IsFinite(uptime))
-            throw new InvalidDataException(Translate("无法读取磁盘采样时间。", "Disk sampling time unavailable."));
+            throw new InvalidDataException(App.Translate("DiskSamplingTimeUnavailable"));
         var counters = new Dictionary<string, DiskCounters>(StringComparer.Ordinal);
         while (reader.ReadLine() is { } line)
         {
@@ -76,7 +76,7 @@ internal static class DiskInventory
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException or KeyNotFoundException)
         {
-            throw new InvalidDataException(Translate("磁盘信息不完整，请刷新后重试。", "Incomplete disk inventory. Refresh to retry."));
+            throw new InvalidDataException(App.Translate("IncompleteDiskInventoryRefreshRetry"));
         }
     }
 

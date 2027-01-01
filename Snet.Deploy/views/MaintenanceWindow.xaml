@@ -2,6 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:snet="https://snet.cn"
+    snet:ResxLocalizationProvider.DefaultAssembly="Snet.Deploy"
+    snet:ResxLocalizationProvider.DefaultDictionary="Language"
     xmlns:h="clr-namespace:Snet.Windows.Controls.handler;assembly=Snet.Windows.Controls"
     xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
@@ -61,15 +63,15 @@
                     <Border DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
                         <DockPanel>
                             <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Command="{Binding ClearCommand}"
-                                       ToolTip="{local:Text '取消全部选择（含隐藏项）','Clear all including hidden selections'}">
+                                       ToolTip="{snet:Loc ClearAllTargetsHint}">
                                 <md:PackIcon Kind="CheckboxBlankOffOutline"/>
                             </ui:Button>
                             <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Command="{Binding SelectVisibleCommand}"
-                                       ToolTip="{local:Text '选择全部匹配的服务器','Select all matching servers'}">
+                                       ToolTip="{snet:Loc 选择全部匹配的服务器}">
                                 <md:PackIcon Kind="CheckboxMultipleMarkedOutline"/>
                             </ui:Button>
                             <md:PackIcon Kind="ServerNetwork" Margin="0,0,8,0"/>
-                            <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '目标设备','Servers'}"/>
+                            <snet:TextBlockEx Style="{StaticResource Heading}" Text="{snet:Loc 目标设备}"/>
                         </DockPanel>
                     </Border>
                     <DockPanel DockPanel.Dock="Top" Margin="8,8,8,0">
@@ -77,9 +79,9 @@
                         <Grid>
                             <snet:TextBoxEx x:Name="HostSearch" Style="{StaticResource ToolInput}"
                                 Text="{Binding Search,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged,Delay=160}"
-                                AutomationProperties.Name="{local:Text '搜索名称、IP、分组或标签','Search name, IP, group or tag'}"/>
+                                AutomationProperties.Name="{snet:Loc SearchMaintenanceTargets}"/>
                             <snet:TextBlockEx Margin="8,0" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"
-                                              Text="{local:Text '名称、IP、分组、#标签','Name, IP, group, #tag'}">
+                                              Text="{snet:Loc MaintenanceSearchHint}">
                                 <snet:TextBlockEx.Style>
                                     <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Muted}">
                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -101,14 +103,14 @@
                     </Border>
                     <ui:ListView x:Name="Hosts" Style="{StaticResource FlatList}" Margin="6" ItemsSource="{Binding Nodes}"
                                  ItemContainerStyle="{StaticResource MaintenanceRow}"
-                                 AutomationProperties.Name="{local:Text '按项目和组选择设备','Select servers by project and group'}">
+                                 AutomationProperties.Name="{snet:Loc 按项目和组选择设备}">
                         <ui:ListView.ItemTemplate>
                             <DataTemplate>
                                 <Border Padding="0,0,10,0">
                                 <DockPanel Margin="{Binding Indent}">
                                     <!-- 叶节点保留箭头列宽度，勾选框与标题只按层级缩进。 -->
                                     <ui:Button x:Name="ExpandNode" Style="{StaticResource CompactButton}" Command="{Binding ExpandCommand}"
-                                        ToolTip="{local:Text '展开或折叠','Expand or collapse'}" Visibility="Hidden">
+                                        ToolTip="{snet:Loc Snet.Deploy:Language:展开或折叠}" Visibility="Hidden">
                                         <md:PackIcon Kind="{Binding Arrow}"/>
                                     </ui:Button>
                                     <ui:Button Style="{StaticResource FlatAction}" Height="Auto" MinHeight="26"
@@ -144,9 +146,9 @@
                     <Border DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
                         <DockPanel>
                             <md:PackIcon Kind="ClipboardCheckOutline" Margin="0,0,8,0"/>
-                            <snet:TextBlockEx Style="{StaticResource Heading}" Text="{local:Text '运维任务','Tasks'}" Margin="0,0,12,0"/>
+                            <snet:TextBlockEx Style="{StaticResource Heading}" Text="{snet:Loc 运维任务}" Margin="0,0,12,0"/>
                             <snet:TextBlockEx Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
-                                Text="{local:Text '检查项可多选，服务变更和快捷命令单独执行。','Combine checks. Run service changes and quick commands separately.'}"/>
+                                Text="{snet:Loc CombineChecksHint}"/>
                         </DockPanel>
                     </Border>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,8">
@@ -159,14 +161,14 @@
                                     <DataTemplate>
                                         <DockPanel Margin="4,0" VerticalAlignment="Center" ToolTip="{Binding Hint}">
                                             <ui:Button DockPanel.Dock="Right" Style="{StaticResource CompactButton}" Command="{Binding MoreCommand}"
-                                                   ToolTip="{local:Text '增加','Increase'}">
+                                                   ToolTip="{snet:Loc Snet.Deploy:Language:增加}">
                                                 <md:PackIcon Kind="Plus"/>
                                             </ui:Button>
                                             <snet:TextBoxEx x:Name="LimitValue" DockPanel.Dock="Right" Width="44" Margin="2,0"
                                                 Style="{StaticResource ToolInput}" TextAlignment="Center" AutomationProperties.Name="{Binding Hint}"
                                                 Text="{Binding Text,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Hint}"/>
                                             <ui:Button DockPanel.Dock="Right" Style="{StaticResource CompactButton}" Command="{Binding LessCommand}"
-                                                   ToolTip="{local:Text '减少','Decrease'}">
+                                                   ToolTip="{snet:Loc Snet.Deploy:Language:减少}">
                                                 <md:PackIcon Kind="Minus"/>
                                             </ui:Button>
                                             <md:PackIcon Kind="{Binding Icon}" Style="{StaticResource FieldIcon}"/>
@@ -183,9 +185,9 @@
                         </Border>
                         <DockPanel Style="{StaticResource FieldBar}" Margin="12,8,12,0">
                             <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding StopOnFailure,Mode=TwoWay}"
-                                AutomationProperties.Name="{local:Text '失败时停止后续批次','Stop subsequent batches on failure'}" VerticalAlignment="Center"/>
+                                AutomationProperties.Name="{snet:Loc 失败时停止后续批次}" VerticalAlignment="Center"/>
                             <md:PackIcon Kind="StopCircleOutline" Style="{StaticResource FieldIcon}"/>
-                            <snet:TextBlockEx Text="{local:Text '失败时停止后续批次','Stop subsequent batches on failure'}"/>
+                            <snet:TextBlockEx Text="{snet:Loc 失败时停止后续批次}"/>
                         </DockPanel>
                     </StackPanel>
                     <ui:DynamicScrollViewer x:Name="TaskScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -198,19 +200,19 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <snet:ComboBoxControl x:Name="PlanPicker" Icon="{DynamicResource ObjectsFolder}" Height="32"
-                                    DisplayMemberPath="Name" Hint="{local:Text '加载方案','Load a plan'}"
+                                    DisplayMemberPath="Name" Hint="{snet:Loc 加载方案}"
                                     ItemsSource="{Binding Plans}" SelectedItem="{Binding Plan,Mode=TwoWay}"
-                                    ToolTip="{local:Text '加载运维方案','Load a maintenance plan'}"/>
+                                    ToolTip="{snet:Loc 加载运维方案}"/>
                                 <DockPanel Grid.Column="1" Margin="12,0,4,0">
                                     <md:PackIcon Kind="PencilOutline" Style="{StaticResource FieldIcon}"/>
-                                    <snet:TextBlockEx Margin="0,0,8,0" Text="{local:Text '方案名','Plan name'}"/>
+                                    <snet:TextBlockEx Margin="0,0,8,0" Text="{snet:Loc 方案名}"/>
                                     <snet:TextBoxEx Style="{StaticResource ToolInput}" MaxLength="64" Text="{Binding PlanName,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
-                                                    AutomationProperties.Name="{local:Text '方案名','Plan name'}"/>
+                                                    AutomationProperties.Name="{snet:Loc 方案名}"/>
                                 </DockPanel>
-                                <ui:Button Grid.Column="2" Style="{StaticResource PanelTool}" Command="{Binding SavePlanCommand}" ToolTip="{local:Text '保存方案','Save plan'}">
+                                <ui:Button Grid.Column="2" Style="{StaticResource PanelTool}" Command="{Binding SavePlanCommand}" ToolTip="{snet:Loc 保存方案}">
                                     <md:PackIcon Kind="ContentSaveOutline"/>
                                 </ui:Button>
-                                <ui:Button Grid.Column="3" Style="{StaticResource PanelTool}" Command="{Binding DeletePlanCommand}" ToolTip="{local:Text '删除已选方案','Delete selected plan'}">
+                                <ui:Button Grid.Column="3" Style="{StaticResource PanelTool}" Command="{Binding DeletePlanCommand}" ToolTip="{snet:Loc 删除已选方案}">
                                     <md:PackIcon Kind="DeleteOutline"/>
                                 </ui:Button>
                             </Grid>
@@ -240,30 +242,30 @@
                             </ItemsControl>
                             <DockPanel Style="{StaticResource FieldBar}" Visibility="{Binding ShowCommand,Converter={StaticResource Visible}}">
                                 <md:PackIcon Kind="Console" Style="{StaticResource FieldIcon}"/>
-                                <snet:TextBlockEx Width="116" Text="{local:Text '快捷命令','Quick command'}"/>
+                                <snet:TextBlockEx Width="116" Text="{snet:Loc 快捷命令}"/>
                                 <snet:ComboBoxControl Height="32" DisplayMemberPath="Label" ItemsSource="{Binding Commands}"
-                                    SelectedItem="{Binding Command,Mode=TwoWay}" ToolTip="{local:Text '快捷命令','Quick command'}"/>
+                                    SelectedItem="{Binding Command,Mode=TwoWay}" ToolTip="{snet:Loc 快捷命令}"/>
                             </DockPanel>
                             <DockPanel Style="{StaticResource FieldBar}" Visibility="{Binding ShowPackage,Converter={StaticResource Visible}}">
                                 <md:PackIcon Kind="PackageVariantClosed" Style="{StaticResource FieldIcon}"/>
-                                <snet:TextBlockEx Width="116" Text="{local:Text '目标部署包','Target package'}"/>
+                                <snet:TextBlockEx Width="116" Text="{snet:Loc 目标部署包}"/>
                                 <snet:ComboBoxControl x:Name="PackagePicker" Height="32" DisplayMemberPath="Label"
-                                    ItemsSource="{Binding Packages}" SelectedItem="{Binding Package,Mode=TwoWay}" ToolTip="{local:Text '目标部署包','Target package'}"/>
+                                    ItemsSource="{Binding Packages}" SelectedItem="{Binding Package,Mode=TwoWay}" ToolTip="{snet:Loc 目标部署包}"/>
                             </DockPanel>
                             <DockPanel Style="{StaticResource FieldBar}" Visibility="{Binding ShowTime,Converter={StaticResource Visible}}">
                                 <md:PackIcon Kind="ClockOutline" Style="{StaticResource FieldIcon}"/>
-                                <snet:TextBlockEx Width="116" Text="{local:Text '日志时间','Log interval'}"/>
+                                <snet:TextBlockEx Width="116" Text="{snet:Loc 日志时间}"/>
                                 <snet:ComboBoxControl Height="32" ItemsSource="{Binding Ranges}" SelectedItem="{Binding Range,Mode=TwoWay}"
-                                    ToolTip="{local:Text '最长七天','Up to 7 days'}"/>
+                                    ToolTip="{snet:Loc 最长七天}"/>
                             </DockPanel>
                             <DockPanel Style="{StaticResource FieldBar}" Visibility="{Binding CustomTime,Converter={StaticResource Visible}}">
                                 <md:PackIcon Kind="Calendar" Style="{StaticResource FieldIcon}"/>
-                                <snet:TextBlockEx Width="116" Text="{local:Text '本地时间','Local time'}"/>
+                                <snet:TextBlockEx Width="116" Text="{snet:Loc 本地时间}"/>
                                 <UniformGrid Columns="2">
                                     <snet:TextBoxEx Margin="0,0,6,0" Style="{StaticResource ToolInput}" Text="{Binding From,UpdateSourceTrigger=PropertyChanged}"
-                                        AutomationProperties.Name="{local:Text '开始时间','Start time'}" ToolTip="yyyy-MM-dd HH:mm"/>
+                                        AutomationProperties.Name="{snet:Loc 开始时间}" ToolTip="yyyy-MM-dd HH:mm"/>
                                     <snet:TextBoxEx Margin="6,0,0,0" Style="{StaticResource ToolInput}" Text="{Binding To,UpdateSourceTrigger=PropertyChanged}"
-                                        AutomationProperties.Name="{local:Text '截止时间','End time'}" ToolTip="yyyy-MM-dd HH:mm"/>
+                                        AutomationProperties.Name="{snet:Loc 截止时间}" ToolTip="yyyy-MM-dd HH:mm"/>
                                 </UniformGrid>
                             </DockPanel>
                         </StackPanel>
@@ -276,21 +278,21 @@
                 <Border DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
                     <DockPanel>
                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource RunTool}" Command="{Binding ExportCommand}"
-                                   IsEnabled="{Binding CanExport}" ToolTip="{local:Text '导出本次结果 ZIP 或 Excel','Export current results to ZIP or Excel'}">
+                                   IsEnabled="{Binding CanExport}" ToolTip="{snet:Loc ExportResultsFormats}">
                             <md:PackIcon Kind="FileExportOutline"/>
                         </ui:Button>
                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource RunTool}" Command="{Binding RetryCommand}"
-                                   IsEnabled="{Binding CanRetry}" ToolTip="{local:Text '仅重试本次失败项','Retry failed steps only'}">
+                                   IsEnabled="{Binding CanRetry}" ToolTip="{snet:Loc 仅重试本次失败项}">
                             <md:PackIcon Kind="Refresh"/>
                         </ui:Button>
                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource RunTool}" Command="{Binding HistoryCommand}"
-                                   IsEnabled="{Binding Editable}" ToolTip="{local:Text '切换本机运维历史与当前结果','Switch between local history and current results'}">
+                                   IsEnabled="{Binding Editable}" ToolTip="{snet:Loc SwitchMaintenanceHistory}">
                             <md:PackIcon Kind="History"/>
                         </ui:Button>
                         <ui:Button DockPanel.Dock="Right" x:Name="ShowLog" Style="{StaticResource RunTool}" Command="{Binding ShowLogCommand}"
                                    Visibility="{Binding ResultsVisible,Converter={StaticResource Visible}}" IsEnabled="{Binding HasSelection}"
-                                   ToolTip="{local:Text '返回本批次执行日志','Back to batch log'}"
-                                   AutomationProperties.Name="{local:Text '返回本批次执行日志','Back to batch log'}">
+                                   ToolTip="{snet:Loc 返回本批次执行日志}"
+                                   AutomationProperties.Name="{snet:Loc 返回本批次执行日志}">
                             <md:PackIcon Kind="Console"/>
                         </ui:Button>
                         <md:PackIcon Margin="0,0,8,0">
@@ -308,10 +310,10 @@
                         <snet:TextBlockEx Margin="0,0,12,0">
                             <snet:TextBlockEx.Style>
                                 <Style TargetType="snet:TextBlockEx" BasedOn="{StaticResource Heading}">
-                                    <Setter Property="Text" Value="{local:Text '执行结果','Results'}"/>
+                                    <Setter Property="Text" Value="{snet:Loc Snet.Deploy:Language:执行结果}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding HistoryVisible}" Value="True">
-                                            <Setter Property="Text" Value="{local:Text '运维历史','History'}"/>
+                                            <Setter Property="Text" Value="{snet:Loc Snet.Deploy:Language:运维历史}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -325,7 +327,7 @@
                 <snet:TextEditorControl x:Name="HistoryLog" IsReadOnly="True" Margin="8" FontSize="13" WordWrap="True"
                                         h:EditBindingHandler.EditText="{Binding HistoryText,Mode=OneWay}"
                                         Visibility="{Binding HistoryVisible,Converter={StaticResource Visible}}"
-                                        AutomationProperties.Name="{local:Text '历史摘要','History summary'}"/>
+                                        AutomationProperties.Name="{snet:Loc 历史摘要}"/>
                 <Grid Visibility="{Binding ResultsVisible,Converter={StaticResource Visible}}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="56*"/>
@@ -333,7 +335,7 @@
                     </Grid.ColumnDefinitions>
                     <ui:ListView x:Name="ResultList" Style="{StaticResource FlatList}" ItemsSource="{Binding Results}" Margin="6"
                             ItemContainerStyle="{StaticResource MaintenanceRow}"
-                            SelectedItem="{Binding Selected,Mode=TwoWay}" SelectionMode="Single" AutomationProperties.Name="{local:Text '运维结果','Maintenance results'}">
+                            SelectedItem="{Binding Selected,Mode=TwoWay}" SelectionMode="Single" AutomationProperties.Name="{snet:Loc 运维结果}">
                         <ui:ListView.ItemTemplate>
                             <DataTemplate>
                                 <Grid MinHeight="28" Margin="0,0,10,0">
@@ -394,7 +396,7 @@
                     <Border Grid.Column="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
                         <snet:TextEditorControl x:Name="ResultLog" Margin="8" IsReadOnly="True" FontSize="13" WordWrap="True"
                                                 h:EditBindingHandler.EditText="{Binding Detail,Mode=OneWay}"
-                                                AutomationProperties.Name="{local:Text '执行日志与详情','Execution log and details'}"/>
+                                                AutomationProperties.Name="{snet:Loc 执行日志与详情}"/>
                     </Border>
                 </Grid>
                 </Grid>
@@ -403,11 +405,11 @@
         <md:Card Grid.Row="2" Style="{StaticResource WorkbenchBar}">
             <DockPanel Margin="10,6,6,6">
                 <ui:Button DockPanel.Dock="Right" x:Name="Run" Style="{StaticResource RunTool}" IsEnabled="{Binding Editable}"
-                           Command="{Binding RunCommand}" ToolTip="{local:Text '执行任务，变更前须确认','Run tasks. Changes require review.'}">
+                           Command="{Binding RunCommand}" ToolTip="{snet:Loc ReviewBeforeRun}">
                     <md:PackIcon Kind="PlayCircleOutline"/>
                 </ui:Button>
                 <ui:Button DockPanel.Dock="Right" Style="{StaticResource RunTool}" IsEnabled="{Binding CanStop}"
-                           Command="{Binding StopCommand}" ToolTip="{local:Text '停止执行','Stop running tasks'}">
+                           Command="{Binding StopCommand}" ToolTip="{snet:Loc 停止执行}">
                     <md:PackIcon Kind="StopCircleOutline"/>
                 </ui:Button>
                 <md:PackIcon Kind="InformationOutline" Margin="0,0,8,0"/>

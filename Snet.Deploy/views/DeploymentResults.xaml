@@ -2,6 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:snet="https://snet.cn"
+    snet:ResxLocalizationProvider.DefaultAssembly="Snet.Deploy"
+    snet:ResxLocalizationProvider.DefaultDictionary="Language"
     xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:local="clr-namespace:Snet.Deploy">
@@ -71,22 +73,22 @@
                         <StackPanel Margin="12,5">
                             <DockPanel Style="{StaticResource ResultLine}">
                                 <md:PackIcon Style="{StaticResource FieldIcon}" Kind="FolderOpenOutline"/>
-                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{local:Text '发布来源','Source'}"/>
+                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{snet:Loc Snet.Deploy:Language:发布来源}"/>
                                 <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding SourceText}" TextWrapping="Wrap"/>
                             </DockPanel>
                             <DockPanel Style="{StaticResource ResultLine}" x:Name="RuntimeRow">
                                 <md:PackIcon Style="{StaticResource FieldIcon}" Kind="Memory"/>
-                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{local:Text '运行框架','Runtime'}"/>
+                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{snet:Loc Snet.Deploy:Language:运行框架}"/>
                                 <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding RuntimeText}" TextWrapping="Wrap"/>
                             </DockPanel>
                             <DockPanel Style="{StaticResource ResultLine}" x:Name="RemoteRow">
                                 <md:PackIcon Style="{StaticResource FieldIcon}" Kind="ServerNetwork"/>
-                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{local:Text '远端环境','Server'}"/>
+                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{snet:Loc Snet.Deploy:Language:远端环境}"/>
                                 <snet:TextBlockEx Style="{StaticResource PrimaryText}" Text="{Binding RemoteText}" TextWrapping="Wrap"/>
                             </DockPanel>
                             <DockPanel Style="{StaticResource ResultLine}" Visibility="{Binding Failed,Converter={StaticResource Visible}}">
                                 <md:PackIcon Style="{StaticResource FieldIcon}" Kind="AlertCircleOutline" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
-                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{local:Text '失败原因','Error'}"/>
+                                <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{snet:Loc Snet.Deploy:Language:失败原因}"/>
                                 <snet:TextBoxEx Style="{StaticResource ResultValue}" Text="{Binding Error,Mode=OneWay}"/>
                             </DockPanel>
                         </StackPanel>
@@ -114,7 +116,7 @@
                         </Border>
                         <DockPanel Margin="12,10" Visibility="{Binding HasRelease,Converter={StaticResource Visible}}">
                             <md:PackIcon Style="{StaticResource FieldIcon}" Kind="FolderOpenOutline"/>
-                            <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{local:Text '发布目录','Directory'}"/>
+                            <snet:TextBlockEx Style="{StaticResource ResultLabel}" Text="{snet:Loc Snet.Deploy:Language:发布目录}"/>
                             <snet:TextBoxEx Style="{StaticResource ResultValue}" Text="{Binding Path,Mode=OneWay}"/>
                         </DockPanel>
                     </StackPanel>
@@ -137,11 +139,11 @@
             <Border x:Name="PreflightBar" DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
                 <DockPanel>
                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0"
-                               ToolTip="{local:Text '复制预检结果','Copy preflight results'}" Command="{Binding CopyResultsCommand}">
+                               ToolTip="{snet:Loc 复制预检结果}" Command="{Binding CopyResultsCommand}">
                         <md:PackIcon Kind="ContentCopy"/>
                     </ui:Button>
                     <md:PackIcon Kind="ClipboardCheckOutline" Margin="0,0,8,0"/>
-                    <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '预检结果','Preflight results'}"/>
+                    <snet:TextBlockEx FontWeight="SemiBold" Text="{snet:Loc 预检结果}"/>
                     <snet:TextBlockEx Style="{StaticResource Muted}" Margin="8,0,0,0" Text="{Binding PreflightItems.Count}"
                                       Visibility="{Binding HasItems,ElementName=Checks,Converter={StaticResource Visible}}"/>
                 </DockPanel>
@@ -155,7 +157,7 @@
             <Border x:Name="ReleasesBar" DockPanel.Dock="Top" Style="{StaticResource DetailBar}">
                 <DockPanel>
                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0"
-                               ToolTip="{local:Text '回滚上一版','Restore previous'}" Command="{Binding RollbackCommand}"
+                               ToolTip="{snet:Loc 回滚上一版}" Command="{Binding RollbackCommand}"
                                IsEnabled="{Binding CanRestoreRelease}" ToolTipService.ShowOnDisabled="True">
                         <md:PackIcon Kind="Undo">
                             <md:PackIcon.Style>
@@ -170,11 +172,11 @@
                         </md:PackIcon>
                     </ui:Button>
                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0,0,4,0"
-                               ToolTip="{local:Text '复制版本记录','Copy release history'}" Command="{Binding CopyResultsCommand}">
+                               ToolTip="{snet:Loc 复制版本记录}" Command="{Binding CopyResultsCommand}">
                         <md:PackIcon Kind="ContentCopy"/>
                     </ui:Button>
                     <md:PackIcon Kind="History" Margin="0,0,8,0"/>
-                    <snet:TextBlockEx FontWeight="SemiBold" Text="{local:Text '版本记录','Releases'}"/>
+                    <snet:TextBlockEx FontWeight="SemiBold" Text="{snet:Loc ReleaseHistoryHeading}"/>
                     <snet:TextBlockEx Style="{StaticResource Muted}" Margin="10,0" Text="{Binding ActivePackage}" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
             </Border>

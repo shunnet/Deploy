@@ -18,9 +18,9 @@ internal sealed partial class MainWindowModel
     public bool HasServers => items.Count > 0;
 
     /// <summary>首次启动根据已完成的步骤显示下一步。</summary>
-    public string Welcome => loading ? Translate("正在读取配置…", "Loading settings…")
-        : readOnly ? Translate("读取失败，请检查配置文件", "Could not load settings. Check the configuration file.")
-        : packages.Count == 0 ? Translate("先添加部署包", "Add a package first") : Translate("接下来添加服务器", "Now add a server");
+    public string Welcome => loading ? App.Translate("LoadingSettings")
+        : readOnly ? App.Translate("CouldNotLoadSettingsCheckConfiguration")
+        : packages.Count == 0 ? App.Translate("先添加部署包") : App.Translate("接下来添加服务器");
 
     /// <summary>按当前配置进度进入对应编辑器。</summary>
     public IRelayCommand WelcomeCommand => packages.Count == 0 ? AddPackageCommand : AddCommand;
@@ -88,7 +88,7 @@ internal sealed partial class MainWindowModel
 
     /// <summary>打开所在行部署包的地址，不改变当前服务或触发 SSH 操作。</summary>
     public IAsyncRelayCommand<PackageChoice> VisitPackageCommand => visitPackageCommand ??=
-        new AsyncRelayCommand<PackageChoice>(VisitPackageAsync, row => Current is { State: not "离线" } && row?.VisitAddress != null);
+        new AsyncRelayCommand<PackageChoice>(VisitPackageAsync, row => Current is { State: not TargetState.Offline } && row?.VisitAddress != null);
 
     /// <summary>点击时重新确认主机和包的关联，离线演示仅记录目标地址。</summary>
     /// <param name="row">用户点击的部署包行，可以不是当前活动包。</param>
@@ -96,12 +96,12 @@ internal sealed partial class MainWindowModel
     async Task VisitPackageAsync(PackageChoice? row)
     {
         var server = Current;
-        if (server == null || server.State == "离线" || row == null || !server.PackageIds.Contains(row.Package.Id) ||
+        if (server == null || server.State == TargetState.Offline || row == null || !server.PackageIds.Contains(row.Package.Id) ||
             row.EffectivePackage.GetVisitAddress(server.Host) is not { } address || !SelectPackageRow(row))
             return;
         if (preview)
         {
-            Log(Translate("离线预览", "Offline preview") + " · " + address.AbsoluteUri, target: server);
+            Log(App.Translate("离线预览") + " · " + address.AbsoluteUri, target: server);
             return;
         }
         try
@@ -110,7 +110,7 @@ internal sealed partial class MainWindowModel
         }
         catch (Exception ex)
         {
-            Log(Translate("无法打开默认浏览器", "Could not open the default browser") + " · " + address.AbsoluteUri + " · " + ex.Message, "Error", server);
+            Log(App.Translate("无法打开默认浏览器") + " · " + address.AbsoluteUri + " · " + ex.Message, "Error", server);
         }
     }
 
@@ -126,12 +126,12 @@ internal sealed partial class MainWindowModel
         }
         if (!row.Selected)
         {
-            Log(Translate("该包未关联，请在服务器编辑窗口中勾选。", "Select this package in the server editor to link it."), target: Current);
+            Log(App.Translate("SelectPackageServerEditorLink"), target: Current);
             return;
         }
         if (saving || IsBusy(Current))
         {
-            Log(Translate("当前主机忙，请在任务完成后切换服务", "Wait for the current task to finish before switching services."), "Warn");
+            Log(App.Translate("WaitCurrentTaskFinishBeforeSwitching"), "Warn");
             return;
         }
         int index = items.FindIndex(item => ReferenceEquals(item, Current));
@@ -153,10 +153,10 @@ internal sealed partial class MainWindowModel
             return;
         if (items.Any(t => t.PackageIds.Contains(row.Package.Id)))
         {
-            Log(Translate("请先在服务器中解除此包的关联", "Unlink this package from servers first"), "Warn");
+            Log(App.Translate("请先在服务器中解除此包的关联"), "Warn");
             return;
         }
-        if (await dialogs.ConfirmAsync(Translate("移除本地部署包", "Remove local package"), row.Package.Name) &&
+        if (await dialogs.ConfirmAsync(App.Translate("移除本地部署包"), row.Package.Name) &&
             !closing && PackageRows.Contains(row) && !items.Any(t => t.PackageIds.Contains(row.Package.Id)))
             await CommitPackagesAsync(packages.Where(p => p.Id != row.Package.Id).ToList());
     }));
@@ -206,9 +206,9 @@ internal sealed partial class MainWindowModel
         dialogs.EditPackage(new PackageEditorViewModel(original, async profile =>
         {
             if (!Writable())
-                throw new InvalidOperationException(Translate("演示模式不保存", "Preview is read-only"));
+                throw new InvalidOperationException(App.Translate("演示模式不保存"));
             if (packages.Any(p => p.Id != profile.Id && p.Name.Equals(profile.Name, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException(Translate("部署包名称已存在", "Duplicate package name"));
+                throw new InvalidDataException(App.Translate("部署包名称已存在"));
             var next = packages.ToList();
             if (original == null)
             {
@@ -234,7 +234,7 @@ internal sealed partial class MainWindowModel
     async Task CommitPackagesAsync(List<PackageProfile> next)
     {
         if (active.Count != 0 || batch != null || reservations.Count != 0)
-            throw new InvalidOperationException(Translate("请等待当前任务结束后修改包", "Wait for running tasks before changing packages"));
+            throw new InvalidOperationException(App.Translate("请等待当前任务结束后修改包"));
         var updated = RebindPackages(items, packages, next);
         // 所有服务器的服务名、路径和端口冲突由保存流程在后台统一校验。
         await SaveAsync(updated, next, validate: true);
@@ -243,7 +243,7 @@ internal sealed partial class MainWindowModel
             if (!ReferenceEquals(items[i], updated[i]))
             {
                 // 写盘期间心跳可能已失效，不能用保存前的在线副本覆盖断线状态。
-                if (items[i].State == "离线")
+                if (items[i].State == TargetState.Offline)
                     ClearConnection(updated[i]);
                 RebindFiles(items[i], updated[i]);
             }
@@ -272,7 +272,7 @@ internal sealed partial class MainWindowModel
             var profiles = PackageCatalog.ResolveIndexed(original, catalog);
             var selected = profiles.FirstOrDefault(profile => profile.Id == original.ActivePackageId) ?? profiles[0];
             updated[i] = selected.Bind(original);
-            updated[i].Report = "尚未检查";
+            updated[i].Preflight = default;
         }
         return updated;
     }
